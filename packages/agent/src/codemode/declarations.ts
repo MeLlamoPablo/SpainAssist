@@ -83,7 +83,7 @@ interface Ui {
 //   "save my data" checkbox or call api.vault.save for these answers. Prefill value from api.vault.read.
 // Ask everything you need in one interface, each thing once: a follow-up field renders only for the answer that
 //   needs it ({choice === "x" && <TextField …/>}), never labelled ${l('"(si …)"', '"(if …)"')}, and close returns only what is shown.
-//   Offer a way out (${l('"Saltar"/"No lo sé"', `"Skip"/"I don't know"`)}) when the answer may not exist.`;
+//   Always offer a way out (${l('"Saltar"/"No lo sé"', `"Skip"/"I don't know"`)}), Button or option.`;
 
 const procedures = (l: ByLanguage) => `
 /** A procedure as the user sees it in the app. Updates use optimistic concurrency: they throw "conflict"
