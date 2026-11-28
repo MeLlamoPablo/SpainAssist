@@ -274,8 +274,8 @@ interface User {
    *  whom. Never for logins, reads or downloads. false = declined: stop that action. */
   confirm(o: { title: string; message: string; kind?: "action"|"submission"|"payment"; details?: { label: string; value: string }[]; confirmLabel?: string; danger?: boolean }): Promise<boolean>;
   /** Captchas, Cl@ve Móvil approvals, QR codes, in-person or paper steps. The user can open a live view
-   *  of the page (showBrowser) and act there: done. A captcha always shows them its screenshot; when they
-   *  type its characters in the app instead, done is false and note holds them: type the note yourself. */
+   *  of the page (showBrowser) and act there: done. A captcha always shows them its screenshot, so they
+   *  can answer in the app: note is what they wrote. */
   requestAction(o: { kind: "captcha"|"qr_scan"|"phone_approval"|"manual_step"|"offline"; title: string; message: string; showBrowser?: boolean; attachScreenshot?: boolean }): Promise<{ done: boolean; note?: string }>;
   /** The user adds a missing login method in the app; returns its credential id. */
   requestCredential(o: { credential: "clave_permanente"|"dnie"; title: string; message: string }): Promise<{ credentialId?: string }>;

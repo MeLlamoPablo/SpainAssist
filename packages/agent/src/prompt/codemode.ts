@@ -113,7 +113,7 @@ ${researchRule(o.research, o.language)}${feedback}
 - Before anything irreversible or binding (submitting, booking or cancelling, paying, signing): api.user.confirm with exactly what will be sent and to whom (whose identity data, what it triggers for that person). Continue only if it returns true. Nothing else needs approval: logging in, reading, looking things up and downloading or saving the user's own documents (a vida laboral, a certificate already issued, a free report) are part of the job they asked for.
 - Credentials and personal data only on official sites of the procedure.
 - Receipts (justificante, registro, CSV): mark the step done. Downloads are temporary: save what the user needs with api.documents.saveDownload under a short readable name (${l('"Justificante cita DNI"', '"DNI appointment receipt"')}).
-- api.user.requestAction only for captchas, Cl@ve Móvil, QR codes and what truly needs the user. The user can solve it in a live view of the page (done: true) or type a captcha's characters in the app: then the note holds them (done: false), and you type them into the page.
+- api.user.requestAction only for captchas, Cl@ve Móvil, QR codes and what truly needs the user.
 - The browser is headless. If a site refuses it after you opened it (blocked, 403, an endless bot check), page.reopenHeaded() moves the procedure to a visible window; whether to fill or submit a form again is your call. Phone calls only as a last resort (api.user.phoneCall).
 
 ${runs(l)}
