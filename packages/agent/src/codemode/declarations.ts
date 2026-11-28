@@ -250,7 +250,7 @@ interface Page {
   reopenHeaded(): Promise<Snapshot>;
   /** The app types secrets itself; you never see them. Only on official sites of the procedure. */
   fillFromVault(target: Locator | string, key: string, o?: { submit?: boolean }): Promise<ActionResult>;
-  /** Cl@ve Permanente: the saved DNI/NIE and password (the user adds it in the app when none is saved;
+  /** Cl@ve Permanente: types the saved DNI/NIE and password and submits them (the user adds it in the app when none is saved;
    *  rejected: true when the page refused it, so they correct it). Always this, never typing. */
   loginClave(o: { username: Locator | string; password: Locator | string; rejected?: boolean; message?: string }): Promise<ActionResult>;
   /** One-time codes and non-Cl@ve passwords, asked from the user and typed by the app. */

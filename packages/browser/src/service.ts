@@ -103,6 +103,8 @@ const DEFAULT_BUDGET = 24_000;
 const OPEN_A_PAGE = 'Open a page first: (await api.browser.currentPage()).goto(url).';
 const NO_TAB_MESSAGE = `No tab is open. ${OPEN_A_PAGE}`;
 const QUIET_MS = 350;
+/** The longest a page that looks like it submits itself gets to start doing so (`leavesByItself`). */
+const SELF_SUBMIT_WAIT_MS = 2_000;
 /** The longest a click waits for a window it asked to open (`watchPopups`). */
 const POPUP_WAIT_MS = 5_000;
 /** Closing the pages of a context before the context itself, and the wait for either. */
@@ -242,6 +244,8 @@ export class PlaywrightBrowserService implements BrowserService {
   private readonly log: Logger;
   private readonly sessions = new Map<string, Session>();
   private readonly trackers = new WeakMap<Page, NetworkTracker>();
+  /** Per page, the navigation count of the document `leavesByItself` already waited on. */
+  private readonly selfSubmitChecked = new WeakMap<Page, number>();
   private browser?: Browser;
   private launching?: Promise<Browser>;
   /** The browser of the last launch until it closes: since when, and whether a page loaded. */
@@ -1866,7 +1870,8 @@ export class PlaywrightBrowserService implements BrowserService {
     // Never 0: a Playwright timeout of 0 means "wait forever".
     const remaining = () => Math.max(1, deadline - Date.now());
     if (initialWait) await sleep(initialWait);
-    for (let round = 0; round < 8 && Date.now() < deadline; round++) {
+    // A page that submits itself takes two rounds: the wait for it to leave, then the next page.
+    for (let round = 0; round < 12 && Date.now() < deadline; round++) {
       const page = this.livePage(s) ?? first;
       if (page.isClosed()) return;
       const tracker = this.trackers.get(page);
@@ -1880,8 +1885,45 @@ export class PlaywrightBrowserService implements BrowserService {
         }
       }
       await page.waitForLoadState('load', { timeout: Math.min(1_500, remaining()) }).catch(noop);
-      if ((tracker?.navigations ?? 0) === navigations && this.livePage(s) === page) return;
+      if ((tracker?.navigations ?? 0) === navigations && this.livePage(s) === page) {
+        if (!tracker || !(await this.leavesByItself(page, tracker, deadline))) return;
+      }
     }
+  }
+
+  /**
+   * A login gateway's hops are pages that submit themselves a moment after they loaded, when the
+   * page already looks settled: their only form has nothing for a person to fill. Waits on such a
+   * page until its navigation starts (true), once per document; false when the page stays.
+   */
+  private async leavesByItself(
+    page: Page,
+    tracker: NetworkTracker,
+    deadline: number,
+  ): Promise<boolean> {
+    const navigations = tracker.navigations;
+    if (this.selfSubmitChecked.get(page) === navigations) return false;
+    this.selfSubmitChecked.set(page, navigations);
+    const submitsItself = await withTimeout(
+      page.evaluate(
+        () =>
+          document.forms.length === 1 &&
+          !document.querySelector(
+            'input:not([type=hidden],[type=submit],[type=button],[type=image],[type=reset]),select,textarea',
+          ),
+      ),
+      1_000,
+      false,
+    );
+    // The page may have left while it was read (the read then fails): that is an answer too.
+    const left = () => tracker.navigating || tracker.navigations !== navigations;
+    if (!submitsItself) return left();
+    const end = Math.min(deadline, Date.now() + SELF_SUBMIT_WAIT_MS);
+    while (Date.now() < end && !page.isClosed()) {
+      if (left()) return true;
+      await sleep(50);
+    }
+    return false;
   }
 
   private async waitForBackgroundWork(s: Session): Promise<void> {

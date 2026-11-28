@@ -9,6 +9,14 @@ const PDF = (label: string) =>
     `%PDF-1.4\n% ${label}\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n`,
   );
 
+/** A login gateway's hop: a page that submits itself a moment after it loaded, when it looks settled. */
+const hop = (next: string) =>
+  page(
+    `<p>Redirigiendo…</p><form action="${next}" method="post"><input type=hidden name=SAMLRequest value=x></form>
+     <script>addEventListener('load', () => setTimeout(() => document.forms[0].submit(), 400))</script>`,
+    'Redirigiendo',
+  );
+
 const esc = (s: string | null | undefined) =>
   (s ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -89,6 +97,9 @@ beforeAll(async () => {
     '/delayed': page(
       `<p id=s>Cargando datos</p><script>setTimeout(() => { document.getElementById('s').textContent = 'Listo'; }, 2500)</script>`,
     ),
+    '/hop': hop('/hop-2'),
+    '/hop-2': hop('/hop-end'),
+    '/hop-end': page('<h1>Identifícate</h1>', 'Destino'),
     '/dialogs': page(
       `<button onclick="alert('Guardado correctamente')">Alerta</button>
        <button onclick="document.getElementById('r').textContent = confirm('¿Seguro?') ? 'confirmado' : 'cancelado'">Confirmar</button>
@@ -301,6 +312,21 @@ describe('actions', () => {
     expect(obs.notes).toEqual([]);
     obs = await t.service.wait('wait', { text: 'Nunca aparece', seconds: 1 });
     expect(obs.notes.join('\n')).toContain('"Nunca aparece" did not appear within 1 s');
+  });
+
+  it('follows pages that submit themselves a moment after they loaded', async () => {
+    const obs = await t.service.open('hop', `${a.origin}/hop`);
+    expect(obs.url).toBe(`${a.origin}/hop-end`);
+    expect(obs.snapshot).toContain('Identifícate');
+  });
+
+  it('waits only once on a page whose form has no fields and that stays', async () => {
+    // "/downloads" has one form with only a button: it looks like a hop, but never leaves.
+    await t.service.open('no-hop', `${a.origin}/downloads`);
+    const started = Date.now();
+    const obs = await t.service.snapshot('no-hop');
+    expect(obs.url).toBe(`${a.origin}/downloads`);
+    expect(Date.now() - started).toBeLessThan(1_500);
   });
 
   it('uploads in-memory files to file inputs and through file choosers', async () => {

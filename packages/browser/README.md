@@ -22,6 +22,9 @@ See `src/types.ts` for the complete API and options.
   and certificate/CAPTCHA hints, and budgeted accessibility snapshots.
 - Actions settle with a bounded network heuristic; stale refs require a fresh snapshot. Popups
   become the active page automatically.
+- A page whose only form has nothing to fill is taken for one that submits itself (the hops of a
+  login gateway, a moment after they load): the action waits up to 2 s for it to leave, once per
+  page, and reports the page it ends on.
 - `onDownload` must copy the staged file before returning its document descriptor: the staging
   file is deleted afterwards. Inline PDF responses are captured too.
 - `saveMedia` optionally persists throttled JPEGs; `startScreencast` follows the active tab, and

@@ -678,7 +678,7 @@ describe('bridge: browser and credentials', () => {
       token,
     );
     expect(res.body.error?.code).toBe('bad_request');
-    expect(res.body.error?.message).toContain('browser_login_clave');
+    expect(res.body.error?.message).toContain('page.loginClave');
   });
 
   it('fillFromUser types a one-off secret that is never stored in the transcript or logs', async () => {
@@ -750,7 +750,7 @@ describe('bridge: browser and credentials', () => {
       token,
     );
     expect(res.body.error?.code).toBe('policy_denied');
-    expect(res.body.error?.message).toContain('browser_login_clave');
+    expect(res.body.error?.message).toContain('page.loginClave');
     expect(app.pendingPrompt(procedureId)).toBeUndefined();
     expect(typed()).toEqual([]);
   });

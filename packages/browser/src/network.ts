@@ -55,6 +55,12 @@ export class NetworkTracker {
     return n;
   }
 
+  /** True while the main frame's next document is being requested. */
+  get navigating(): boolean {
+    for (const info of this.inflight.values()) if (info.mainDoc) return true;
+    return false;
+  }
+
   get closed(): boolean {
     return this.page.isClosed();
   }

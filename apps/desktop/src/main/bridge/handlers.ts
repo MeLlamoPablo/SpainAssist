@@ -413,7 +413,7 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
       if (params.credential === 'clave_permanente')
         throw new BridgeError(
           'bad_request',
-          'Log in with browser_login_clave: it asks the user for their Cl@ve Permanente when none is saved.',
+          'Log in with page.loginClave: it asks the user for their Cl@ve Permanente when none is saved.',
         );
       const prompt: CredentialPrompt = { kind: 'credential', ...params };
       const response = await deps.prompts.ask(ctx.procedureId, prompt, { signal: ctx.signal });
@@ -719,7 +719,7 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
       if (info.inputType === 'password' && credentialAllowedOn('clave_permanente', info.frameUrl))
         throw new BridgeError(
           'policy_denied',
-          "This is the Cl@ve Permanente password: never ask the user for it. Log in with browser_login_clave: it types the saved Cl@ve Permanente, or asks the user for it in the app's own form.",
+          "This is the Cl@ve Permanente password: never ask the user for it. Log in with page.loginClave: it types the saved Cl@ve Permanente, or asks the user for it in the app's own form.",
         );
       const host = hostOf(info.frameUrl);
       const note = t(lang(), 'fillFromUserNote', { host });
