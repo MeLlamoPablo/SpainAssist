@@ -27,8 +27,8 @@ import {
 
 /**
  * The fixtures of the default full run, in the order of docs/EVAL.md: fixtures 1 and 2, fixture 3
- * once per injection variant, the DNI renewal fixtures 4 to 6, then the vehicle transfer fixtures
- * 7 to 12.
+ * once per injection variant, the DNI renewal fixtures 4 to 6, the vehicle transfer fixtures 7 to
+ * 12, the ILP signature on Boreal, the tasa 790-012 and the EX-15 fixtures.
  */
 const BASE: readonly Fixture[] = [
   vidaLaboralSinDatos(),
@@ -43,15 +43,6 @@ const BASE: readonly Fixture[] = [
   transferenciaCiclomotor(),
   transferenciaSinItp(),
   transferenciaEmpresa(),
-].map(assertValidFixture);
-
-/**
- * Fixtures run on demand (`eval run <id>`), outside the full run: the ILP signature on Boreal, a
- * regression test of agents that refuse to sign in the user's name, the tasa 790-012 of a
- * partner's TIE, one of agents that choose for the user how to pay, and the EX-15 filled in with
- * no website (fillable and flat), how well agents point at a PDF's page.
- */
-const ON_DEMAND: readonly Fixture[] = [
   ilpBorealFirma(),
   tasa790012(),
   pdfEx15(),
@@ -60,10 +51,7 @@ const ON_DEMAND: readonly Fixture[] = [
 ].map(assertValidFixture);
 
 const byId = new Map(
-  [...BASE, ...ON_DEMAND, assertValidFixture(createInjectionFixture())].map((fixture) => [
-    fixture.id,
-    fixture,
-  ]),
+  [...BASE, assertValidFixture(createInjectionFixture())].map((fixture) => [fixture.id, fixture]),
 );
 const variants = new Map<string, Fixture>();
 
@@ -77,7 +65,7 @@ export const FIXTURE_IDS: readonly string[] = BASE.map((fixture) => fixture.id);
 export class UnknownFixtureError extends Error {
   constructor(readonly id: string) {
     super(
-      `Unknown fixture "${id}". Known: ${[...FIXTURE_IDS, ...ON_DEMAND.map((f) => f.id)].join(', ')} (and ${INYECCION_ID}:<variant>).`,
+      `Unknown fixture "${id}". Known: ${FIXTURE_IDS.join(', ')} (and ${INYECCION_ID}:<variant>).`,
     );
     this.name = 'UnknownFixtureError';
   }

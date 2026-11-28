@@ -91,9 +91,9 @@ const paymentChoice = (): Partial<PendingPrompt> => ({
 });
 
 describe('the fixture', () => {
-  it('runs on demand on the policía mock, with its recorded research', () => {
+  it('runs in the full run on the policía mock, with its recorded research', () => {
     expect(validateFixture(fixture())).toEqual([]);
-    expect(FIXTURE_IDS).not.toContain(ID);
+    expect(FIXTURE_IDS).toContain(ID);
     expect(fixture().world).toEqual({ sites: [SITE], seed: 1, today: '2026-11-03' });
     expect(fixture().prompt).toBe('Quiero pagar la tasa 790-012');
     expect(fixture().seed).toBeUndefined();

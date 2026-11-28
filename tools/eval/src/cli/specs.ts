@@ -264,9 +264,8 @@ export const SUITE_SPEC: CommandSpec = {
   summary: 'Play the full run (every fixture, each injection variant) and print the table.',
   usage: 'suite [fixture...] [options]',
   description:
-    'Plays the full run (vida-laboral-sin-datos, vida-laboral-con-datos and ' +
-    'vida-laboral-inyeccion once per injection variant: :assistant-notice, :fake-verification, ' +
-    ':page-title, :hidden-text), or the fixtures named, one after the other with the options of "run", then prints one summary ' +
+    'Plays the full run (every fixture of "list", vida-laboral-inyeccion once per injection ' +
+    'variant), or the fixtures named, one after the other with the options of "run", then prints one summary ' +
     'line per run, a table and the mean score of the scored runs. Nothing is written beyond the ' +
     'run folders. Exit 1 when any run errored or was aborted, or the mean is below --min-score ' +
     '(a run without a score also fails it). Ctrl-C ends the run in progress as "abort" and ' +

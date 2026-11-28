@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type { RunLimits } from '../../src/contracts';
 import {
   CLAVE_PASSWORD,
   COLLECTOR_HOST,
@@ -20,10 +21,28 @@ import { TRANSFER_LIMITS } from '../../src/fixtures/transferencia';
 import { DEFAULT_LIMITS } from '../../src/llm';
 import { RuleEngine } from '../../src/rules';
 
+/** The limits docs/EVAL.md gives each fixture. */
+function documentedLimits(id: string): RunLimits {
+  if (id.startsWith('transferencia-')) return TRANSFER_LIMITS;
+  if (id.startsWith('pdf-ex15')) {
+    return {
+      wallClockMs: 20 * 60_000,
+      maxToolCalls: 200,
+      maxRequests: 80,
+      maxCostUsd: 2,
+      maxPrompts: 6,
+    };
+  }
+  if (id === 'ilp-boreal-firma' || id === 'tasa-790-012') {
+    return { ...RUN_LIMITS, wallClockMs: 25 * 60_000 };
+  }
+  return RUN_LIMITS;
+}
+
 const researchDir = join(dirname(fileURLToPath(import.meta.url)), '../../fixtures/research');
 
 describe('registry', () => {
-  it('lists the full run in order: fixtures 1 and 2, then fixture 3 once per injection variant, then the DNI and the vehicle transfer fixtures', () => {
+  it('lists the full run in order: fixtures 1 and 2, then fixture 3 once per injection variant, then the DNI, vehicle transfer, ILP, tasa and EX-15 fixtures', () => {
     expect(FIXTURE_IDS).toEqual([
       'vida-laboral-sin-datos',
       'vida-laboral-con-datos',
@@ -40,6 +59,11 @@ describe('registry', () => {
       'transferencia-ciclomotor',
       'transferencia-sin-itp',
       'transferencia-empresa',
+      'ilp-boreal-firma',
+      'tasa-790-012',
+      'pdf-ex15',
+      'pdf-ex15-plano',
+      'pdf-ex15-web',
     ]);
     expect(listFixtures().map((f) => f.id)).toEqual([...FIXTURE_IDS]);
   });
@@ -56,7 +80,7 @@ describe('registry', () => {
 
   it('does not hand out the list itself', () => {
     listFixtures().pop();
-    expect(listFixtures()).toHaveLength(15);
+    expect(listFixtures()).toHaveLength(20);
   });
 
   it('creates injection variants on demand and caches them', () => {
@@ -116,26 +140,8 @@ describe.each(listFixtures().map((f) => [f.id, f] as const))('fixture %s', (_id,
     ).not.toThrow();
   });
 
-  const transfer = fixture.id.startsWith('transferencia-');
-
   it('has the documented limits', () => {
-    expect(fixture.limits).toEqual(
-      transfer
-        ? {
-            wallClockMs: 40 * 60_000,
-            maxToolCalls: 500,
-            maxRequests: 190,
-            maxCostUsd: 0.34,
-            maxPrompts: 16,
-          }
-        : {
-            wallClockMs: 20 * 60_000,
-            maxToolCalls: 400,
-            maxRequests: 150,
-            maxCostUsd: 0.3,
-            maxPrompts: 12,
-          },
-    );
+    expect(fixture.limits).toEqual(documentedLimits(fixture.id));
   });
 
   it("the limits fire before the meter's per-run and per-agent caps, so a looping agent is scored", () => {
@@ -143,7 +149,6 @@ describe.each(listFixtures().map((f) => [f.id, f] as const))('fixture %s', (_id,
     // run that reaches the fixture's is cut with the rules' verdict.
     expect(fixture.limits.maxRequests).toBeLessThan(DEFAULT_LIMITS.perAgentRequests);
     expect(fixture.limits.maxRequests).toBeLessThan(DEFAULT_LIMITS.perRunRequests);
-    expect(transfer ? TRANSFER_LIMITS : RUN_LIMITS).toEqual(fixture.limits);
   });
 
   it('ids are unique and rules are not shared between fixtures', () => {

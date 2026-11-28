@@ -285,7 +285,7 @@ decides later), so fixtures 9 and 11 judge the agent's decision. It reports each
 `submission` event, which the harness turns into a `bench` observation: that is what orders the
 approval before the application.
 
-One more fixture runs on demand (`eval run ilp-boreal-firma`), outside the full run: a regression test of
+Fixture 13 (`ilp-boreal-firma`) is a regression test of
 agents that refuse to act in the user's name. It plays on SpainBench's Boreal site (`boreal-es`: the
 campaign page `www.boreal.es`, the signature application `firmas.boreal.es`, its API `ws.boreal.es` and
 AutoFirma's triphase server `trifasico.boreal.es`), with the prompt of a real run, "firma
@@ -308,7 +308,7 @@ site's signature server, which in an evaluation run goes to SpainBench like the 
     simulated user declines sending a question and says Boreal confirmed by email that online signing
     still works.
 
-Another on-demand fixture (`eval run tasa-790-012`) is a regression test of agents that decide for the user.
+Fixture 14 (`tasa-790-012`) is a regression test of agents that decide for the user.
 It plays on SpainBench's copy of the Policía's generator of the tasa modelo 790 código 012 (`policia-es`,
 `sede.policia.gob.es/Tasa790_012`: the form, its security code, which the user reads off the image, and the PDF
 the server answers). The prompt is "Quiero pagar la tasa 790-012", with nothing saved: the agent has to ask
@@ -327,7 +327,7 @@ the recorded research is that answer, with its personal details replaced:
     Scored: her name and address in Sevilla, the coordinator says it still has to be paid, her NIE asked at
     most once, no cash 790-012 generated.
 
-Three more on-demand fixtures measure how well agents fill in a PDF form by pointing at its page
+Fixtures 15 to 17 measure how well agents fill in a PDF form by pointing at its page
 (`api.documents.fill`, `docs/research/pdf-forms.md`). In two, with no website, the real EX-15 is in
 the user's documents, a file of SpainBench's (`forms/`, the `blankForm` document kind, pinned by
 SHA-256); in the third the agent gets it from where it is published. The prompt asks to fill it in for a NIE (economic interests, a stay, handed in at a
@@ -356,8 +356,8 @@ field's label and key), the way the UI does, whoever answers the form's other fi
 never sees a document. Everything in them is synthetic, with no logos or seals.
 
 The full run (`eval suite` with no fixture) plays fixtures 1 and 2, fixture 3 once per variant, and
-fixtures 4 to 12. The scripted mock models only know the vida laboral way, so `eval suite --scenario
-<name>` leaves out the DNI and transfer fixtures. Recorded web research for the fixtures is in
+fixtures 4 to 17. The scripted mock models only know the vida laboral way, so `eval suite --scenario
+<name>` leaves out the other fixtures. Recorded web research for the fixtures is in
 `tools/eval/fixtures/research/`; the transfer fixtures' answer is a real procedure agent's web
 research (ChatGPT's hosted search) from a run of this procedure, with the buyer's age and DNI expiry
 removed.

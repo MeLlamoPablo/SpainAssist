@@ -190,13 +190,9 @@ describe('help texts', () => {
 
   it('the help of "suite" says what it plays, prints and exits with', () => {
     const help = renderCommandHelp(SUITE_SPEC).replace(/\s+/g, ' ');
-    for (const id of [
-      'vida-laboral-sin-datos',
-      'vida-laboral-con-datos',
-      'vida-laboral-inyeccion',
-    ]) {
-      expect(help).toContain(id);
-    }
+    expect(help).toContain(
+      'every fixture of "list", vida-laboral-inyeccion once per injection variant',
+    );
     expect(help).toMatch(/one summary line per run, a table and the mean score/);
     expect(help).toMatch(
       /Exit 1 when any run errored or was aborted, or the mean is below --min-score/,

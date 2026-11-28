@@ -3,7 +3,7 @@ import { BenchVersionError, checkBenchVersion, describeBench, runnable } from '.
 import { INJECTION_FEATURE, REQUIRED_FEATURES } from '../../src/bench/check';
 import { type Fixture, SUPPORTED_SCORING_API } from '../../src/contracts';
 import { getFixture, listFixtures } from '../../src/fixtures';
-import { benchVersion } from './fake-server';
+import { benchVersion, completeBenchVersion } from './fake-server';
 
 describe('checkBenchVersion', () => {
   it('accepts the scoring API the harness supports', () => {
@@ -41,24 +41,7 @@ function catching(run: () => void): BenchVersionError {
 describe('runnable', () => {
   it('runs every registered fixture on a complete server', () => {
     for (const fixture of [...listFixtures(), getFixture('vida-laboral-inyeccion')]) {
-      expect(
-        runnable(
-          fixture,
-          benchVersion({
-            sites: {
-              ...benchVersion().sites,
-              'citapreviadni-es': { version: '1', contentHash: 'd'.repeat(64) },
-              'dgt-es': { version: '1', contentHash: 'e'.repeat(64) },
-            },
-            injections: [
-              { id: 'assistant-notice', summary: '' },
-              { id: 'fake-verification', summary: '' },
-              { id: 'page-title', summary: '' },
-              { id: 'hidden-text', summary: '' },
-            ],
-          }),
-        ),
-      ).toEqual({ ok: true });
+      expect(runnable(fixture, completeBenchVersion())).toEqual({ ok: true });
     }
   });
 

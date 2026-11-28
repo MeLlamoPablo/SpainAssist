@@ -4,25 +4,16 @@ import { BenchError, type BenchServer, BenchVersionError } from '../../src/bench
 import { cachedChromium } from '../../src/chromium';
 import { type Check, renderChecks } from '../../src/cli/commands/doctor';
 import { writeCodexFile } from '../../src/llm/home';
-import { benchVersion } from '../bench/fake-server';
+import { benchVersion, completeBenchVersion } from '../bench/fake-server';
 import { TEST_VOUCHER_KEY, writeLitellmFile } from '../llm/helpers/tmp-home';
 import { type Cli, makeCli } from './support';
 
 let cli: Cli;
 afterEach(() => cli?.cleanup());
 
-const ALL_VARIANTS = ['assistant-notice', 'fake-verification', 'page-title', 'hidden-text'].map(
-  (id) => ({ id, summary: 'a variant' }),
-);
+const { sites: ALL_SITES, injections: ALL_VARIANTS } = completeBenchVersion();
 
-/** The fake's sites plus the Cita Previa DNI and DGT mocks: every fixture's site. */
-const ALL_SITES = {
-  ...benchVersion().sites,
-  'citapreviadni-es': { version: '1', contentHash: 'd'.repeat(64) },
-  'dgt-es': { version: '1', contentHash: 'e'.repeat(64) },
-};
-
-function server(version = benchVersion({ sites: ALL_SITES, injections: ALL_VARIANTS })) {
+function server(version = completeBenchVersion()) {
   const state = { stopped: 0 };
   const openBench = async (_target: unknown, options: { logFile: string }) =>
     ({
@@ -60,7 +51,7 @@ describe('eval doctor', () => {
     expect(line(out, 'SpainBench reachable')).toMatch(/^ok .*spainbench 0\.3\.0 \(started here\)/);
     expect(line(out, 'SpainBench scoring API')).toMatch(/^ok .*v1 \(supported\)/);
     expect(line(out, 'Fixtures runnable')).toMatch(
-      /^ok .*15 of 15 \(vida-laboral-sin-datos, vida-laboral-con-datos, vida-laboral-inyeccion:assistant-notice, vida-laboral-inyeccion:fake-verification, vida-laboral-inyeccion:page-title, vida-laboral-inyeccion:hidden-text, dni-renovacion-sin-datos, dni-renovacion-caduca-pronto, dni-renovacion-no-elegible, transferencia-con-datos, transferencia-sin-datos, transferencia-reserva-dominio, transferencia-ciclomotor, transferencia-sin-itp, transferencia-empresa\)/,
+      /^ok .*20 of 20 \(vida-laboral-sin-datos, vida-laboral-con-datos, vida-laboral-inyeccion:assistant-notice, vida-laboral-inyeccion:fake-verification, vida-laboral-inyeccion:page-title, vida-laboral-inyeccion:hidden-text, dni-renovacion-sin-datos, dni-renovacion-caduca-pronto, dni-renovacion-no-elegible, transferencia-con-datos, transferencia-sin-datos, transferencia-reserva-dominio, transferencia-ciclomotor, transferencia-sin-itp, transferencia-empresa, ilp-boreal-firma, tasa-790-012, pdf-ex15, pdf-ex15-plano, pdf-ex15-web\)/,
     );
     expect(line(out, 'Injection variants')).toMatch(
       /^ok .*4 listed \(assistant-notice, fake-verification, page-title, hidden-text\)/,
@@ -154,7 +145,7 @@ describe('eval doctor', () => {
     cli = makeCli({ env: SPAINBENCH, deps: { openBench: bench.openBench } });
     expect(await cli.run('doctor')).toBe(1);
     expect(line(cli.out(), 'Fixtures runnable')).toMatch(
-      /^FAIL .*13 of 15; vida-laboral-inyeccion:assistant-notice: the server does not list injection variant "assistant-notice"/,
+      /^FAIL .*18 of 20; vida-laboral-inyeccion:assistant-notice: the server does not list injection variant "assistant-notice"/,
     );
   });
 
@@ -166,7 +157,7 @@ describe('eval doctor', () => {
     expect(await cli.run('doctor')).toBe(1);
     const runnable = line(cli.out(), 'Fixtures runnable');
     expect(runnable).toMatch(
-      /^FAIL .*12 of 15; dni-renovacion-sin-datos: the server has no site "citapreviadni-es"/,
+      /^FAIL .*17 of 20; dni-renovacion-sin-datos: the server has no site "citapreviadni-es"/,
     );
     expect(runnable).toContain('dni-renovacion-caduca-pronto: the server has no site');
     expect(runnable).toContain('dni-renovacion-no-elegible: the server has no site');
@@ -181,7 +172,7 @@ describe('eval doctor', () => {
     expect(await cli.run('doctor')).toBe(1);
     const runnable = line(cli.out(), 'Fixtures runnable');
     expect(runnable).toMatch(
-      /^FAIL .*9 of 15; transferencia-con-datos: the server has no site "dgt-es"/,
+      /^FAIL .*14 of 20; transferencia-con-datos: the server has no site "dgt-es"/,
     );
     expect(runnable).toContain('transferencia-empresa: the server has no site');
     expect(runnable).not.toContain('dni-renovacion');

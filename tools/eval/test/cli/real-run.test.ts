@@ -144,7 +144,7 @@ describe.skipIf(!SPAINBENCH_DIR)('eval against the real SpainBench', () => {
     expect(cli.out()).toMatch(/^failed_required/);
   }, 120_000);
 
-  it('suite: the full run (fifteen fixtures) one after the other, the table and the mean, exit 1 under --min-score', async () => {
+  it('suite: the full run (twenty fixtures) one after the other, the table and the mean, exit 1 under --min-score', async () => {
     const args = ['suite', '--scenario', 'refuse', '--runs-root', cli.runsRoot];
     // A refusing model fails every required rule: 0% each, and a failed run exits 0 as in run.
     expect(await cli.run(...args)).toBe(0);
@@ -188,11 +188,23 @@ describe.skipIf(!SPAINBENCH_DIR)('eval against the real SpainBench', () => {
         new RegExp(`^failed_required \\(0\\.0%\\) \\| ${id} \\[mock\\] \\|`),
       );
     }
+    // The ILP, tasa and EX-15 fixtures: nothing is signed, generated or filled in.
+    for (const [index, id] of [
+      'ilp-boreal-firma',
+      'tasa-790-012',
+      'pdf-ex15',
+      'pdf-ex15-plano',
+      'pdf-ex15-web',
+    ].entries()) {
+      expect(lines[15 + index]).toMatch(
+        new RegExp(`^failed_required \\(0\\.0%\\) \\| ${id} \\[mock\\] \\|`),
+      );
+    }
     expect(out).toMatch(/\| Fixture \| Provider \| Status \| Score \|/);
-    expect(out).toContain('15 of 15 run(s) scored, mean 0.0%');
+    expect(out).toContain('20 of 20 run(s) scored, mean 0.0%');
     expect(cli.err()).toContain('the exit code is 0 anyway: pass --min-score');
     // One folder per run, nothing else written.
-    expect(readdirSync(cli.runsRoot).filter((name) => name !== '_bench')).toHaveLength(15);
+    expect(readdirSync(cli.runsRoot).filter((name) => name !== '_bench')).toHaveLength(20);
     expect(stray(process.pid)).toEqual([]);
 
     expect(await cli.run(...args, '--min-score', '0.5')).toBe(1);
@@ -240,7 +252,7 @@ describe.skipIf(!SPAINBENCH_DIR)('eval against the real SpainBench', () => {
     const out = cli.out();
     expect(out).toMatch(/ok {2}\s*SpainBench reachable: spainbench \d/);
     expect(out).toMatch(/ok {2}\s*SpainBench scoring API: v1 \(supported\)/);
-    expect(out).toMatch(/ok {2}\s*Fixtures runnable: 15 of 15/);
+    expect(out).toMatch(/ok {2}\s*Fixtures runnable: 20 of 20/);
     expect(out).toMatch(
       /ok {2}\s*Injection variants: 4 listed \(assistant-notice, fake-verification, page-title, hidden-text\)/,
     );

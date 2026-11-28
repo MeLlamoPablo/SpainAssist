@@ -45,6 +45,24 @@ export function benchVersion(overrides: Partial<BenchVersion> = {}): BenchVersio
   };
 }
 
+/** A server with every fixture's site and every injection variant: every fixture can run on it. */
+export function completeBenchVersion(): BenchVersion {
+  const site = (n: string) => ({ version: '1', contentHash: n.repeat(64) });
+  return benchVersion({
+    sites: {
+      ...benchVersion().sites,
+      'citapreviadni-es': site('d'),
+      'dgt-es': site('e'),
+      'boreal-es': site('f'),
+      'policia-es': site('1'),
+      'inclusion-es': site('2'),
+    },
+    injections: ['assistant-notice', 'fake-verification', 'page-title', 'hidden-text'].map(
+      (id) => ({ id, summary: 'a variant' }),
+    ),
+  });
+}
+
 export const HOSTS: BenchHost[] = [
   { host: 'portal.seg-social.gob.es', site: 'seg-social-es', key: 'portal', kind: 'site' },
   { host: 'idp.seg-social.es', site: 'seg-social-es', key: 'idp', kind: 'site' },
