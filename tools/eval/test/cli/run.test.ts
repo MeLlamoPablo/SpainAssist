@@ -283,6 +283,16 @@ describe('eval run: arguments become the request', () => {
     });
   });
 
+  it("takes the answerer's reasoning level from --answerer-model <id>:<level>", async () => {
+    const request = await runLocalWithAnswerer('--answerer-model', 'gpt-6.2-sol:high');
+    expect(request.models).toEqual({
+      assistantModel: 'm',
+      procedureModel: 'm',
+      answererModel: 'gpt-6.2-sol',
+      answererThinking: 'high',
+    });
+  });
+
   it('turns --from <runId>#<n> and <runDir>#<n> into a checkpoint of that run folder', async () => {
     const harness = runCli();
     cli = harness.cli;

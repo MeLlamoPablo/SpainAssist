@@ -125,6 +125,21 @@ describe('the models', () => {
     // Research keeps the product's lists.
     expect(lib.modelLists.chatgpt.research).toEqual(chatgpt.research);
   });
+
+  it('take the effort of an id written "<id>:<level>"', () => {
+    const lib = createProviderLib(
+      'codex',
+      { ...models, procedureModel: 'gpt-6.1-terra:medium' },
+      deps({ type: 'api_key', key: KEY }),
+    );
+    expect(lib.modelLists.chatgpt.procedures).toEqual([
+      {
+        ...BUNDLED_MODEL_LISTS.chatgpt.procedures[0],
+        id: 'gpt-6.1-terra',
+        thinkingLevel: 'medium',
+      },
+    ]);
+  });
 });
 
 describe('activateProvider', () => {

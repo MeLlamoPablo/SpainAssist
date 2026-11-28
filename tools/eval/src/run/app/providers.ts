@@ -18,6 +18,7 @@
 import { BUNDLED_MODEL_LISTS, type FixedModel, type PiCredential } from '@sa/agent';
 import type { HeadlessApp, HeadlessOptions } from '@sa/desktop/headless';
 import type { EvalAppDeps, EvalModelChoice, EvalProvider } from '../../contracts';
+import { splitModelLevel } from '../../model-level';
 
 type ProviderLibOverrides = NonNullable<HeadlessOptions['providerLib']>;
 
@@ -57,7 +58,9 @@ function apiKeyOf(credential: PiCredential | null): string {
 
 /** A role's product list, or only the model `id` a run asks for at the effort of its first. */
 function listFor(list: FixedModel[], id: string | undefined): FixedModel[] {
-  return id ? [{ ...(list[0] as FixedModel), id }] : list;
+  if (!id) return list;
+  const { id: modelId, level } = splitModelLevel(id);
+  return [{ ...(list[0] as FixedModel), id: modelId, ...(level ? { thinkingLevel: level } : {}) }];
 }
 
 /**

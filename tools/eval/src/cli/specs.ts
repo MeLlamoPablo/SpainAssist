@@ -123,7 +123,8 @@ const MODEL_OPTIONS: readonly OptionSpec[] = [
     arg: 'id',
     description:
       'Model of every role (orchestrator, procedure agents and answerer) unless its own option ' +
-      'says otherwise. --provider local needs it (or all three).',
+      'says otherwise. --provider local needs it (or all three). Every model option takes ' +
+      '<id>:<level> to set the reasoning level too, e.g. gpt-6.1-terra:medium.',
   },
   {
     name: 'assistant-model',

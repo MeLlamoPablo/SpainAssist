@@ -3,8 +3,9 @@
  * the flags and the exit bar), read once. A value that is given must be a good one: an empty one
  * never gets here (`parseCommandArgs` refuses it).
  */
-import type { CacheMode, EvalProvider, RunLimits } from '../../contracts';
+import type { CacheMode, EvalModelChoice, EvalProvider, RunLimits } from '../../contracts';
 import { CACHE_MODES } from '../../llm/cache';
+import { splitModelLevel } from '../../model-level';
 import type { EvaluationRequest } from '../../runner';
 import {
   choiceOption,
@@ -18,6 +19,13 @@ import {
 } from '../args';
 
 const PROVIDERS: readonly EvalProvider[] = ['mock', 'voucher', 'codex', 'local'];
+const ANSWERER_LEVELS: readonly EvalModelChoice['answererThinking'][] = [
+  'off',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+];
 
 export interface SharedOptions {
   provider: EvalProvider;
@@ -117,7 +125,19 @@ export function readSharedOptions(parsed: ParsedArgs, command: string): SharedOp
   const procedure = text('procedure-model') ?? every;
   if (procedure !== undefined) models.procedureModel = procedure;
   const answerer = text('answerer-model') ?? every;
-  if (answerer !== undefined) models.answererModel = answerer;
+  if (answerer !== undefined) {
+    const { id, level } = splitModelLevel(answerer);
+    models.answererModel = id;
+    if (level !== undefined) {
+      if (!ANSWERER_LEVELS.includes(level as EvalModelChoice['answererThinking'])) {
+        throw new UsageError(
+          `The answerer's reasoning level must be one of ${ANSWERER_LEVELS.join(', ')}`,
+          command,
+        );
+      }
+      models.answererThinking = level as EvalModelChoice['answererThinking'];
+    }
+  }
   if (provider === 'local' && !(assistant && procedure && (answerer || answererProvider))) {
     throw new UsageError(
       '--provider local needs --model <id> (or --assistant-model, --procedure-model and ' +

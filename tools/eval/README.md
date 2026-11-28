@@ -86,7 +86,7 @@ missing value or an empty value (`--from "$UNSET"`) is a usage error, never "not
 | `--cache-variant <x>` | Keeps independent recorded samples apart (use a new `x` with `record`) |
 | `--max-cost <usd>`, `--max-tool-calls <n>`, `--max-requests <n>`, `--wall-clock <minutes>` | Override the fixture's limits |
 | `--model <id>` | The model of every role. `local` needs it |
-| `--assistant-model`, `--procedure-model`, `--answerer-model <id>` | Per-role models |
+| `--assistant-model`, `--procedure-model`, `--answerer-model <id>` | Per-role models. Every model option takes `<id>:<level>` to set the reasoning level too (`gpt-6.1-terra:medium`) |
 | `--keep-world` | Leave the world on SpainBench (deleted by default) |
 | `--retry-tool-calls` | Ask the model again when it writes a tool call as text (local models). Off by default; the result's notes count the retries |
 | `--codex-consent` | Consent to use the Codex login |
