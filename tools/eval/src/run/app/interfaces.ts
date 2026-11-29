@@ -34,6 +34,14 @@ type Field = NonNullable<PendingPrompt['fields']>[number];
 /** The key of the field that says which button the user presses. */
 export const BUTTON_FIELD = 'button';
 
+/**
+ * Whether a prompt is a run's interface. The user cannot dismiss one: an interface left
+ * unanswered stays open and its agent keeps waiting.
+ */
+export function isInterfacePrompt(itemId: string): boolean {
+  return itemId.startsWith('wf_');
+}
+
 const INPUTS = {
   TextField: 'text',
   Select: 'select',
@@ -440,7 +448,7 @@ export class InterfacePrompts {
   }
 
   owns(itemId: string): boolean {
-    return itemId.startsWith('wf_');
+    return isInterfacePrompt(itemId);
   }
 
   /**

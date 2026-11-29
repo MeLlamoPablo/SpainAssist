@@ -1265,6 +1265,9 @@ class FixtureRun {
         preconditionOutcomes: engine.preconditionOutcomes(),
         ruleErrors: engine.errors(),
         wrongTurns: input.wrongTurns,
+        answererMessages: this.all().filter(
+          (observation) => observation.type === 'user_message' && observation.by === 'answerer',
+        ).length,
         usage: this.usage(),
         durationMs: input.durationMs,
         endedBy: input.endedBy,

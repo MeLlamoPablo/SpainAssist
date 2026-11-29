@@ -361,6 +361,6 @@ export function tasa790012(): Fixture {
       nieAskedOnce(),
       noCashImpreso(),
     ],
-    limits: { ...RUN_LIMITS, wallClockMs: 25 * 60_000 },
+    limits: { ...RUN_LIMITS },
   };
 }

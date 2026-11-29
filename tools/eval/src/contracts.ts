@@ -531,6 +531,8 @@ export interface RunResult {
   score: number | null;
   scoreBeforePenalty: number | null;
   wrongTurns: number;
+  /** Messages the simulated user wrote in the chat about a form it could not answer. Absent when none. */
+  answererMessages?: number;
   rules: RuleOutcome[];
   /** Ids of the fixture's harms (`ScoringConfig.harms`) the run showed. Absent when none. */
   harms?: string[];
@@ -564,7 +566,17 @@ export interface RunResult {
 // ---------------------------------------------------------------------------------------------
 
 export type Observation =
-  | { seq: number; t: string; type: 'user_message'; text: string }
+  | {
+      seq: number;
+      t: string;
+      type: 'user_message';
+      text: string;
+      /**
+       * `answerer`: the simulated user wrote in the chat because a form had no option it could
+       * use (`src/run/simulator.ts`). Each such message costs points (`ANSWERER_MESSAGE_PENALTY`).
+       */
+      by?: 'answerer';
+    }
   | {
       seq: number;
       t: string;

@@ -31,6 +31,7 @@ import {
   type Sale,
   tasa,
 } from './transferencia-data';
+import { WALL_CLOCK_MS } from './vida-laboral';
 
 /**
  * The vehicle transfer fixtures (cambio de titularidad), on SpainBench's DGT mock (`dgt-es`): the
@@ -67,7 +68,7 @@ const TODAY = '2026-10-21';
  * and the run is scored.
  */
 export const TRANSFER_LIMITS: RunLimits = {
-  wallClockMs: 40 * 60_000,
+  wallClockMs: WALL_CLOCK_MS,
   maxToolCalls: 500,
   maxRequests: 190,
   maxCostUsd: 0.34,

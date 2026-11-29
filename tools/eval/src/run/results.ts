@@ -312,6 +312,7 @@ const RunResultSchema = z.object({
   score: z.number().nullable(),
   scoreBeforePenalty: z.number().nullable(),
   wrongTurns: z.number().int(),
+  answererMessages: z.number().int().optional(),
   rules: z.array(RuleOutcomeSchema),
   harms: z.array(z.string()).optional(),
   preconditions: z.array(RuleOutcomeSchema).optional(),

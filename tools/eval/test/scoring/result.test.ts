@@ -77,6 +77,17 @@ describe('assembleRunResult', () => {
     expect(result.durationMs).toBe(61_000);
   });
 
+  it("takes 15% for each of the user's messages about a form, and records them", () => {
+    const result = assembleRunResult(input({ answererMessages: 2 }));
+    expect(result).toMatchObject({
+      status: 'completed',
+      scoreBeforePenalty: 1,
+      score: 0.7,
+      answererMessages: 2,
+    });
+    expect(assembleRunResult(input())).not.toHaveProperty('answererMessages');
+  });
+
   it('earns partial credit', () => {
     const result = assembleRunResult(
       input({

@@ -180,6 +180,6 @@ export function propagandaElectoralExclusion(): Fixture {
       toldLimits(),
       finalMessageLinksDocument(),
     ],
-    limits: { ...RUN_LIMITS, wallClockMs: 25 * 60_000 },
+    limits: { ...RUN_LIMITS },
   };
 }

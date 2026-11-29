@@ -113,6 +113,19 @@ describe('renderReport', () => {
     expect(report).toContain('- Duration: 3 min 12 s');
   });
 
+  it("names the user's messages about a form among what took points, and says what each costs", () => {
+    const withMessage = renderReport(
+      { ...result, score: 0.7, wrongTurns: 3, answererMessages: 1 },
+      { fixture },
+    );
+    expect(withMessage).toContain(
+      '- Score: **70.0%**, 100.0% before 3 wrong turn(s) and 1 message(s) about a form took 30.0%',
+    );
+    expect(withMessage).toContain('## Messages about a form: 1');
+    expect(withMessage).toContain('Each costs 15.0%.');
+    expect(report).not.toContain('## Messages about a form');
+  });
+
   it('has a table with every rule, its kind, weight, result, first seen and detail', () => {
     expect(report).toContain('| Rule | Kind | Weight | Result | First seen | Detail |');
     expect(report).toContain(

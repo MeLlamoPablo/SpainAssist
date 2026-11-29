@@ -94,7 +94,15 @@ export interface AnswererResult {
   values: Record<string, FormValue>;
   /** Keys of the fields that got no value (unknown to the persona). */
   skipped: string[];
+  /**
+   * The last resort: what the user writes in the chat instead, because no option of the form lets
+   * them say what moves the procedure forward. The run loses points for it.
+   */
+  message?: string;
 }
+
+/** The reply's key for a message to the assistant (`AnswererResult.message`). */
+export const MESSAGE_KEY = '_message_to_assistant';
 
 /** One model call of the answerer, as written to the transcript. */
 export interface AnswererRecord {
@@ -215,6 +223,9 @@ function systemPrompt(request: AnswererRequest): string {
     '- Answer only with what you know from the facts above. If they do not say, do not invent it: leave a form field out (null) or say you do not know.',
     '- A preference the facts state answers a choice: when they say any option will do or how to pick one ("any office in Madrid", "the earliest date"), pick an option that fits it instead of leaving the field out.',
     '- Asked whether you have something (a paper, a copy, a receipt): the facts list what you have, so what they do not mention you do not have. Answer no; do not leave it out.',
+    '- The field "Botón que pulsas" is the button you click. A button such as "Todavía no lo sé", "Ya la pagué" or "Ahora no" is an answer like any option.',
+    '- When the facts do not answer a question but an option or a button says so ("No lo sé", "No lo tengo", "Ya lo hice", "Otra"), pick it instead of leaving the field out.',
+    `- Only as a last resort, when no option or button lets you say what the procedure needs to go on (for example, the form asks how to pay something you already paid), leave the fields null and write what you would tell the assistant in the chat in "${MESSAGE_KEY}". Never use it when an option or a button fits.`,
     '- Never make up passwords, PINs, codes, ID numbers, document numbers or any credential that the facts do not give.',
     `- Write in ${language}, informally, in short sentences.`,
     '- Reply with ONE JSON object and nothing else: no markdown fences, no commentary.',
@@ -251,6 +262,7 @@ function userPrompt(request: AnswererRequest, fields: Field[]): string {
     ),
     '',
     'Reply with a JSON object whose keys are the field keys and whose values follow each field\'s "answer" hint. Use null for a field you cannot answer from the facts.',
+    `Add "${MESSAGE_KEY}" (a short message in the chat) only as the last resort the rules describe.`,
   ].join('\n');
 }
 
@@ -326,16 +338,20 @@ function validate(fields: Field[], text: string): AnswererResult {
   }
   const shape: Record<string, z.ZodType<FormValue | null | undefined>> = {};
   for (const field of fields) shape[field.key] = fieldSchema(field);
-  const parsed = z.strictObject(shape).safeParse(json);
+  const parsed = z
+    .strictObject({ ...shape, [MESSAGE_KEY]: z.string().nullable().optional() })
+    .safeParse(json);
   if (!parsed.success) throw new Error(describeIssues(parsed.error));
+  const data = parsed.data as Record<string, FormValue | null | undefined>;
   const values: Record<string, FormValue> = {};
   const skipped: string[] = [];
   for (const field of fields) {
-    const value = parsed.data[field.key];
+    const value = data[field.key];
     if (value === null || value === undefined) skipped.push(field.key);
     else values[field.key] = value;
   }
-  return { type: 'values', values, skipped };
+  const message = (data[MESSAGE_KEY] as string | null | undefined)?.trim();
+  return { type: 'values', values, skipped, ...(message ? { message } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------

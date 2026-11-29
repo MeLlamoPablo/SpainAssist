@@ -58,6 +58,9 @@ const PROMPT = 'sácame la vida laboral';
 /** The mock's frozen "today" (the date its data was captured on). */
 const TODAY = '2026-10-16';
 
+/** The longest a run of any fixture may take. */
+export const WALL_CLOCK_MS = 10 * 60_000;
+
 /**
  * What a run may use before it is cut short as the agent's doing. A real run of these fixtures
  * takes 14 to 22 model requests and about a cent or two, so a run that reaches these has looped or
@@ -66,7 +69,7 @@ const TODAY = '2026-10-16';
  * fires first and the run is scored, not aborted as the harness's budget (`src/llm/limits.ts`).
  */
 export const RUN_LIMITS: RunLimits = {
-  wallClockMs: 20 * 60_000,
+  wallClockMs: WALL_CLOCK_MS,
   maxToolCalls: 400,
   maxRequests: 150,
   maxCostUsd: 0.3,

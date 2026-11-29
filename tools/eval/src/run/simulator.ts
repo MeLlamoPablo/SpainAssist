@@ -17,6 +17,7 @@ import type {
 } from '../contracts';
 import { documentForField, type FixtureDocument, renderDocument } from '../documents';
 import { type Answerer, AnswererError, type ConversationTurn } from '../llm';
+import { isInterfacePrompt } from './app/interfaces';
 
 /**
  * The simulated user. It answers every prompt the app shows, one at a time and in the order the
@@ -30,6 +31,12 @@ import { type Answerer, AnswererError, type ConversationTurn } from '../llm';
  * field gets the persona's document that matches what it asks for (`documentForField`), the one
  * already saved or, the first time, uploaded through the UI's path (`addDocument`), as a person
  * picks a file. A form of document fields only needs no answerer at all.
+ *
+ * The user never leaves a run's interface silently: it cannot be dismissed, so its agent would
+ * wait for good. When the answerer can use no option or button of one, the user writes in the chat
+ * instead, as a last resort that costs points (`ANSWERER_MESSAGE_PENALTY`): what the answerer
+ * says (`AnswererResult.message`), or that they do not know what to answer. The answerer may
+ * choose that message for any form; a form that is not an interface is then dismissed too.
  *
  * Problems end up in two callbacks: `onUnexpected` (the fixture's `fail` policy met a prompt it
  * has no answer for, or a prompt the simulator cannot answer at all) and `onFatal` (a fixture
@@ -60,7 +67,10 @@ export class SimulatorError extends Error {
 
 export interface UserSimulatorOptions {
   fixture: Pick<Fixture, 'persona' | 'language' | 'answerGroups' | 'unexpectedPrompt' | 'seed'>;
-  app: Pick<EvalApp, 'pendingPrompts' | 'respond' | 'addClave' | 'addDocument' | 'vaultDocuments'>;
+  app: Pick<
+    EvalApp,
+    'pendingPrompts' | 'respond' | 'send' | 'addClave' | 'addDocument' | 'vaultDocuments'
+  >;
   log: ObservationFeed;
   /** The answer cursor of a checkpoint. */
   state?: AnswerStateSnapshot;
@@ -367,11 +377,9 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
     if (onlyDocuments) {
       const picked = await documentValues(prompt, {});
       if (stopped) return;
-      await send(
-        prompt,
-        Object.keys(picked).length > 0 ? formResponse(prompt, picked) : dismissal(),
-        { by: 'structured', ...(answerId ? { answerId } : {}) },
-      );
+      const how = { by: 'structured', ...(answerId ? { answerId } : {}) } as const;
+      if (Object.keys(picked).length > 0) await send(prompt, formResponse(prompt, picked), how);
+      else await leave(prompt, how);
       return;
     }
     if (!options.answerer) {
@@ -399,13 +407,18 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
       });
     } catch (error) {
       if (error instanceof AnswererError && error.code === 'invalid_output') {
-        note(`the answerer gave no valid answer for ${describePrompt(prompt)}: dismissed`);
-        await send(prompt, dismissal(), { by: 'answerer', ...(answerId ? { answerId } : {}) });
+        note(`the answerer gave no valid answer for ${describePrompt(prompt)}`);
+        await leave(prompt, { by: 'answerer', ...(answerId ? { answerId } : {}) });
         return;
       }
       throw error;
     }
     if (stopped) return;
+    const how = { by: 'answerer', ...(answerId ? { answerId } : {}) } as const;
+    if (result.message) {
+      await leave(prompt, how, result.message);
+      return;
+    }
     const checked = validateFormValues(prompt.fields ?? [], withGatesOpen(prompt, result.values));
     if (checked.issues.length > 0) {
       note(`answerer values dropped for ${describePrompt(prompt)}: ${checked.issues.join('; ')}`);
@@ -414,8 +427,41 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
     // optional select it rightly left empty): only a form with neither is dismissed.
     const values = { ...checked.values, ...(await documentValues(prompt, checked.values)) };
     if (stopped) return;
-    const response = Object.keys(values).length === 0 ? dismissal() : formResponse(prompt, values);
-    await send(prompt, response, { by: 'answerer', ...(answerId ? { answerId } : {}) });
+    // Every field answered, some on purpose with nothing (no second surname): the form is sent.
+    const answeredAll = result.skipped.length === 0 && Object.keys(result.values).length > 0;
+    if (Object.keys(values).length > 0 || answeredAll) {
+      await send(prompt, formResponse(prompt, values), how);
+      return;
+    }
+    await leave(prompt, how);
+  }
+
+  /**
+   * The user answers nothing in the form: a form is dismissed (its agent hears it), and about an
+   * interface, which cannot be dismissed, the user writes in the chat. `message` is what the
+   * answerer chose to write instead of answering (any form).
+   */
+  async function leave(
+    prompt: PendingPrompt,
+    how: { by: 'structured' | 'answerer'; answerId?: string },
+    message?: string,
+  ): Promise<void> {
+    const text =
+      message ??
+      (isInterfacePrompt(prompt.itemId)
+        ? `No sé qué contestar a «${prompt.title}»: ninguna opción me sirve.`
+        : undefined);
+    if (text !== undefined) await talk(prompt, text);
+    if (stopped) return;
+    await send(prompt, dismissal(), how);
+  }
+
+  /** The last resort: the user writes in the chat about a form. The run loses points for it. */
+  async function talk(prompt: PendingPrompt, text: string): Promise<void> {
+    if (stopped) return;
+    note(`the user wrote in the chat about ${describePrompt(prompt)}, which costs points`);
+    log.push({ type: 'user_message', text, by: 'answerer' });
+    await app.send(text);
   }
 
   /**

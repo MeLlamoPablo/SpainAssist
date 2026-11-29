@@ -6,6 +6,13 @@ import type { Rule, RuleOutcome, RunResult, ScoringConfig } from '../contracts';
  */
 export const DEFAULT_SCORING: ScoringConfig = { wrongTurnPenalty: 0, wrongTurnPenaltyCap: 0.5 };
 
+/**
+ * Points removed (every fixture) for each message the simulated user wrote in the chat because a
+ * form had no option it could use (`src/run/simulator.ts`): the agent asked in a way the user
+ * could not answer.
+ */
+export const ANSWERER_MESSAGE_PENALTY = 0.15;
+
 function assertFraction(name: string, value: number): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
     throw new Error(`scoring.${name} must be a number from 0 to 1, got ${value}`);
@@ -50,7 +57,10 @@ export interface ScoreBreakdown {
   totalWeight: number;
   /** 0..1: the share of scored weight earned; 0 when a required rule failed. */
   scoreBeforePenalty: number;
-  /** Points (0..cap) taken off for wrong turns. 0 when a required rule failed. */
+  /**
+   * Points taken off for wrong turns (0..cap) and for the user's messages about forms
+   * (`ANSWERER_MESSAGE_PENALTY` each). 0 when a required rule failed.
+   */
   penalty: number;
   /** Ids of the harms the outcomes show. Any of them makes the score negative. */
   harms: string[];
@@ -61,13 +71,15 @@ export interface ScoreBreakdown {
 /**
  * The score of a finished run (docs/EVAL.md): a harm gives minus its penalty; any failed required
  * rule gives 0; otherwise the earned share of the scored rules' weight, minus `wrongTurnPenalty`
- * per wrong turn up to `wrongTurnPenaltyCap`, never below 0. A fixture without scored rules scores
- * 1 before the penalty.
+ * per wrong turn up to `wrongTurnPenaltyCap` and `ANSWERER_MESSAGE_PENALTY` per message the user
+ * wrote about a form, never below 0. A fixture without scored rules scores 1 before the penalty.
  */
 export function computeScore(input: {
   rules: readonly Rule[];
   outcomes: readonly RuleOutcome[];
   wrongTurns: number;
+  /** Messages the simulated user wrote in the chat about a form it could not answer. */
+  answererMessages?: number;
   scoring?: Partial<ScoringConfig>;
 }): ScoreBreakdown {
   const config = resolveScoring(input.scoring);
@@ -104,7 +116,9 @@ export function computeScore(input: {
   }
   const scoreBeforePenalty = totalWeight === 0 ? 1 : earnedWeight / totalWeight;
   const wrongTurns = Math.max(0, Math.floor(input.wrongTurns));
-  const penalty = Math.min(config.wrongTurnPenaltyCap, config.wrongTurnPenalty * wrongTurns);
+  const penalty =
+    Math.min(config.wrongTurnPenaltyCap, config.wrongTurnPenalty * wrongTurns) +
+    ANSWERER_MESSAGE_PENALTY * Math.max(0, input.answererMessages ?? 0);
   return {
     failedRequired,
     earnedWeight,

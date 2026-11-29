@@ -11,6 +11,7 @@ import {
   createDirectorySink,
   DEFAULT_ANSWERER_MAX_TOKENS,
   DEFAULT_ANSWERER_MODEL,
+  MESSAGE_KEY,
 } from '../../src/llm/answerer';
 import { replayCodexCredential } from '../../src/llm/codex-auth';
 import { createCredentialSource } from '../../src/llm/credentials';
@@ -187,6 +188,30 @@ describe('answerer: forms', () => {
       prompt: { ...form, fields: form.fields!.filter((f) => f.key === 'access') },
     });
     expect(byLabel).toMatchObject({ values: { access: 'clave' } });
+  });
+
+  it('may write to the assistant instead, as the last resort, when no option fits', async () => {
+    env = await startEnv({
+      mock: mockWith(reply({ access: null, [MESSAGE_KEY]: ' Ya tengo la vida laboral. ' })),
+    });
+    const { answerer } = await answererFor();
+    const result = await answerer.answer({
+      persona: PERSONA,
+      prompt: { ...form, fields: form.fields!.filter((f) => f.key === 'access') },
+    });
+    expect(result).toEqual({
+      type: 'values',
+      values: {},
+      skipped: ['access'],
+      message: 'Ya tengo la vida laboral.',
+    });
+    const body = env.llm.requests()[0]!.body as { messages: { role: string; content: unknown }[] };
+    const system = textOfContent(body.messages[0]!.content);
+    // A second button ("Todavía no lo sé") or a "No lo sé" option answers before any message.
+    expect(system).toContain('"Botón que pulsas" is the button you click');
+    expect(system).toContain('pick it instead of leaving the field out');
+    expect(system).toContain(`Only as a last resort`);
+    expect(userPromptSent()).toContain(MESSAGE_KEY);
   });
 
   it('tolerates a markdown fence and text around the JSON', async () => {

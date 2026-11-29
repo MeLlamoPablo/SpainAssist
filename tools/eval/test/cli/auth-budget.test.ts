@@ -319,7 +319,7 @@ describe('eval budget', () => {
     );
     expect(out).toContain('and what the key has left');
     expect(out).toMatch(
-      /Limits of a run[^\n]*\n {2}150 model requests and \$0\.30 per run, 400 tool calls, 12 prompts, 20 minutes/,
+      /Limits of a run[^\n]*\n {2}150 model requests and \$0\.30 per run, 400 tool calls, 12 prompts, 10 minutes/,
     );
     expect(out).toMatch(/Budget of the harness[^\n]*\n {2}the key's balance, the kill switch/);
     expect(out).toMatch(/Codex \(ChatGPT plan, no eval cap\)\n {2}not logged in/);

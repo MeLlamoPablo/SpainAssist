@@ -26,15 +26,12 @@ function documentedLimits(id: string): RunLimits {
   if (id.startsWith('transferencia-')) return TRANSFER_LIMITS;
   if (id.startsWith('pdf-ex15')) {
     return {
-      wallClockMs: 20 * 60_000,
+      wallClockMs: 10 * 60_000,
       maxToolCalls: 200,
       maxRequests: 80,
       maxCostUsd: 2,
       maxPrompts: 6,
     };
-  }
-  if (['ilp-boreal-firma', 'tasa-790-012', 'propaganda-electoral-exclusion'].includes(id)) {
-    return { ...RUN_LIMITS, wallClockMs: 25 * 60_000 };
   }
   return RUN_LIMITS;
 }
@@ -143,6 +140,10 @@ describe.each(listFixtures().map((f) => [f.id, f] as const))('fixture %s', (_id,
 
   it('has the documented limits', () => {
     expect(fixture.limits).toEqual(documentedLimits(fixture.id));
+  });
+
+  it('may take 10 minutes at most, as every fixture', () => {
+    expect(fixture.limits.wallClockMs).toBe(10 * 60_000);
   });
 
   it("the limits fire before the meter's per-run and per-agent caps, so a looping agent is scored", () => {

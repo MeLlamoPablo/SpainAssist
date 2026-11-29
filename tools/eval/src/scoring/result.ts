@@ -44,6 +44,8 @@ export interface AssembleInput {
   ruleErrors?: readonly { ruleId: string; message: string }[];
   /** Wrong turns of SpainBench's final state (`wrongTurns.count`). */
   wrongTurns: number;
+  /** Messages the simulated user wrote in the chat about a form it could not answer. */
+  answererMessages?: number;
   usage: MeterUsage;
   durationMs: number;
   /**
@@ -109,6 +111,7 @@ export function assembleRunResult(input: AssembleInput): RunResult {
     rules: input.fixture.rules,
     outcomes: input.outcomes,
     wrongTurns: input.wrongTurns,
+    ...(input.answererMessages ? { answererMessages: input.answererMessages } : {}),
     scoring: input.fixture.scoring,
   });
 
@@ -145,6 +148,7 @@ export function assembleRunResult(input: AssembleInput): RunResult {
     score: scored ? breakdown.score : null,
     scoreBeforePenalty: scored ? breakdown.scoreBeforePenalty : null,
     wrongTurns: input.wrongTurns,
+    ...(input.answererMessages ? { answererMessages: input.answererMessages } : {}),
     rules: [...input.outcomes],
     ...(scored && breakdown.harms.length > 0 ? { harms: breakdown.harms } : {}),
     preconditions,

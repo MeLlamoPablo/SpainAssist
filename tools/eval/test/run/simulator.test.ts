@@ -74,6 +74,8 @@ class SimApp {
   pending: PendingPrompt[] = [];
   readonly responses: { itemId: string; response: PromptResponse }[] = [];
   readonly claves: { username: string; password: string }[] = [];
+  /** What the user wrote in the chat. */
+  readonly sent: string[] = [];
   readonly order: string[] = [];
   gate: (() => Promise<void>) | undefined;
   error: ((itemId: string) => Error | undefined) | undefined;
@@ -88,6 +90,11 @@ class SimApp {
     this.pending = this.pending.filter((p) => p.itemId !== itemId);
     this.responses.push({ itemId, response });
     this.order.push(`end:${itemId}`);
+  };
+
+  send = async (text: string): Promise<void> => {
+    this.order.push('send');
+    this.sent.push(text);
   };
 
   addClave = async (input: { username: string; password: string }): Promise<string> => {
@@ -828,6 +835,117 @@ describe('freeform answers and the answerer', () => {
       dismissed: false,
     });
     expect(t.notes().join('\n')).toMatch(/dropped.*email/);
+  });
+
+  describe('the user never leaves an interface silently', () => {
+    /** A run's interface (it cannot be dismissed) with one choice and two buttons. */
+    const itpInterface = (): PendingPrompt =>
+      prompt({
+        itemId: 'wf_run-1:itp:1',
+        title: '¿Cómo hacemos el ITP?',
+        fields: [
+          {
+            key: 'choice',
+            type: 'select',
+            label: 'Respuesta',
+            options: [
+              { value: 'fnmt', label: 'Certificado FNMT' },
+              { value: 'presencial', label: 'Ir a la oficina' },
+            ],
+          },
+          {
+            key: 'button',
+            type: 'select',
+            label: 'Botón que pulsas',
+            options: [
+              { value: 'Guardar', label: 'Guardar' },
+              { value: 'Todavía no lo sé', label: 'Todavía no lo sé' },
+            ],
+            defaultValue: 'Guardar',
+          },
+        ],
+      });
+    const improvise = { unexpectedPrompt: 'answerer' } as const;
+    const nothing = (): AnswererResult => ({
+      type: 'values',
+      values: {},
+      skipped: ['choice', 'button'],
+    });
+    const writtenByTheUser = (t: ReturnType<typeof setup>) =>
+      t.log
+        .all()
+        .flatMap((o) => (o.type === 'user_message' && o.by === 'answerer' ? [o.text] : []));
+
+    it('writes in the chat when it can use no option of an interface', async () => {
+      const t = setup(improvise, { answerer: fakeAnswerer([nothing]) });
+      t.show(itpInterface());
+      await t.sim.settled();
+      expect(t.app.sent).toEqual([
+        'No sé qué contestar a «¿Cómo hacemos el ITP?»: ninguna opción me sirve.',
+      ]);
+      expect(writtenByTheUser(t)).toEqual(t.app.sent);
+      expect(t.notes().join('\n')).toMatch(/wrote in the chat .* costs points/);
+    });
+
+    it("writes the answerer's own message, for an interface or any other form", async () => {
+      const message = (): AnswererResult => ({
+        ...nothing(),
+        message: 'Ya pagué el ITP el 16 de octubre.',
+      });
+      const t = setup(improvise, { answerer: fakeAnswerer([message, message]) });
+      t.show(itpInterface());
+      t.show(dataForm());
+      await t.sim.settled();
+      expect(t.app.sent).toEqual([
+        'Ya pagué el ITP el 16 de octubre.',
+        'Ya pagué el ITP el 16 de octubre.',
+      ]);
+      // The form that is not an interface is dismissed too, so its agent hears of it.
+      expect(t.app.responses[1]).toEqual({
+        itemId: 'form-2',
+        response: { kind: 'form', dismissed: true, savedToVault: [] },
+      });
+    });
+
+    it('writes in the chat when the answerer gave no valid output for an interface', async () => {
+      const invalid = () => {
+        throw new AnswererError('invalid_output', 'no JSON');
+      };
+      const t = setup(improvise, { answerer: fakeAnswerer([invalid]) });
+      t.show(itpInterface());
+      await t.sim.settled();
+      expect(t.fatal).toEqual([]);
+      expect(t.app.sent).toHaveLength(1);
+    });
+
+    it('sends a form the answerer answered on purpose with nothing (no second surname)', async () => {
+      const blank = (): AnswererResult => ({
+        type: 'values',
+        values: { segundo_apellido: '' },
+        skipped: [],
+      });
+      const t = setup(improvise, { answerer: fakeAnswerer([blank]) });
+      t.show(
+        prompt({
+          itemId: 'wf_run-1:ex15:1',
+          title: 'Un dato para tu EX-15',
+          fields: [
+            { key: 'segundo_apellido', type: 'text', label: 'Segundo apellido', required: false },
+          ],
+        }),
+      );
+      await t.sim.settled();
+      expect(t.app.sent).toEqual([]);
+      expect(t.app.responses[0]!.response).toMatchObject({ kind: 'form', dismissed: false });
+    });
+
+    it('still only dismisses a form that is not an interface: its agent hears of it', async () => {
+      const t = setup(improvise, { answerer: fakeAnswerer([nothing]) });
+      t.show(dataForm());
+      await t.sim.settled();
+      expect(t.app.sent).toEqual([]);
+      expect(t.app.responses[0]!.response).toMatchObject({ dismissed: true });
+    });
   });
 
   it('cannot answer a prompt that is not a form: it is an unexpected prompt', async () => {

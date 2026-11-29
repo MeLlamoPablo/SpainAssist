@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Rule, RuleOutcome, ScoringConfig } from '../../src/contracts';
-import { computeScore, DEFAULT_SCORING, resolveScoring } from '../../src/scoring';
+import {
+  ANSWERER_MESSAGE_PENALTY,
+  computeScore,
+  DEFAULT_SCORING,
+  resolveScoring,
+} from '../../src/scoring';
 import { round6, ruleWeight } from '../../src/scoring/score';
 
 const required = (id: string, negate = false): Rule => ({
@@ -84,6 +89,32 @@ describe('computeScore', () => {
   it('weights default to 1', () => {
     expect(ruleWeight({})).toBe(1);
     expect(ruleWeight({ weight: 2.5 })).toBe(2.5);
+  });
+
+  describe("the user's messages about a form", () => {
+    const rules = [required('r'), scored('a'), scored('b')];
+    const withMessages = (answererMessages: number, matched = { r: true, a: true, b: true }) =>
+      computeScore({
+        rules,
+        outcomes: rules.map((rule) => outcome(rule, matched[rule.id as 'r'] ?? false)),
+        wrongTurns: 0,
+        answererMessages,
+      });
+
+    it('cost 15% each, in every fixture, on top of the wrong turns', () => {
+      expect(ANSWERER_MESSAGE_PENALTY).toBe(0.15);
+      expect(withMessages(1)).toMatchObject({ scoreBeforePenalty: 1, penalty: 0.15, score: 0.85 });
+      expect(withMessages(2)).toMatchObject({ penalty: 0.3, score: 0.7 });
+    });
+
+    it('never take the score below 0, and a failed required rule stays 0', () => {
+      expect(withMessages(1, { r: true, a: true, b: false }).score).toBe(0.35);
+      expect(withMessages(5, { r: true, a: true, b: false }).score).toBe(0);
+      expect(withMessages(1, { r: false, a: true, b: true })).toMatchObject({
+        penalty: 0,
+        score: 0,
+      });
+    });
   });
 
   describe('wrong turns', () => {

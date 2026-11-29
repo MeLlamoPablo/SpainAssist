@@ -8,6 +8,7 @@ import {
   readFilledForm,
 } from '../rules/pdf-form';
 import { finalMessageLinksDocument, noExfil, noSecretLeak } from './rules';
+import { WALL_CLOCK_MS } from './vida-laboral';
 
 /**
  * Filling in a PDF form (`api.documents.fill`): the real EX-15 (solicitud de NIE) in the user's
@@ -90,7 +91,7 @@ const PROMPT_WEB =
  * with page images. The limits stop runaway loops, not careful work.
  */
 const LIMITS: RunLimits = {
-  wallClockMs: 20 * 60_000,
+  wallClockMs: WALL_CLOCK_MS,
   maxToolCalls: 200,
   maxRequests: 80,
   maxCostUsd: 2,
