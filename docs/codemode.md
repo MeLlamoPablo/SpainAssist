@@ -138,8 +138,9 @@ The full declaration is generated for agents (`declarations.ts`, 17 k characters
   agent no call to make; `api.vault.save` is for personal data found elsewhere.
 - `api.procedures`: `list`, `get` (a full id or one of the agent's keys), `getOrCreate({ id, title, …card })`, and handles with `update`
   (optimistic concurrency), `refresh`, `context`/`setContext` (private working context).
-- `api.parallelize(tasks)` (allSettled; functions share one queue per run, 10 at once), `api.setStatus(status)` (the
-  agent's line on the meter, an ongoing action: "Analizando la página de Correos…"; the
+- `Promise.all` and `Promise.allSettled` run work at once: the host runs at most 10 operations of a
+  run at a time and queues the rest.
+- `api.setStatus(status)` (the agent's line on the meter, an ongoing action: "Analizando la página de Correos…"; the
   coordinator sets it in `agent_start` and `agent_message`), `api.output.image(image)`.
 - `api.search`, `api.fetchUrl`, `api.fetch` (public HTTP, the old run_script fetch), `api.boe`,
   `api.vault`, `api.documents`, `api.feedback`.
@@ -350,7 +351,7 @@ the stale-run, resume and restart paths (`apps/desktop/src/main/codemode/codemod
 
 - Runtime (`packages/agent/test/codemode-runtime.test.ts`): memo replay, `Promise.all` determinism
   under reordering, interfaces with durable state resumed after a restart, handler errors, unknown
-  components, the loop guard, `parallelize` limits, locators as data, roles, cancellation.
+  components, the loop guard, the concurrency limit, locators as data, roles, cancellation.
 - Host (`codemode-host.test.ts`): operations to bridge calls (procedure header, structured results),
   the declaration per role and that every declared API exists.
 - Main (`codemode.test.ts`, through the real composition root): roles and the procedure

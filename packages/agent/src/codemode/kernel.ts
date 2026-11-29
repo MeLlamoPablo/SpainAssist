@@ -778,38 +778,6 @@ export const KERNEL = String.raw`
   // Everything else
   // ------------------------------------------------------------------------------------------
 
-  /** Tasks of every parallelize call in this run share one queue: at most this many run at once. */
-  var PARALLEL_LIMIT = 10;
-  var parallelActive = 0;
-  var parallelQueue = [];
-
-  function parallelSlot() {
-    if (parallelActive < PARALLEL_LIMIT) {
-      parallelActive++;
-      return Promise.resolve();
-    }
-    return new Promise(function (resolve) { parallelQueue.push(resolve); });
-  }
-
-  function releaseParallelSlot() {
-    var waiting = parallelQueue.shift();
-    if (waiting) waiting();
-    else parallelActive--;
-  }
-
-  function parallelize(tasks) {
-    if (!Array.isArray(tasks)) throw new TypeError('parallelize(tasks) needs an array of promises or functions.');
-    return Promise.all(tasks.map(function (t) {
-      var work = typeof t === 'function'
-        ? parallelSlot().then(function () {
-            return Promise.resolve().then(t).finally(releaseParallelSlot);
-          })
-        : Promise.resolve(t);
-      return work.then(function (value) { return { status: 'fulfilled', value: value }; },
-                       function (reason) { return { status: 'rejected', reason: reason }; });
-    }));
-  }
-
   /**
    * Research as a string that can't be cut: slicing it gives it back whole, so a module can't
    * drop part of what the model must read. String(research) keeps it (String is shadowed for
@@ -833,7 +801,6 @@ export const KERNEL = String.raw`
   var api = {
     state: state,
     ui: ui,
-    parallelize: parallelize,
     setStatus: function (status) { return call('setStatus', { status: String(status) }); },
     output: {
       // The label is the image's caption in the tool result: images shown from parallel

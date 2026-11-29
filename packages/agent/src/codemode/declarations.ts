@@ -287,8 +287,6 @@ function apiInterface(o: DeclarationOptions, l: ByLanguage): string {
   const lines = [
     'interface Api {',
     '  state: State; ui: Ui; procedures: Procedures;',
-    '  /** Like Promise.allSettled. Functions wait in one queue for the whole run (at most 10 at once); promises already run. */',
-    '  parallelize<T>(tasks: (Promise<T> | (() => Promise<T>))[]): Promise<({ status: "fulfilled"; value: T } | { status: "rejected"; reason: any })[]>;',
     `  /** The one line the user sees about you while you work: what you are doing now, as an ongoing action (${l('"Analizando la página de Correos…"', '"Checking the Correos page…"')}). */`,
     '  setStatus(status: string): Promise<void>;',
     `  /** Attach an image to what you read back (at most 4 a run), after a caption: label it with what it shows (${l('"Contrato, página 2"', '"Contract, page 2"')}), since images come in the order the calls ran. */`,

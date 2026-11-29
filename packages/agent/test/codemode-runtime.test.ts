@@ -694,20 +694,18 @@ describe('codemode runtime', () => {
     expect(outcome.status).toBe('failed');
   });
 
-  it('parallelize settles every task, at most 10 at once across all its calls', async () => {
+  it('runs at most 10 host operations at once, whatever Promise.all or allSettled asks for', async () => {
     let active = 0;
     let peak = 0;
     const outcome = await startRun(
       `export async function main(api) {
-        const searches = (from) => [0, 1, 2, 3, 4, 5].map((n) => () => api.search('q' + (from + n)));
-        const tasks = searches(0);
-        tasks.push(Promise.reject(new Error('nope')));
-        const [results] = await Promise.all([
-          api.parallelize(tasks),
-          api.parallelize(searches(6)),
-          api.parallelize(searches(12)),
+        const searches = (from) => [0, 1, 2, 3, 4, 5].map((n) => api.search('q' + (from + n)));
+        const [values, settled] = await Promise.all([
+          Promise.all(searches(0)),
+          Promise.allSettled([...searches(6), Promise.reject(new Error('nope'))]),
+          Promise.all(searches(12)),
         ]);
-        return results.map((r) => r.status);
+        return { values: values.length, settled: settled.map((r) => r.status) };
       }`,
       {
         call: async () => {
@@ -719,15 +717,18 @@ describe('codemode runtime', () => {
         },
       },
     ).done;
-    expect(outcome.status === 'succeeded' && JSON.parse(outcome.value ?? '')).toEqual([
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-      'rejected',
-    ]);
+    expect(outcome.status === 'succeeded' && JSON.parse(outcome.value ?? '')).toEqual({
+      values: 6,
+      settled: [
+        'fulfilled',
+        'fulfilled',
+        'fulfilled',
+        'fulfilled',
+        'fulfilled',
+        'fulfilled',
+        'rejected',
+      ],
+    });
     expect(peak).toBe(10);
   });
 

@@ -39,7 +39,7 @@ export async function main(api) {
     title: 'Obligación de presentar la renta',
     status: 'researching',
   });
-  const [answer, page] = await api.parallelize([
+  const [answer, page] = await Promise.allSettled([
     api.ui.present('income', () => <IncomeForm api={api} />),
     api.state.memo('umbral', () => api.fetchUrl('${siteUrl}/irpf/obligados')),
   ]);
