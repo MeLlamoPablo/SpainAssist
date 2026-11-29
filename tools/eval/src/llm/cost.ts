@@ -65,6 +65,8 @@ const llama33: PriceEntry = { input: 1.04, output: 1.04, cacheRead: 1.04, cacheW
  * meter never undercounts.
  */
 const deepseekV41Flash: PriceEntry = { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0.3 };
+/** GLM 5.3 Flash on OpenRouter (no cache write charge listed: billed as input). */
+const glm53Flash: PriceEntry = { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0.15 };
 const astra: PriceEntry = {
   input: 10,
   output: 50,
@@ -90,6 +92,7 @@ export const DEFAULT_PRICES: PriceTable = {
   'inclusionai/ling-3.0-flash-vl': lingFlashVl,
   'meta-llama/llama-3.3-70b-instruct': llama33,
   'deepseek/deepseek-v4.1-flash-1017': deepseekV41Flash,
+  'z-ai/glm-5.3-flash': glm53Flash,
   'gpt-6-luna': luna,
   'gpt-6-sol': sol,
   'gpt-6.1-sol': sol61,
