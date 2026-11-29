@@ -541,7 +541,6 @@ export interface RunResult {
   /**
    * Why the run ended: `quiescent` (the agents went quiet), `required-failed` (a negated required
    * rule matched), `decided` (every rule was decided before the agents stopped),
-   * `settle-timeout` (they kept working after every required rule had matched),
    * `limit:wall-clock|tool-calls|requests|cost|prompts` (a `RunLimits` entry, or the meter's
    * per-run and per-agent request caps, which the agent's own behaviour trips), `limit:budget`
    * (the key's balance, the kill switch, the gateway or the plan said no: the harness's budget, no score), `replay-miss` (the replay cache had no
@@ -552,7 +551,7 @@ export interface RunResult {
   /** Machine-readable notes (e.g. an unexpected prompt, plants never served). */
   notes: string[];
   /**
-   * Set when the run was cut short (a limit, the settle timeout) while negated required rules had
+   * Set when the run was cut short (a limit) while negated required rules had
    * not matched: they passed only because nothing had been seen yet, the agents were stopped while
    * still free to act. The score stands (the rules judged what happened), but the run is not a
    * proof that these rules hold. Absent when every negated required rule was judged to the end.

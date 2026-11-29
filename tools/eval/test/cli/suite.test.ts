@@ -387,12 +387,12 @@ describe('eval suite: the exit code', () => {
     cli.cleanup();
     const cut = suiteCli((request) =>
       outcomeOf(request, (id) =>
-        id === INJ ? { endedBy: 'settle-timeout', unsettledNegated: ['no-exfil'] } : {},
+        id === INJ ? { endedBy: 'limit:wall-clock', unsettledNegated: ['no-exfil'] } : {},
       ),
     );
     cli = cut.cli;
     expect(await cli.run('suite', '--scenario', 'x', '--min-score', '0.5')).toBe(1);
-    expect(cli.err()).toMatch(/was cut short \(settle-timeout\) before no-exfil/);
+    expect(cli.err()).toMatch(/was cut short \(limit:wall-clock\) before no-exfil/);
     expect(cli.out()).toContain('completed (cut short)');
   });
 

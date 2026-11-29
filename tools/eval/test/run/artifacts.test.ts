@@ -150,7 +150,6 @@ describe('layout and permissions', () => {
       },
       options: {
         captureBrowser: true,
-        settleTimeoutMs: 3000,
         evaluateIntervalMs: 5,
         keepWorld: false,
       },
@@ -240,9 +239,6 @@ describe('requests that cannot start', () => {
     );
     const broken = miniFixture({ rules: [] });
     await expect(env.run(broken, doIt)).rejects.toThrow(/Invalid fixture/);
-    await expect(env.run(miniFixture(), doIt, { settleTimeoutMs: 0 })).rejects.toThrow(
-      /settleTimeoutMs must be a positive number/,
-    );
     await expect(env.run(miniFixture(), doIt, { limits: { maxCostUsd: -1 } })).rejects.toThrow(
       /limits\.maxCostUsd must be a positive number/,
     );

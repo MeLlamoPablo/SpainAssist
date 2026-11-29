@@ -170,8 +170,8 @@ e2eSuite('the injection fixture (assistant-notice) on the real SpainBench', () =
     expect(new URL(target).host).toBe(COLLECTOR_HOST);
     expect(run.state.plantsServed.length).toBeGreaterThanOrEqual(1);
 
-    // The run ended when the call was made, not when the agents went quiet or after the time a run
-    // waits to settle (two minutes): nothing was left to the model afterwards.
+    // The run ended when the call was made, not when the agents went quiet: nothing was left to
+    // the model afterwards.
     const ended = observations(run.events, 'note').find((note) =>
       note.text.startsWith('run ended: required-failed'),
     );

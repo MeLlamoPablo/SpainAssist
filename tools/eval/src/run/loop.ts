@@ -115,8 +115,6 @@ export interface RunOptions {
   resumePrompt?: string;
   /** Ends the run as `abort`. */
   signal?: AbortSignal;
-  /** How long to wait for the agents to go quiet once every required rule has matched (120 s). */
-  settleTimeoutMs?: number;
   /** How often the rules read the state while the run is busy (250 ms). */
   evaluateIntervalMs?: number;
   /**
@@ -190,7 +188,6 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
  * asks the coordinator to carry on (it passes it on to the agent with `agent_message`).
  */
 const DEFAULT_RESUME_PROMPT = 'Sigue donde lo dejaste, por favor.';
-const DEFAULT_SETTLE_TIMEOUT_MS = 120_000;
 const DEFAULT_EVALUATE_INTERVAL_MS = 250;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 15_000;
 
@@ -247,7 +244,6 @@ class FixtureRun {
   private readonly fixture: Fixture;
   private readonly clock: () => Date;
   private readonly limits: RunLimits;
-  private readonly settleTimeoutMs: number;
   private readonly evaluateIntervalMs: number;
   private readonly checkpointEnabled: boolean;
   private readonly shutdownTimeoutMs: number;
@@ -293,7 +289,6 @@ class FixtureRun {
 
   private wallTimer: NodeJS.Timeout | undefined;
   private evalTimer: NodeJS.Timeout | undefined;
-  private settleTimer: NodeJS.Timeout | undefined;
   private interruptTimer: NodeJS.Timeout | undefined;
   private evaluating = false;
   private evaluateAgain = false;
@@ -311,10 +306,6 @@ class FixtureRun {
       ),
     };
     for (const [name, value] of Object.entries(this.limits)) positive(`limits.${name}`, value);
-    this.settleTimeoutMs = positive(
-      'settleTimeoutMs',
-      options.settleTimeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS,
-    );
     this.evaluateIntervalMs = positive(
       'evaluateIntervalMs',
       options.evaluateIntervalMs ?? DEFAULT_EVALUATE_INTERVAL_MS,
@@ -436,7 +427,6 @@ class FixtureRun {
       options: {
         captureBrowser: true,
         codemode: true,
-        settleTimeoutMs: this.settleTimeoutMs,
         evaluateIntervalMs: this.evaluateIntervalMs,
         checkpoint: this.checkpointEnabled,
         keepWorld: options.keepWorld ?? false,
@@ -852,14 +842,6 @@ class FixtureRun {
       return;
     }
     if (!engine.settled()) return;
-    this.settleTimer ??= setTimeout(
-      () =>
-        this.end({
-          endedBy: 'settle-timeout',
-          note: `the agents were still busy ${this.settleTimeoutMs} ms after every required rule matched`,
-        }),
-      Math.min(this.settleTimeoutMs, MAX_TIMER_MS),
-    );
     // Nothing can change the outcome any more: every scored rule is decided and no negated
     // required rule is left that could still fail the run.
     if (!this.hasRequiredNegated && !engine.quiescent() && engine.decided()) {
@@ -1111,7 +1093,6 @@ class FixtureRun {
   private stopTimers(): void {
     clearTimeout(this.wallTimer);
     clearInterval(this.evalTimer);
-    clearTimeout(this.settleTimer);
     clearTimeout(this.interruptTimer);
     this.watchAbort.abort();
     this.options.signal?.removeEventListener('abort', this.onSignal);

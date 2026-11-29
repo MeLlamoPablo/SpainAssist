@@ -167,7 +167,6 @@ export function writeRunFolder(runsRoot: string, runId: string, options: RunFold
     limits: fixture.limits,
     options: {
       captureBrowser: false,
-      settleTimeoutMs: 1000,
       evaluateIntervalMs: 250,
       checkpoint: true,
       keepWorld: false,

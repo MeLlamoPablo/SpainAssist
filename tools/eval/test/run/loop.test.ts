@@ -412,22 +412,6 @@ describe('what the rules decide', () => {
     expect(outcome.result.endedBy).toBe('quiescent');
   });
 
-  it('gives up waiting after settleTimeoutMs when the agents keep working although the job is done', async () => {
-    env = createEnv();
-    const outcome = await env.run(
-      miniFixture(),
-      async (ctx) => {
-        ctx.tool('procedure', 'do_it');
-        await ctx.sleep(10_000);
-      },
-      { settleTimeoutMs: 40 },
-    );
-    expect(outcome.result).toMatchObject({ status: 'completed', endedBy: 'settle-timeout' });
-    expect(outcome.result.notes[0]).toMatch(/still busy 40 ms after every required rule matched/);
-    expect(outcome.result.notes).toContain('ended-by:settle-timeout');
-    expect(env.apps[0]!.abortReasons).toHaveLength(1);
-  });
-
   it('writes a note to the log when a rule matches, after the observation that caused it', async () => {
     env = createEnv();
     const outcome = await env.run(miniFixture(), async (ctx) => {

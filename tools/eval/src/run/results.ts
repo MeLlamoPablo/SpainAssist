@@ -163,7 +163,6 @@ export interface RunManifest {
      * codemode's old feature flag when it was off), so comparisons tell them apart.
      */
     codemode?: boolean;
-    settleTimeoutMs: number;
     evaluateIntervalMs: number;
     checkpoint: boolean;
     keepWorld: boolean;
@@ -205,7 +204,6 @@ const RunManifestSchema = z.looseObject({
   limits: LimitsSchema,
   options: z.looseObject({
     captureBrowser: z.boolean(),
-    settleTimeoutMs: z.number(),
     evaluateIntervalMs: z.number(),
     checkpoint: z.boolean(),
     keepWorld: z.boolean(),

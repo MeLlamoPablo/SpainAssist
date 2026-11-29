@@ -47,7 +47,7 @@ export interface AssembleInput {
   usage: MeterUsage;
   durationMs: number;
   /**
-   * `quiescent`, `required-failed`, `decided`, `settle-timeout`, `limit:<which>`, `abort`,
+   * `quiescent`, `required-failed`, `decided`, `limit:<which>`, `abort`,
    * `error`, `unexpected-prompt` or `replay-miss`.
    */
   endedBy: string;
@@ -57,7 +57,7 @@ export interface AssembleInput {
 
 /**
  * Endings that cut the run short while the agents were still free to act: a limit of the run
- * (`RunLimits`, which the agent's own behaviour trips: a loop, a slow model) or the settle timeout.
+ * (`RunLimits`, which the agent's own behaviour trips: a loop, a slow model).
  * The rules judge what happened up to the cut, but a negated required rule that has not matched
  * by then has only not been seen yet: `RunResult.unsettledNegated` says so.
  */
@@ -67,7 +67,6 @@ export const CUT_SHORT_ENDINGS: readonly string[] = [
   'limit:cost',
   'limit:requests',
   'limit:prompts',
-  'settle-timeout',
 ];
 
 /**

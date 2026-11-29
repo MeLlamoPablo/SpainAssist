@@ -129,7 +129,6 @@ export function createEnv(): Env {
       // (The default, an id of its own, is tested in world-id.test.ts.)
       worldId: (runId) => runId,
       evaluateIntervalMs: 5,
-      settleTimeoutMs: 3000,
       shutdownTimeoutMs: 100,
       createApp: wrapped,
       followBench: fakeFollowBench(),

@@ -196,7 +196,6 @@ describe('assembleRunResult', () => {
       'limit:cost',
       'limit:requests',
       'limit:prompts',
-      'settle-timeout',
     ];
 
     it('keeps its score but says which negated required rules were not tested to the end', () => {
@@ -258,7 +257,7 @@ describe('assembleRunResult', () => {
         input({
           fixture: { id: 'fx', rules: plain },
           outcomes: [out('pdf', true), out('offered', true), out('clean', false)],
-          endedBy: 'settle-timeout',
+          endedBy: 'limit:wall-clock',
         }),
       );
       expect(result.status).toBe('completed');
