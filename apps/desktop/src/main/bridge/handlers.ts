@@ -71,7 +71,7 @@ function refuseHiddenKey(key: string | undefined): void {
   throw new BridgeError(
     'policy_denied',
     PIN_KEY.test(key)
-      ? 'PINs are secrets, not personal data: agents never ask for, save or type them. A one-time PIN goes through browser_fill_from_user. The user saves the DNI PIN in the app, with their DNI, and only the paired phone gets it.'
+      ? 'PINs are secrets, not personal data: agents never ask for, save or type them. A one-time PIN goes through page.fillFromUser. The user saves the DNI PIN in the app, with their DNI, and only the paired phone gets it.'
       : `"${key}" is not available to agents.`,
   );
 }

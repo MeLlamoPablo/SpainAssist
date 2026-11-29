@@ -495,7 +495,7 @@ function collapseOptions(root: ElNode, state: PassState): void {
     if (hidden) {
       out.splice(commentAt, 0, {
         kind: 'comment',
-        text: `… ${hidden} more options (select them by their text with browser_select)`,
+        text: `… ${hidden} more options (select them by their text with locator.selectOption)`,
       });
       node.children = out;
       state.lossy = true;

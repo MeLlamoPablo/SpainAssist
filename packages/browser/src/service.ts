@@ -1710,7 +1710,7 @@ export class PlaywrightBrowserService implements BrowserService {
     // Without a listener a native file dialog would open (and block) in headed mode.
     const onChooser = (): void => {
       s.notes.push(
-        'The page opened a file picker. Use browser_upload with the ref of the file field or its button.',
+        'The page opened a file picker. Use locator.setInputFiles on the file field or its button.',
       );
     };
     page.on('filechooser', onChooser);
@@ -1941,7 +1941,7 @@ export class PlaywrightBrowserService implements BrowserService {
       const done = await settleAll(s.afirmaInFlight, this.signatureWait);
       if (!done) {
         s.notes.push(
-          'A signature or certificate request is waiting for the user to approve it in the app. Wait (browser_wait) before continuing.',
+          'A signature or certificate request is waiting for the user to approve it in the app. Wait (page.waitForTimeout) before continuing.',
         );
         return;
       }

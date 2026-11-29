@@ -749,8 +749,8 @@ export class CompanionService {
     if (news.waiting)
       notes.push(
         this.pairing?.connected
-          ? `Waiting for the user to approve the DNI login for ${news.waiting} on their phone. The page may not change until then: use browser_wait instead of clicking again.`
-          : `Waiting for the user to open the Spain Assist app on their phone, which gets the DNI login for ${news.waiting} only while it is open. The page may not change until then: use browser_wait instead of clicking again.`,
+          ? `Waiting for the user to approve the DNI login for ${news.waiting} on their phone. The page may not change until then: use page.waitForTimeout instead of clicking again.`
+          : `Waiting for the user to open the Spain Assist app on their phone, which gets the DNI login for ${news.waiting} only while it is open. The page may not change until then: use page.waitForTimeout instead of clicking again.`,
       );
     else this.logins.delete(procedureId);
     return notes;
