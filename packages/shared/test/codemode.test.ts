@@ -32,7 +32,7 @@ describe('interface trees from runs', () => {
       /unknown component "Script"/,
     );
     expect(uiTreeProblem(root({ type: 'Choice', props: { options: [] }, children: [] }))).toMatch(
-      /<Choice>: options/,
+      /<Choice>: has no options/,
     );
     expect(
       uiTreeProblem(
@@ -67,6 +67,19 @@ describe('interface trees from runs', () => {
     expect(uiTreeProblem(root(map(0), map(30)))).toMatch(/more than 50 places/);
     const wide = root(...Array.from({ length: 700 }, () => 'x'));
     expect(uiTreeProblem(wide)).toMatch(/more than 600 parts/);
+  });
+
+  it('refuse a list to choose from with no options, naming it', () => {
+    const empty = (type: 'Select' | 'Choice' | 'MultiChoice' | 'Map') =>
+      root({ type, props: { label: 'Jefatura', options: [] }, children: [] });
+    expect(uiTreeProblem(empty('Select'))).toBe(
+      'root/Root[0] <Select label="Jefatura">: has no options, so the user can\'t answer it. Read the options again.',
+    );
+    expect(uiTreeProblem(empty('Choice'))).toMatch(/<Choice label="Jefatura">: has no options/);
+    expect(uiTreeProblem(empty('MultiChoice'))).toMatch(
+      /<MultiChoice label="Jefatura">: has no options/,
+    );
+    expect(uiTreeProblem(empty('Map'))).toMatch(/<Map label="Jefatura">: has no options/);
   });
 
   it('refuse a tree that shows nothing', () => {

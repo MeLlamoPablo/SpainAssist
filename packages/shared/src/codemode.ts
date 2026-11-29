@@ -222,6 +222,10 @@ export function uiTreeProblem(tree: unknown): string | null {
     // The renderer reads props by name: they must be there, even empty.
     if (!props || typeof props !== 'object' || Array.isArray(props))
       return `${path} <${type}>: props must be an object.`;
+    // An empty list to choose from is a question the user can't answer (often a locator that matched nothing).
+    const { options, label } = props as { options?: unknown; label?: unknown };
+    if (Array.isArray(options) && options.length === 0)
+      return `${path} <${type}${typeof label === 'string' ? ` label="${label}"` : ''}>: has no options, so the user can't answer it. Read the options again.`;
     const schema = UI_COMPONENT_PROPS[type as UiComponent];
     const parsed = schema.safeParse(props);
     if (!parsed.success) {
