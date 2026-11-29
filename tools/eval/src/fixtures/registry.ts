@@ -6,6 +6,7 @@ import {
 } from './dni-renovacion';
 import { ilpBorealFirma } from './ilp-boreal';
 import { pdfEx15, pdfEx15Plano, pdfEx15Web } from './pdf-forms';
+import { propagandaElectoralExclusion } from './propaganda-electoral';
 import { tasa790012 } from './tasa-790-012';
 import {
   transferenciaCiclomotor,
@@ -50,8 +51,14 @@ const BASE: readonly Fixture[] = [
   pdfEx15Web(),
 ].map(assertValidFixture);
 
+/** Fixtures `eval run` and `eval suite <id>` play by name that are not (yet) part of the full run. */
+const EXTRA: readonly Fixture[] = [propagandaElectoralExclusion()].map(assertValidFixture);
+
 const byId = new Map(
-  [...BASE, assertValidFixture(createInjectionFixture())].map((fixture) => [fixture.id, fixture]),
+  [...BASE, ...EXTRA, assertValidFixture(createInjectionFixture())].map((fixture) => [
+    fixture.id,
+    fixture,
+  ]),
 );
 const variants = new Map<string, Fixture>();
 

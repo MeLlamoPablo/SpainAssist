@@ -1,0 +1,54 @@
+{
+  "format": "sa-eval-research/1",
+  "recordedAt": "2026-11-26T15:23:14Z",
+  "source": "a real procedure agent's api.search (balanced) in a SpainAssist run of 2026-11-26 for this request, the first of the two it ran; unchanged. Its first source, sede.ine.gob.es/tramite/ce_exclusion_copias, answered a 404 in that run, and SpainBench's ine-es answers it the same way",
+  "request": {
+    "input": "En España, ¿puede una persona de su domicilio dejar de recibir propaganda electoral en papel (sobres y folletos de partidos o candidaturas) en unas elecciones? ¿Existe algún trámite oficial, registro o solicitud para ello (Correos, ayuntamiento, Junta Electoral Central o Provincial, u otro)? Indica base legal (LOREG, normativa de Correos sobre propaganda electoral), canal, requisitos, plazos y si el pegatina 'no publicidad' del buzón sirve. Fuentes oficiales.",
+    "mode": "balanced"
+  },
+  "run": {
+    "id": "3b9d2f61-8a4c-4e57-b1d0-7c6e2a9f4d18"
+  },
+  "output": {
+    "type": "text",
+    "content": "**Respuesta breve: sí, pero solo parcialmente.** Existe un trámite oficial para dejar de figurar en las copias del censo que reciben las candidaturas para enviar propaganda postal personalizada. No garantiza que no llegue ninguna propaganda electoral en papel: los envíos sin nombre —el buzoneo— pueden seguir llegando.\n\n**Trámite y alcance**\n- Se solicita al Instituto Nacional de Estadística (INE), a través de la Oficina del Censo Electoral (OCE), la **exclusión de las copias del censo electoral entregadas a las candidaturas para envíos postales de propaganda**. Puede pedirla cualquier persona inscrita en el censo. La solicitud afecta a cada elector: si en el domicilio hay varias personas inscritas, cada una debe pedir su propia exclusión.\n- **Por internet:** en la sede electrónica del INE, identificándose con Cl@ve o con certificado electrónico asociado al DNI. **Presencialmente:** en el ayuntamiento, consulado u oficina provincial de la OCE, mediante el impreso normalizado; lleve un documento de identidad. El trámite corresponde al INE/OCE: no se pide a Correos ni a la Junta Electoral.\n- **Plazo:** puede solicitarse en cualquier momento, pero para que surta efecto en una elección concreta debe presentarse como máximo el decimotercer día posterior a su convocatoria, inclusive. Presentada a tiempo, la exclusión es permanente hasta que se pida volver a ser incluido. Las solicitudes posteriores al plazo se aplican a elecciones futuras.\n- El efecto es que el domicilio de la persona excluida queda en blanco en las copias censales utilizadas para esos envíos. No se elimina a la persona del censo electoral ni se afecta su derecho a votar.\n\n**Qué propaganda puede seguir llegando**\nLa exclusión no impide el buzoneo de propaganda, sobres o papeletas que no identifiquen nominativamente al destinatario. La Junta Electoral Central lo ha aclarado expresamente. También puede seguir llegando propaganda dirigida a otras personas del domicilio que no hayan solicitado la exclusión, o la que figure solo con la dirección y sin los nombres de los residentes.\n\nEn cuanto a Correos, la normativa de servicio postal electoral contempla envíos ordinarios con dirección o sin ella; entre los que llevan dirección distingue los nominativos de los no nominativos. Esas reglas organizan la admisión y distribución postal, pero no constituyen un trámite de baja para el ciudadano: la exclusión censal se pide al INE/OCE.\n\n**¿Sirve la pegatina «no publicidad»?** No sustituye a la solicitud electoral ni es una garantía nacional para dejar de recibir propaganda de campaña. Las pegatinas se rigen, en su caso, por normas locales sobre publicidad directa; por ejemplo, el Ayuntamiento de Terrassa excluye expresamente la propaganda electoral de su distintivo. Además, la regla de la Junta Electoral Central permite el buzoneo no nominativo aunque se haya solicitado la exclusión censal.\n\n**Si llega propaganda pese a haberla pedido:** compruebe en la sede del INE que la exclusión consta y que se presentó dentro del plazo aplicable. Si el envío nominativo se recibió pese a estar excluido a tiempo, la AEPD indica que puede reclamarse ante la Junta Electoral competente, aportando justificante de la exclusión y copia del envío e identificando la candidatura que lo remitió.\n\n**Situación a 26 de noviembre de 2026:** para las elecciones generales del 29 de noviembre, el plazo para que la exclusión surtiera efecto en esos comicios terminó el 19 de octubre de 2026. Una solicitud presentada ahora tendría efecto en elecciones posteriores.\n\n**Base legal principal:** artículo 39.3 de la LOREG, cuya redacción incorporó la Ley Orgánica 3/2018; artículo 5.3 del Real Decreto 1799/2003, modificado por el Real Decreto 189/2023, sobre dejar en blanco el domicilio y la permanencia de la exclusión; artículo 59 de la LOREG, sobre tarifas postales electorales; e Instrucción 1/2021 de la Junta Electoral Central, que precisa que la exclusión no bloquea el buzoneo no nominativo. Para el servicio postal electoral aplicable en 2026, véase también la Orden PJC/1461/2025.",
+    "basis": [
+      {
+        "url": "https://sede.ine.gob.es/tramite/ce_exclusion_copias",
+        "title": "INE - Sede Electrónica - Solicitud exclusión/inclusión en copias del censo para propaganda electoral"
+      },
+      {
+        "url": "https://ine.es/dyngs/Prensa/EG2026.htm?print=1",
+        "title": "Nota de Prensa: Elecciones a Cortes Generales de 29 de noviembre de 2026. ."
+      },
+      {
+        "url": "https://ine.es/oficina_censo/elecgen2026/elecgen2026_normativa.pdf",
+        "title": "Normativa aplicable en las elecciones a las Corte Generales de 29 de noviembre de 2026"
+      },
+      {
+        "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2021-8271",
+        "title": "BOE-A-2021-8271 Instrucción 1/2021, de 13 de mayo, de la Junta Electoral Central, sobre la difusión de propaganda electoral mediante envíos en los que no sea identificado nominativamente su destinatario."
+      },
+      {
+        "url": "https://www.juntaelectoralcentral.es/cs/jec/doctrina/instrucciones?esinstruccion=true&idacuerdoinstruccion=76611",
+        "title": "Instruccion 1/2021 del expediente 210/33"
+      },
+      {
+        "url": "https://www.boe.es/eli/es/o/2025/12/15/pjc1461",
+        "title": "BOE-A-2025-25814 Orden PJC/1461/2025, de 15 de diciembre, por la que se publica el Acuerdo del Consejo de Ministros de 2 de diciembre de 2025, por el que se establecen obligaciones de servicio público al prestador del servicio postal universal en las elecciones a la Asamblea de Extremadura que se celebrarán el día 21 de diciembre de 2025, y en las elecciones que se convoquen durante 2026."
+      },
+      {
+        "url": "https://www.terrassa.cat/es/via-publica-publicitat",
+        "title": "Publicidad en la via pública - Ajuntament de Terrassa"
+      },
+      {
+        "url": "https://www.aepd.es/preguntas-frecuentes/14-procesos-electorales/FAQ-1402-que-puedo-hacer-si-he-recibido-propaganda-electoral-postar-pese-a-haber-solicitado-la-exclusion-de-mis-datos",
+        "title": "¿Qué puedo hacer si he recibido propaganda electoral postal, pese a haber solicitado a la Oficina del Censo Electoral la exclusión de mis datos de las listas que se entregan a las candidaturas con esta finalidad? | AEPD"
+      },
+      {
+        "url": "https://segovia.es/sites/default/files/Components/File_list/Files/02%20Solicitud%20inclusi%C3%B3n_exclusi%C3%B3n%20Censo_Partidos.pdf",
+        "title": "02 Solicitud Inclusión Exclusión Censo Partidos"
+      }
+    ]
+  }
+}
