@@ -4,6 +4,7 @@ import {
   type ActivityItem,
   ASSISTANT_AGENT_ID,
   type DocumentMeta,
+  hiddenFromAgents,
   type Language,
   type Procedure,
   REPORT_TOOL,
@@ -16,6 +17,7 @@ import { BridgeError, friendlyAgentError, NoProviderError } from '../core/errors
 import { t } from '../core/i18n';
 import type { Logger } from '../core/logger';
 import { type Clock, errorMessage } from '../core/util';
+import type { VaultPort } from '../ports';
 import type { ProcedureService } from '../procedures/service';
 import type { CodemodeAgents } from './agents';
 import type { RunRecord, RunService } from './runs';
@@ -23,6 +25,9 @@ import type { RunRecord, RunService } from './runs';
 /** How the blocks that open a user's message start (`decorateUserMessage`; `dev/rewind.ts` strips them). */
 export const PROCEDURES_PREFACE = '[Procedures';
 export const INTERRUPTED_NOTE = '[Interrupted runs';
+
+/** The most recent saved documents an agent's first message names (the rest: api.vault.read). */
+const MAX_INDEXED_DOCUMENTS = 30;
 
 /** Upward messages stay short: the coordinator's context lives forever. */
 const MAX_REPORT_CHARS = 800;
@@ -38,6 +43,7 @@ export interface CodemodeCoordinatorDeps {
   clock: Clock;
   lang(): Language;
   documents(): DocumentMeta[];
+  vault(): Pick<VaultPort, 'listPersonal' | 'listCredentials'>;
 }
 
 /**
@@ -82,6 +88,34 @@ export class CodemodeCoordinator {
       : `${PROCEDURES_PREFACE}: none yet]\n\n`;
   }
 
+  /**
+   * What the vault holds, without values, for an agent's first message: it then writes its
+   * first interface knowing what is saved, and reads only the values it needs.
+   */
+  private vaultIndex(): string {
+    const vault = this.deps.vault();
+    const personal = vault
+      .listPersonal()
+      .filter((p) => !hiddenFromAgents(p.key))
+      .map((p) => `${p.key} (${p.label})`);
+    const documents = this.deps
+      .documents()
+      .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((d) => JSON.stringify(d.name));
+    const credentials = vault.listCredentials().map((c) => `${c.kind} ${JSON.stringify(c.label)}`);
+    if (!personal.length && !documents.length && !credentials.length)
+      return '[Saved data: none yet]\n\n';
+    const more = documents.length - MAX_INDEXED_DOCUMENTS;
+    const lines = [
+      personal.length ? `Personal: ${personal.join(', ')}` : '',
+      documents.length
+        ? `Documents, newest first: ${documents.slice(0, MAX_INDEXED_DOCUMENTS).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+        : '',
+      credentials.length ? `Credentials: ${credentials.join(', ')}` : '',
+    ].filter(Boolean);
+    return `[Saved data (names only: api.vault.read gives the values, api.documents.read a document)]\n${lines.join('\n')}\n\n`;
+  }
+
   /** Runs of this agent interrupted while it was away (told once; it decides what to do). */
   private interruptedNote(agentId: string): string {
     const list = this.deps.runs.takeInterrupted(agentId);
@@ -119,6 +153,7 @@ export class CodemodeCoordinator {
     });
     const text = [
       this.procedurePreface(record.id, true),
+      this.vaultIndex(),
       input.procedures?.length
         ? `[Procedures to continue: ${input.procedures.join(', ')}]\n\n`
         : '',

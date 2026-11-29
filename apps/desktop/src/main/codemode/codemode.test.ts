@@ -559,6 +559,37 @@ describe('roles', () => {
 });
 
 describe('agents', () => {
+  it('start knowing what the vault holds, without its values', async () => {
+    const { app, agentLib } = await open();
+    const vault = app.services.vault;
+    await vault.setPersonal([
+      { key: 'givenName', value: 'Lucía' },
+      { key: 'dniAccessNumber', value: '123456' },
+    ]);
+    await vault.addDocument({
+      name: 'WhatsApp Image 2026-10-12.jpeg',
+      mimeType: 'image/jpeg',
+      source: 'user',
+      bytes: new Uint8Array([1]),
+    });
+    await vault.addClave({ username: '12345678Z', password: 'S3cret!pass' });
+
+    const orchestrator = app.services.tokens.issue(ASSISTANT_AGENT_ID);
+    const started = await call(app, orchestrator, 'agents.start', {
+      status: 'Transferencia',
+      brief: 'Cambia el coche a su nombre',
+    });
+    const agentId = started.result.agentId as string;
+    await vi.waitFor(() => expect(clientOf(agentLib, agentId)?.prompts.length).toBe(1));
+    const text = clientOf(agentLib, agentId)?.prompts[0]?.text ?? '';
+    const index = text.slice(text.indexOf('[Saved data'), text.indexOf('[Brief'));
+    expect(index).toMatch(/^\[Saved data \(names only: .*\)\]\nPersonal: givenName \(.+\)\n/);
+    expect(index).toContain('Documents, newest first: "WhatsApp Image 2026-10-12.jpeg"');
+    expect(index).toMatch(/\nCredentials: clave_permanente ".+"\n/);
+    for (const secret of ['Lucía', 'dniAccessNumber', '123456', '12345678Z', 'S3cret!pass'])
+      expect(index).not.toContain(secret);
+  });
+
   it('start with the brief and the cards, and report to the coordinator when a run ends', async () => {
     const { app, agentLib } = await open();
     const orchestrator = app.services.tokens.issue(ASSISTANT_AGENT_ID);
@@ -571,7 +602,7 @@ describe('agents', () => {
     const client = clientOf(agentLib, agentId);
     expect(JSON.parse(client?.launch.env.SA_AGENT_CONFIG ?? '{}').role).toBe('agent');
     expect(client?.prompts[0]?.text).toBe(
-      '[Procedures: none yet]\n\n[Brief from the coordinator]\nEmpadrónate en Madrid',
+      '[Procedures: none yet]\n\n[Saved data: none yet]\n\n[Brief from the coordinator]\nEmpadrónate en Madrid',
     );
     expect((await app.invoke('codemode.state')).agents[0]).toMatchObject({
       id: agentId,

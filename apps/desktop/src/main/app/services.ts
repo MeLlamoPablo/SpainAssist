@@ -527,6 +527,7 @@ export async function createMainServices(deps: MainDeps): Promise<MainServices> 
     clock,
     lang,
     documents: () => vaultFn().listDocuments(),
+    vault: vaultFn,
   });
 
   bridge = new BridgeServer({
