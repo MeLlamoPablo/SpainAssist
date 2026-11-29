@@ -8,6 +8,7 @@ import {
   type QuickJSHandle,
   type QuickJSRuntime,
 } from 'quickjs-emscripten-core';
+import { INTL_SHIM, intlHost } from './intl';
 import { KERNEL } from './kernel';
 import { transformError, transformModule } from './transform';
 
@@ -298,8 +299,10 @@ export class CodeRun {
     this.runtime = runtime;
     this.context = context;
 
+    const intl = intlHost();
     const fns: Record<string, (...args: QuickJSHandle[]) => QuickJSHandle | undefined> = {
       __hostCall: (op, args) => this.hostCall(context.getString(op), context.getString(args)),
+      __hostIntl: (request) => this.newString(context, intl(context.getString(request))),
       __hostEmit: (kind, json) => {
         this.hostEmit(context.getString(kind), context.getString(json));
         return undefined;
@@ -324,6 +327,7 @@ export class CodeRun {
     );
     context.setProp(context.global, '__boot', bootJson);
     bootJson.dispose();
+    this.enter(() => context.unwrapResult(context.evalCode(INTL_SHIM, 'intl.js')).dispose());
     this.enter(() => context.unwrapResult(context.evalCode(KERNEL, 'kernel.js')).dispose());
     this.dispatchFn = context.getProp(context.global, '__sa_dispatch');
     this.imagesFn = context.getProp(context.global, '__sa_images');
