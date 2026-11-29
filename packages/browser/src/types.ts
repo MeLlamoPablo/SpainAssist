@@ -169,6 +169,12 @@ export interface TypeOptions {
   expect?: { inputType?: string; frameOrigin?: string };
 }
 
+/** What Playwright's drop drags onto an element from outside the page. */
+export interface DropPayload {
+  files: { name: string; mimeType: string; buffer: Buffer }[];
+  data?: Record<string, string>;
+}
+
 /** Codemode reads and light actions on a locator (`BrowserService.query`). */
 export type BrowserQueryOp =
   | 'textContent'
@@ -182,6 +188,7 @@ export type BrowserQueryOp =
   | 'isDisabled'
   | 'isEditable'
   | 'isChecked'
+  | 'boundingBox'
   | 'count'
   | 'allTextContents'
   | 'allInnerTexts'
@@ -189,14 +196,19 @@ export type BrowserQueryOp =
   | 'hover'
   | 'focus'
   | 'blur'
+  | 'selectText'
+  | 'dispatchEvent'
+  | 'dragTo'
   | 'dblclick'
   | 'press'
   | 'evaluate'
   | 'evaluateAll';
 
 export interface BrowserQueryArgs {
-  /** getAttribute */
+  /** getAttribute: the attribute. dispatchEvent: the event's type (its init is `arg`). */
   name?: string;
+  /** dragTo: the locator to drop on. */
+  other?: string;
   /** press */
   key?: string;
   /** evaluate: the function's source, run only in the page. */
@@ -235,21 +247,25 @@ export interface BrowserService {
     procedureId: string,
     opts: { text?: string; textGone?: string; seconds?: number },
   ): Promise<BrowserObservation>;
-  back(procedureId: string): Promise<BrowserObservation>;
+  /** The previous page of the tab's history, or the next one. */
+  back(procedureId: string, direction?: 'back' | 'forward'): Promise<BrowserObservation>;
   tabs(
     procedureId: string,
     action: 'list' | 'select' | 'close',
     index?: number,
   ): Promise<BrowserTab[]>;
+  /** The page, or with `target` one element of it. */
   screenshot(
     procedureId: string,
-    opts?: { fullPage?: boolean },
+    opts?: { fullPage?: boolean; target?: string },
   ): Promise<{ mimeType: 'image/jpeg'; data: Buffer }>;
   upload(
     procedureId: string,
     ref: string,
     files: { name: string; mimeType: string; buffer: Buffer }[],
   ): Promise<BrowserObservation>;
+  /** Drags files and data from outside the page onto an element (Playwright's drop). */
+  drop(procedureId: string, ref: string, payload: DropPayload): Promise<BrowserObservation>;
   /**
    * Codemode: reads and light actions on a locator target ("e12" or `loc:` + chain, see
    * locator.ts), or on the page with an empty target (evaluate).

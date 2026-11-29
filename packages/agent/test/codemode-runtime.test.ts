@@ -734,6 +734,42 @@ describe('codemode runtime', () => {
     ]);
   });
 
+  it('drags, drops and pictures elements, and takes dropped files only by document name', async () => {
+    const started = startRun(
+      `export async function main(api) {
+        const page = await api.browser.currentPage();
+        const zone = page.locator('#zona');
+        await page.getByText('Contrato').dragTo(zone);
+        await zone.drop({ files: 'Contrato.pdf', data: { 'text/plain': 'hola' } });
+        await zone.screenshot();
+        await page.goForward();
+        try { await zone.drop({ files: { name: 'a.txt', mimeType: 'text/plain', buffer: 'x' } }); } catch (e) { return e.message; }
+      }`,
+      { procedures: ['p_1'], call: async () => ({}) },
+    );
+    const outcome = await started.done;
+    expect(outcome.status === 'succeeded' && outcome.value).toContain('names of saved documents');
+    const zone = [['locator', '#zona', null]];
+    expect(
+      started.calls.map(({ op, args }) => ({ op, ...(args as object), procedureId: undefined })),
+    ).toEqual([
+      {
+        op: 'browser.dragTo',
+        target: [['getByText', 'Contrato', null]],
+        options: null,
+        other: zone,
+      },
+      {
+        op: 'browser.drop',
+        target: zone,
+        documents: ['Contrato.pdf'],
+        data: { 'text/plain': 'hola' },
+      },
+      { op: 'browser.screenshot', target: zone },
+      { op: 'browser.goForward' },
+    ]);
+  });
+
   it('sends page.evaluate functions as they were written, ?. and ?? included', async () => {
     const started = startRun(
       `export async function main(api) {

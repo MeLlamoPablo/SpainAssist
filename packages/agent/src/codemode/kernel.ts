@@ -614,6 +614,7 @@ export const KERNEL = String.raw`
     visible(options) { return this.filter({ visible: !(options && options.visible === false) }); }
     or(other) { return this._other(other, 'or'); }
     and(other) { return this._other(other, 'and'); }
+    within(other) { return this._other(other, 'within'); }
     nth(index) { return this._with(['nth', index]); }
     first() { return this._with(['first']); }
     last() { return this._with(['last']); }
@@ -623,6 +624,21 @@ export const KERNEL = String.raw`
     focus(options) { return this._query('focus', options); }
     blur(options) { return this._query('blur', options); }
     clear() { return this.fill(''); }
+    selectText(options) { return this._query('selectText', options); }
+    dispatchEvent(type, eventInit, options) { return this._query('dispatchEvent', options, { name: type, arg: eventInit === undefined ? null : eventInit }); }
+    dragTo(target, options) {
+      if (!(target instanceof Locator)) throw new TypeError('locator.dragTo(target) needs a locator of the same page.');
+      return this._query('dragTo', options, { other: target._chain });
+    }
+    /** Drops saved documents (by name) and data onto the element, as a drag from outside the page. */
+    drop(payload) {
+      var p = payload || {};
+      var files = p.files === undefined ? [] : [].concat(p.files);
+      if (files.some(function (f) { return typeof f !== 'string'; })) throw new TypeError('locator.drop takes files as names of saved documents.');
+      return this._op('drop', { documents: files, data: p.data });
+    }
+    boundingBox(options) { return this._query('boundingBox', options); }
+    screenshot() { return this._page._op('screenshot', { target: this._chain }); }
     fill(value, options) { return this._op('fill', { value: String(value), submit: !!(options && options.submit) }); }
     press(key) { return this._op('press', { key: key }); }
     /** Playwright's key-by-key typing; fill types key by key itself where a field needs it. */
@@ -689,6 +705,7 @@ export const KERNEL = String.raw`
     getByRef(ref) { return this.ref(ref); }
     goto(url, options) { return this._op('goto', { url: url, newTab: !!(options && options.newTab) }); }
     goBack() { return this._op('goBack'); }
+    goForward() { return this._op('goForward'); }
     reload() { return this._op('reload'); }
     url() { return this._op('info').then(function (i) { return i.url; }); }
     title() { return this._op('info').then(function (i) { return i.title; }); }

@@ -303,13 +303,24 @@ export const BridgeParams = {
     textGone: z.string().max(200).optional(),
     seconds: z.number().min(0).max(60).optional(),
   }),
-  'browser.back': z.object({}),
+  /** The previous page of the tab's history, or with `forward` the next one. */
+  'browser.back': z.object({ forward: z.boolean().optional() }),
   'browser.tabs': z.object({
     action: z.enum(['list', 'select', 'close']),
     index: z.number().int().min(0).optional(),
   }),
-  'browser.screenshot': z.object({ fullPage: z.boolean().default(false) }),
-  'browser.upload': z.object({ ref: Ref, documents: z.array(DocumentName).min(1).max(10) }),
+  /** The page, or with `target` one element of it. */
+  'browser.screenshot': z.object({
+    fullPage: z.boolean().default(false),
+    target: z.string().max(4000).optional(),
+  }),
+  /** Saved documents into a file field, or with `drop` dragged onto an element (with `data`). */
+  'browser.upload': z.object({
+    ref: Ref,
+    documents: z.array(DocumentName).max(10),
+    drop: z.boolean().optional(),
+    data: z.record(z.string().max(100), z.string().max(10_000)).optional(),
+  }),
   /**
    * Opens a certificate block (`page.withCertificate`): until `browser.endCertificate`, the
    * procedure's sites may use the credential (a certificate or the DNI) for AutoFirma signatures
@@ -446,6 +457,7 @@ export const BridgeParams = {
       'isDisabled',
       'isEditable',
       'isChecked',
+      'boundingBox',
       'count',
       'allTextContents',
       'allInnerTexts',
@@ -453,6 +465,9 @@ export const BridgeParams = {
       'hover',
       'focus',
       'blur',
+      'selectText',
+      'dispatchEvent',
+      'dragTo',
       'dblclick',
       'press',
       'evaluate',
@@ -463,6 +478,7 @@ export const BridgeParams = {
         name: z.string().max(100).optional(),
         key: z.string().max(40).optional(),
         fn: z.string().max(20_000).optional(),
+        other: z.string().max(4000).optional(),
         arg: z.unknown().optional(),
         state: z.string().max(20).optional(),
         timeout: z.number().int().min(0).max(60_000).optional(),

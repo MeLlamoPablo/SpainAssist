@@ -16,6 +16,7 @@ import {
   type BrowserQueryArgs,
   type BrowserQueryOp,
   type ClientCertificateUse,
+  type DropPayload,
   type RefInfo,
   type TypeOptions,
 } from '@sa/browser';
@@ -584,8 +585,8 @@ export class FakeBrowser implements BrowserPort {
   async wait(procedureId: string, opts: { text?: string; textGone?: string; seconds?: number }) {
     return this.record('wait', procedureId, opts);
   }
-  async back(procedureId: string) {
-    return this.record('back', procedureId);
+  async back(procedureId: string, direction?: 'back' | 'forward') {
+    return this.record(direction ?? 'back', procedureId);
   }
   async tabs(
     procedureId: string,
@@ -595,7 +596,7 @@ export class FakeBrowser implements BrowserPort {
     this.calls.push({ method: 'tabs', procedureId, args: [action, index] });
     return [{ index: 0, url: this.url, title: 'Página de prueba', active: true }];
   }
-  async screenshot(procedureId: string, opts?: { fullPage?: boolean }) {
+  async screenshot(procedureId: string, opts?: { fullPage?: boolean; target?: string }) {
     this.calls.push({ method: 'screenshot', procedureId, args: [opts] });
     return { mimeType: 'image/jpeg' as const, data: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) };
   }
@@ -605,6 +606,9 @@ export class FakeBrowser implements BrowserPort {
     files: { name: string; mimeType: string; buffer: Buffer }[],
   ) {
     return this.record('upload', procedureId, ref, files);
+  }
+  async drop(procedureId: string, ref: string, payload: DropPayload) {
+    return this.record('drop', procedureId, ref, payload);
   }
   async describeRef(_procedureId: string, ref: string): Promise<RefInfo | null> {
     return this.refs.get(ref) ?? null;

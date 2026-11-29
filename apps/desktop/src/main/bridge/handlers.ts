@@ -764,14 +764,17 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
           ...(params.seconds !== undefined ? { seconds: params.seconds } : {}),
         }),
       ),
-    'browser.back': async (_params, ctx) =>
-      observe(ctx.procedureId, (b) => b.back(ctx.procedureId)),
+    'browser.back': async (params, ctx) =>
+      observe(ctx.procedureId, (b) => b.back(ctx.procedureId, params.forward ? 'forward' : 'back')),
     'browser.tabs': async (params, ctx) => ({
       tabs: await browserCall((b) => b.tabs(ctx.procedureId, params.action, params.index)),
     }),
     'browser.screenshot': async (params, ctx) => {
       const shot = await browserCall((b) =>
-        b.screenshot(ctx.procedureId, { fullPage: params.fullPage }),
+        b.screenshot(ctx.procedureId, {
+          fullPage: params.fullPage,
+          ...(params.target ? { target: params.target } : {}),
+        }),
       );
       return { mimeType: shot.mimeType, dataBase64: shot.data.toString('base64') };
     },
@@ -786,6 +789,14 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
           buffer: Buffer.from(await vault.readDocument(meta.id)),
         });
       }
+      if (params.drop)
+        return observe(ctx.procedureId, (b) =>
+          b.drop(ctx.procedureId, params.ref, {
+            files,
+            ...(params.data ? { data: params.data } : {}),
+          }),
+        );
+      if (!files.length) throw new BridgeError('bad_request', 'Name the documents to upload.');
       return observe(ctx.procedureId, (b) => b.upload(ctx.procedureId, params.ref, files));
     },
     'browser.useCertificate': async (params, ctx) => {

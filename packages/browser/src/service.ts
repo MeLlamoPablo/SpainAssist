@@ -73,6 +73,7 @@ import type {
   BrowserServiceOptions,
   ClientCertificateUse,
   CrlSetComponent,
+  DropPayload,
   LiveInput,
   Logger,
   RefInfo,
@@ -493,12 +494,13 @@ export class PlaywrightBrowserService implements BrowserService {
     });
   }
 
-  back(procedureId: string): Promise<BrowserObservation> {
-    return this.act(procedureId, { action: 'back', args: {} }, async (s) => {
+  back(procedureId: string, direction: 'back' | 'forward' = 'back'): Promise<BrowserObservation> {
+    return this.act(procedureId, { action: direction, args: {} }, async (s) => {
       const page = await this.pageFor(s);
       const before = page.url();
       try {
-        await page.goBack({ waitUntil: 'commit' });
+        if (direction === 'forward') await page.goForward({ waitUntil: 'commit' });
+        else await page.goBack({ waitUntil: 'commit' });
       } catch (err) {
         if (/net::ERR_CACHE_MISS/.test(errorMessage(err)))
           throw new BrowserError(
@@ -507,10 +509,13 @@ export class PlaywrightBrowserService implements BrowserService {
           );
         throw new BrowserError(
           'navigation',
-          `Could not go back: ${cleanPlaywrightMessage(errorMessage(err))}`,
+          `Could not go ${direction}: ${cleanPlaywrightMessage(errorMessage(err))}`,
         );
       }
-      if (page.url() === before) s.notes.push('There is no previous page in this tab.');
+      if (page.url() === before)
+        s.notes.push(
+          `There is no ${direction === 'forward' ? 'next' : 'previous'} page in this tab.`,
+        );
       return this.observe(s);
     });
   }
@@ -547,14 +552,14 @@ export class PlaywrightBrowserService implements BrowserService {
 
   screenshot(
     procedureId: string,
-    opts: { fullPage?: boolean } = {},
+    opts: { fullPage?: boolean; target?: string } = {},
   ): Promise<{ mimeType: 'image/jpeg'; data: Buffer }> {
     return this.run(procedureId, async (s) => {
       const page = await this.pageFor(s);
       try {
         const data = await this.takeScreenshot(
-          page,
-          { quality: 70, fullPage: !!opts.fullPage },
+          opts.target ? await this.resolveLocatorOrRef(page, opts.target) : page,
+          { quality: 70, fullPage: !!opts.fullPage, mask: this.secretMasks(page) },
           15_000,
         );
         return { mimeType: 'image/jpeg' as const, data };
@@ -610,6 +615,40 @@ export class PlaywrightBrowserService implements BrowserService {
         }
       } catch (err) {
         throw toActionError(err, `upload to ${ref}`, s.secretVariants);
+      }
+      return this.observe(s);
+    });
+  }
+
+  drop(procedureId: string, ref: string, payload: DropPayload): Promise<BrowserObservation> {
+    const step = {
+      action: 'drop',
+      args: {
+        ref,
+        files: payload.files.map((f) => ({
+          name: f.name,
+          mimeType: f.mimeType,
+          size: f.buffer.length,
+        })),
+        data: Object.keys(payload.data ?? {}),
+      },
+      ref,
+    };
+    return this.act(procedureId, step, async (s) => {
+      const page = await this.pageFor(s);
+      const loc = await this.resolveRef(page, ref);
+      const files = payload.files.map((f) => ({
+        name: safeFileName(f.name, 'fichero'),
+        mimeType: f.mimeType,
+        buffer: f.buffer,
+      }));
+      try {
+        await loc.drop(
+          { ...(files.length ? { files } : {}), ...(payload.data ? { data: payload.data } : {}) },
+          { timeout: 10_000 },
+        );
+      } catch (err) {
+        throw toActionError(err, `drop on ${ref}`, s.secretVariants);
       }
       return this.observe(s);
     });
@@ -716,6 +755,8 @@ export class PlaywrightBrowserService implements BrowserService {
             return await loc.isEditable({ timeout });
           case 'isChecked':
             return await loc.isChecked({ timeout });
+          case 'boundingBox':
+            return await loc.boundingBox({ timeout });
           case 'textContent':
             return mask(await loc.textContent({ timeout }));
           case 'innerText':
@@ -765,6 +806,25 @@ export class PlaywrightBrowserService implements BrowserService {
           case 'blur':
             await loc.blur({ timeout });
             return null;
+          case 'selectText':
+            await loc.selectText({ timeout });
+            return null;
+          case 'dispatchEvent': {
+            const type = String(args.name ?? '');
+            if (!/^[a-zA-Z][-a-zA-Z0-9_:.]{0,60}$/.test(type))
+              throw new BrowserError(
+                'bad_input',
+                'dispatchEvent needs an event type like "click".',
+              );
+            await loc.dispatchEvent(type, (args.arg ?? undefined) as never, { timeout });
+            return this.observe(s);
+          }
+          case 'dragTo': {
+            if (!args.other)
+              throw new BrowserError('bad_input', 'dragTo needs a locator to drop on.');
+            await loc.dragTo(await this.resolveLocatorOrRef(page, args.other), { timeout });
+            return this.observe(s);
+          }
           case 'dblclick':
             await loc.dblclick({ timeout });
             return this.observe(s);
@@ -2008,8 +2068,8 @@ export class PlaywrightBrowserService implements BrowserService {
    * (NO_FRAME), it tries again until `timeout`.
    */
   private async takeScreenshot(
-    page: Page,
-    opts: { quality: number; fullPage?: boolean },
+    page: Page | Locator,
+    opts: { quality: number; fullPage?: boolean; mask?: Locator[] },
     timeout: number,
   ): Promise<Buffer> {
     const deadline = Date.now() + timeout;
@@ -2019,8 +2079,9 @@ export class PlaywrightBrowserService implements BrowserService {
           type: 'jpeg',
           quality: opts.quality,
           scale: 'css',
-          fullPage: !!opts.fullPage,
-          mask: this.secretMasks(page),
+          // Only a page has more than what shows.
+          ...('goto' in page ? { fullPage: !!opts.fullPage } : {}),
+          mask: opts.mask ?? ('goto' in page ? this.secretMasks(page) : []),
           maskColor: '#888888',
           // Never 0: a Playwright timeout of 0 means "wait forever".
           timeout: Math.max(1, deadline - Date.now()),
@@ -2496,6 +2557,9 @@ const MUTATING_QUERIES: ReadonlySet<BrowserQueryOp> = new Set([
   'hover',
   'focus',
   'blur',
+  'selectText',
+  'dispatchEvent',
+  'dragTo',
   'dblclick',
   'press',
   'evaluate',

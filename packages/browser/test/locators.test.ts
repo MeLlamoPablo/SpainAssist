@@ -159,6 +159,53 @@ describe('locator chains', () => {
     ).toBe('BODY');
   });
 
+  it('look for a locator inside each match of another with within()', async () => {
+    const secondCells = target([
+      ['locator', 'td', null],
+      ['nth', 1],
+      ['within', [['locator', 'table.citas tr', null]]],
+    ]);
+    expect(await t.service.query(id, secondCells, 'allInnerTexts')).toEqual([
+      'Libre',
+      'Ocupada',
+      'Libre',
+    ]);
+  });
+
+  it('measure, picture and send events to one element', async () => {
+    const enviar = target([['getByRole', 'button', { name: 'Enviar', exact: true }]]);
+    expect(await t.service.query(id, enviar, 'boundingBox')).toMatchObject({
+      width: expect.any(Number),
+      height: expect.any(Number),
+    });
+    const whole = await t.service.screenshot(id);
+    const part = await t.service.screenshot(id, { target: enviar });
+    expect(part.data.length).toBeGreaterThan(100);
+    expect(part.data.length).toBeLessThan(whole.data.length);
+
+    const events = () => t.service.query(id, '', 'evaluate', { fn: '() => window.events' });
+    await t.service.query(id, '', 'evaluate', {
+      fn: `() => {
+        window.events = [];
+        document.querySelector('button').addEventListener('dragover', (e) => e.preventDefault());
+        for (const type of ['click', 'drop'])
+          document.querySelector('button').addEventListener(type, (e) =>
+            window.events.push(type + ' ' + (e.dataTransfer?.getData('text/plain') ?? e.detail)));
+      }`,
+    });
+    await t.service.query(id, enviar, 'dispatchEvent', { name: 'click', arg: { detail: 7 } });
+    await t.service.drop(id, enviar, { files: [], data: { 'text/plain': 'hola' } });
+    expect(await events()).toEqual(['click 7', 'drop hola']);
+  });
+
+  it('go forward again after going back', async () => {
+    const other = 'historial';
+    await t.service.open(other, `${server.origin}/citas`);
+    await t.service.open(other, `${server.origin}/hecho`);
+    expect((await t.service.back(other)).url).toContain('/citas');
+    expect((await t.service.back(other, 'forward')).url).toContain('/hecho');
+  });
+
   it('refuse unknown steps and say what matched nothing', async () => {
     await expect(t.service.query(id, 'loc:[["context"]]', 'count')).rejects.toThrow(
       /Unknown locator step "context"/,

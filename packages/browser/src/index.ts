@@ -48,6 +48,7 @@ export type {
   ClientCertificateUse,
   CrlSetComponent,
   DownloadedFile,
+  DropPayload,
   LiveInput,
   Logger,
   RefInfo,

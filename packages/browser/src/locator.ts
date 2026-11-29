@@ -23,7 +23,7 @@ export type LocatorStep =
   | ['frameLocator', string]
   | ['contentFrame']
   | ['filter', FilterOptions]
-  | ['or' | 'and', LocatorStep[]]
+  | ['or' | 'and' | 'within', LocatorStep[]]
   | ['nth', number]
   | ['first']
   | ['last'];
@@ -234,6 +234,7 @@ export function buildLocator(page: Page | Frame, chain: LocatorChain, depth = 0)
         break;
       case 'or':
       case 'and':
+      case 'within':
         if (!loc) bad(`${name}(...) needs a locator before it.`);
         loc = loc[name](inner(step[1], `${name}(other)`));
         break;
@@ -266,7 +267,7 @@ export function describeChain(chain: LocatorChain): string {
   return chain
     .map(([name, ...args]) => {
       if (name === 'ref') return `ref(${JSON.stringify(args[0])})`;
-      if (name === 'or' || name === 'and')
+      if (name === 'or' || name === 'and' || name === 'within')
         return `${name}(${describeChain(args[0] as LocatorChain)})`;
       const shown = args
         .filter((a) => a !== null && a !== undefined)

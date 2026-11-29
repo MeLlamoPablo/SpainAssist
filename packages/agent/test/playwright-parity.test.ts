@@ -33,15 +33,6 @@ const NOT_OFFERED: Record<Kind, Record<string, string[]>> = {
       'normalize',
       'toString',
     ],
-    'Nothing needed it so far. Add it when a run does.': [
-      'boundingBox',
-      'dispatchEvent',
-      'dragTo',
-      'drop',
-      'screenshot',
-      'selectText',
-      'within',
-    ],
   },
   Page: {
     'It reaches beyond the page of one procedure: other procedures, the network, cookies, storage, files.':
@@ -154,7 +145,6 @@ const NOT_OFFERED: Record<Kind, Record<string, string[]>> = {
       'pickLocator',
       'requestGC',
     ],
-    'Nothing needed it so far. Add it when a run does.': ['goForward'],
   },
 };
 
@@ -206,10 +196,15 @@ const BEHAVES_DIFFERENTLY: Record<Kind, Record<string, string>> = {
     evaluateAll: 'JSON in and out. Refused while a secret the app typed is on the page.',
     ariaSnapshot: 'Refuses, and names page.snapshot().',
     page: 'The sandbox’s page of the procedure.',
+    dispatchEvent: 'Returns what the action led to.',
+    dragTo: 'Returns what the action led to.',
+    drop: 'Takes files as the names of saved documents, never paths or bytes. Returns what the action led to.',
+    screenshot: 'Returns an image for the model to look at (api.output.image), not bytes.',
   },
   Page: {
     goto: 'Returns what the action led to, not a Response. Our option: newTab.',
     goBack: 'Returns what the action led to, not a Response.',
+    goForward: 'Returns what the action led to, not a Response.',
     reload: 'Returns what the action led to, not a Response.',
     press: 'Takes only the key (Playwright: a selector and a key) and presses it on the page.',
     url: 'Asynchronous: the page lives in the app.',
@@ -236,6 +231,8 @@ const IGNORED_OPTIONS: Record<string, string[]> = {
     'clickCount',
     'modifiers',
     'position',
+    'sourcePosition',
+    'targetPosition',
   ],
   'The app decides when a navigation is done.': [
     'waitUntil',
@@ -255,6 +252,7 @@ const IGNORED_OPTIONS: Record<string, string[]> = {
     'Page.screenshot.scale',
     'Page.screenshot.style',
     'Page.screenshot.type',
+    'Locator.screenshot.*',
   ],
   'Page code gets JSON only, never functions of the sandbox.': ['Page.evaluate.exposeFunctions'],
   'Our press has no selector to be strict about.': ['Page.press.strict'],

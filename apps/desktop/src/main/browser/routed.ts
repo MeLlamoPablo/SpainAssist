@@ -2,6 +2,7 @@ import type {
   BrowserQueryArgs,
   BrowserQueryOp,
   ClientCertificateUse,
+  DropPayload,
   LiveInput,
   ScreencastFrame,
   TypeOptions,
@@ -126,13 +127,13 @@ export class RoutedBrowser implements BrowserPort {
   ): Promise<BrowserObservation> {
     return this.for(procedureId).wait(procedureId, opts);
   }
-  back(procedureId: string): Promise<BrowserObservation> {
-    return this.for(procedureId).back(procedureId);
+  back(procedureId: string, direction?: 'back' | 'forward'): Promise<BrowserObservation> {
+    return this.for(procedureId).back(procedureId, direction);
   }
   tabs(procedureId: string, action: 'list' | 'select' | 'close', index?: number) {
     return this.for(procedureId).tabs(procedureId, action, index);
   }
-  screenshot(procedureId: string, opts?: { fullPage?: boolean }) {
+  screenshot(procedureId: string, opts?: { fullPage?: boolean; target?: string }) {
     return this.for(procedureId).screenshot(procedureId, opts);
   }
   upload(
@@ -141,6 +142,9 @@ export class RoutedBrowser implements BrowserPort {
     files: { name: string; mimeType: string; buffer: Buffer }[],
   ): Promise<BrowserObservation> {
     return this.for(procedureId).upload(procedureId, ref, files);
+  }
+  drop(procedureId: string, ref: string, payload: DropPayload): Promise<BrowserObservation> {
+    return this.for(procedureId).drop(procedureId, ref, payload);
   }
   query(
     procedureId: string,

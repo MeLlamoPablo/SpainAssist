@@ -200,6 +200,8 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
         );
       case 'goBack':
         return observe(bridge.call('browser.back', {}, opts));
+      case 'goForward':
+        return observe(bridge.call('browser.back', { forward: true }, opts));
       case 'reload':
         return observe(bridge.call('browser.reload', {}, opts));
       case 'info':
@@ -257,6 +259,21 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
           bridge.call(
             'browser.upload',
             { ref: target(), documents: (a.documents as string[]) ?? [] },
+            opts,
+          ),
+        );
+      case 'drop':
+        return observe(
+          bridge.call(
+            'browser.upload',
+            {
+              ref: target(),
+              documents: (a.documents as string[]) ?? [],
+              drop: true,
+              ...(a.data && typeof a.data === 'object'
+                ? { data: a.data as Record<string, string> }
+                : {}),
+            },
             opts,
           ),
         );
@@ -318,7 +335,11 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
             'This model cannot see images: read page.snapshot() instead.',
             'not_started',
           );
-        const shot = await bridge.call('browser.screenshot', { fullPage: !!a.fullPage }, opts);
+        const shot = await bridge.call(
+          'browser.screenshot',
+          { fullPage: !!a.fullPage, ...(Array.isArray(a.target) ? { target: target() } : {}) },
+          opts,
+        );
         return deps.images.put(shot.mimeType, shot.dataBase64, 'screenshot of the browser page');
       }
       case 'tabs': {
@@ -349,6 +370,7 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
           'isDisabled',
           'isEditable',
           'isChecked',
+          'boundingBox',
           'count',
           'allTextContents',
           'allInnerTexts',
@@ -356,6 +378,9 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
           'hover',
           'focus',
           'blur',
+          'selectText',
+          'dispatchEvent',
+          'dragTo',
           'dblclick',
           'evaluate',
           'evaluateAll',
@@ -372,6 +397,7 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
             args: {
               ...(typeof a.name === 'string' ? { name: a.name } : {}),
               ...(typeof a.fn === 'string' ? { fn: a.fn } : {}),
+              ...(Array.isArray(a.other) ? { other: encodeTarget(a.other) } : {}),
               ...(a.arg !== undefined ? { arg: a.arg } : {}),
               ...(typeof options.state === 'string' ? { state: options.state } : {}),
               ...(typeof options.timeout === 'number'
