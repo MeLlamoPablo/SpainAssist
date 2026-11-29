@@ -11,6 +11,7 @@ import {
   PROCEDURE_HEADER,
 } from '@sa/shared';
 import type { z } from 'zod';
+import { procedureIdFor } from '../codemode/handlers';
 import { BridgeError } from '../core/errors';
 import type { Logger } from '../core/logger';
 import { errorMessage } from '../core/util';
@@ -211,13 +212,16 @@ export class BridgeServer {
     const header = req.headers[PROCEDURE_HEADER];
     const named = typeof header === 'string' ? header.trim() : '';
     if (named) {
-      if (!this.deps.procedureExists(named))
+      const id = procedureIdFor(agentId, named);
+      if (!this.deps.procedureExists(id))
         return this.fail(
           res,
           'not_found',
-          `No procedure "${named.slice(0, 64)}".${/^p_/.test(named) ? '' : ' Ids look like "p_…": use the id of what api.procedures.getOrCreate returned.'}`,
+          id === named
+            ? `No procedure "${named}".`
+            : `No procedure of yours with the key "${named.slice(0, 64)}": api.procedures.getOrCreate creates it.`,
         );
-      procedureId = named;
+      procedureId = id;
     } else if (needsProcedure(method)) {
       return this.fail(
         res,

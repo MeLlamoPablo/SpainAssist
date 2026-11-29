@@ -57,6 +57,27 @@ describe('bridge: transport, auth and validation', () => {
     expect((await app.rpc('procs.get', { id: procedureId }, procedureToken)).status).toBe(401);
   });
 
+  it("names the procedure by one of the agent's keys, as procedures.get does", async () => {
+    const created = await app.rpc(
+      'procs.getOrCreate',
+      { id: 'vida-laboral', title: 'Vida laboral' },
+      token,
+    );
+    const snapshot = await app.rpc('browser.snapshot', {}, token, {
+      headers: { [PROCEDURE_HEADER]: 'vida-laboral' },
+    });
+    expect(snapshot.body.ok).toBe(true);
+    expect(app.browser.calls.at(-1)).toMatchObject({
+      method: 'snapshot',
+      procedureId: created.body.result.id,
+    });
+    const unknown = await app.rpc('browser.snapshot', {}, token, {
+      headers: { [PROCEDURE_HEADER]: 'renovacion-dni' },
+    });
+    expect(unknown).toMatchObject({ status: 404, body: { error: { code: 'not_found' } } });
+    expect(unknown.body.error?.message).toContain('key "renovacion-dni"');
+  });
+
   it('invalidates the previous token when a new one is issued, and refuses deleted procedures', async () => {
     const fresh = app.services.tokens.issue(agentId);
     expect((await app.rpc('procs.get', { id: procedureId }, token)).status).toBe(401);
