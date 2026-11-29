@@ -435,10 +435,29 @@ export type LicenceCategory = z.infer<typeof LicenceCategory>;
 export const LicenceCategories = z.array(LicenceCategory).min(1).max(20);
 export type LicenceCategories = z.infer<typeof LicenceCategories>;
 
+/**
+ * Why a personal data key is invalid, with the custom key to use instead: models write
+ * "custom.vendedorNombre" or "custom.marca modelo", and a bare pattern doesn't say how to fix it.
+ * It only suggests: a key never becomes another key silently.
+ */
+function personalFieldKeyProblem(key: unknown): string {
+  const slug = String(key)
+    .replace(/^custom\./i, '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '-')
+    .replace(/^[-_]+/, '')
+    .slice(0, 49)
+    .replace(/-+$/, '');
+  return `"${String(key).slice(0, 80)}" is not a valid key. Use a standard key (camelCase letters and digits, e.g. "givenName", "email") or "custom." and a lowercase slug of letters, digits, "-" or "_": "custom.${slug || 'my-field'}".`;
+}
+
 /** Valid keys: a well-known key or "custom.<slug>". */
 export const PersonalFieldKey = z
   .string()
-  .regex(/^([a-zA-Z][a-zA-Z0-9]*|custom\.[a-z0-9][a-z0-9_-]{0,48})$/);
+  .regex(/^([a-zA-Z][a-zA-Z0-9]*|custom\.[a-z0-9][a-z0-9_-]{0,48})$/, {
+    error: (issue) => personalFieldKeyProblem(issue.input),
+  });
 
 export const PersonalDataSource = z.enum(['manual', 'scan', 'agent', 'form']);
 export type PersonalDataSource = z.infer<typeof PersonalDataSource>;

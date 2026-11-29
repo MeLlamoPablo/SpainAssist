@@ -69,6 +69,14 @@ describe('interface trees from runs', () => {
     expect(uiTreeProblem(wide)).toMatch(/more than 600 parts/);
   });
 
+  it('refuse an invalid vaultKey, naming the custom key to use instead', () => {
+    const field = (vaultKey: string): UiNode =>
+      root({ type: 'TextField', props: { label: 'Vendedor', vaultKey }, children: [] });
+    expect(uiTreeProblem(field('custom.vendedorNombre'))).toContain('"custom.vendedor-nombre"');
+    expect(uiTreeProblem(field('custom.marca modelo'))).toContain('"custom.marca-modelo"');
+    expect(uiTreeProblem(field('custom.vendedor-nombre'))).toBeNull();
+  });
+
   it('refuse a list to choose from with no options, naming it', () => {
     const empty = (type: 'Select' | 'Choice' | 'MultiChoice' | 'PlacePicker') =>
       root({ type, props: { label: 'Jefatura', options: [] }, children: [] });

@@ -110,6 +110,8 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
   const certificateSites = new Map<string, Set<string>>();
   /** "procedureId origin" of unlisted sites the agent tried the DNI on: allowing one says DNI. */
   const dnieSiteRequests = new Set<string>();
+  /** Procedures that called browser.loginClave: before the first call, no page refused a login. */
+  const claveTried = new Set<string>();
   async function browserCall<T>(fn: (b: BrowserPort) => Promise<T>): Promise<T> {
     try {
       return await fn(deps.browser.get());
@@ -681,9 +683,13 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
         [params.passwordRef, 'password'],
       ] as const)
         await checkClaveField(pid, ref, field);
+      // Models send rejected: true on their first call too: that would interrupt the user for a
+      // password that no page refused, so the first call types the saved one.
+      const rejected = params.rejected && claveTried.has(pid);
+      claveTried.add(pid);
       let credentialId = savedClave()?.id;
-      if (!credentialId || params.rejected) {
-        const replaceId = params.rejected ? credentialId : undefined;
+      if (!credentialId || rejected) {
+        const replaceId = rejected ? credentialId : undefined;
         const prompt: CredentialPrompt = {
           kind: 'credential',
           credential: 'clave_permanente',

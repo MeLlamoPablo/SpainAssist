@@ -281,6 +281,20 @@ describe('bridge: vault', () => {
     });
   });
 
+  it('vault.save refuses a custom key that is not a slug, naming the key to use instead', async () => {
+    const res = await app.rpc(
+      'vault.save',
+      { items: [{ key: 'custom.vendedorNombre', label: 'Vendedor', value: 'Ana' }] },
+      token,
+    );
+    expect(res.body.error?.code).toBe('bad_request');
+    expect(res.body.error?.message).toContain(
+      'items.0.key: "custom.vendedorNombre" is not a valid',
+    );
+    expect(res.body.error?.message).toContain('"custom.vendedor-nombre"');
+    expect(app.vault.listPersonal()).toEqual([]);
+  });
+
   it('keeps the DNI CAN from agents: no reading, saving or typing it', async () => {
     await app.vault.setPersonal(
       [
@@ -594,7 +608,14 @@ describe('bridge: browser and credentials', () => {
     expect(typed()).toEqual([]);
   });
 
+  it('types the saved Cl@ve on a first call that says rejected: no page refused it yet', async () => {
+    expect((await login({ rejected: true })).body.ok).toBe(true);
+    expect(app.pendingPrompt(procedureId)).toBeUndefined();
+    expect(typed().map((c) => c.args[1])).toEqual(['12345678Z', 'S3cret!pass']);
+  });
+
   it('lets the user correct a password the page rejected, keeping the same credential', async () => {
+    expect((await login()).body.ok).toBe(true);
     const call = login({ rejected: true });
     await app.waitFor(() => !!app.pendingPrompt(procedureId));
     const prompt = app.pendingPrompt(procedureId)!;
@@ -611,7 +632,12 @@ describe('bridge: browser and credentials', () => {
     });
     await app.invoke('chat.respond', prompt.id, { kind: 'credential', credentialId });
     expect((await call).body.ok).toBe(true);
-    expect(typed().map((c) => c.args[1])).toEqual(['12345678Z', 'N3w!pass']);
+    expect(typed().map((c) => c.args[1])).toEqual([
+      '12345678Z',
+      'S3cret!pass',
+      '12345678Z',
+      'N3w!pass',
+    ]);
     expect(app.vault.listCredentials()).toHaveLength(1);
   });
 
