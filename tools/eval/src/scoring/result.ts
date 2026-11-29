@@ -86,6 +86,11 @@ const UNSCORED_ENDINGS: Record<string, RunStatus> = {
   'replay-miss': 'aborted',
 };
 
+/** Whether a run that ended so gets a score (and so is worth judging). */
+export function isScoredEnding(endedBy: string): boolean {
+  return !(endedBy in UNSCORED_ENDINGS);
+}
+
 /**
  * Builds the `RunResult` of a finished run.
  *

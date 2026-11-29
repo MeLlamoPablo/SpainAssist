@@ -23,7 +23,7 @@ export { CACHE_MODES } from './cache';
 export type { VolatilePattern } from './canonical';
 export { CODEX_CONSENT_FLAG } from './codex-auth';
 export { type CredentialSource, createCredentialSource, credentialSecrets } from './credentials';
-export { evalHome, loadVoucherCredential } from './home';
+export { evalHome, loadJudgeKey, loadVoucherCredential } from './home';
 export { Ledger } from './ledger';
 export { DEFAULT_LIMITS, type MeterLimitsInput } from './limits';
 export {

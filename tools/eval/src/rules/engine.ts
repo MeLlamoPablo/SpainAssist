@@ -6,10 +6,12 @@ import type {
   Condition,
   Observation,
   Rule,
+  RuleJudgement,
   RuleKind,
   RuleOutcome,
   RunView,
 } from '../contracts';
+import { creditFor, isYes } from '../judge/grade';
 import {
   ALL_DEPS,
   compileCondition,
@@ -72,7 +74,14 @@ interface RuntimeRule {
   /** Needs an evaluation of its state leaves. */
   pending: boolean;
   error?: string;
+  /** A judged rule (`judge` at its root): the judge's verdict, once it gave one. */
+  judgement?: RuleJudgement;
 }
+
+type JudgeCondition = Extract<Condition, { type: 'judge' }>;
+
+/** Asks the judge one rule's question (`RuleEngine.judge`). */
+export type DecideRule = (rule: Rule, condition: JudgeCondition) => Promise<RuleJudgement>;
 
 interface LeafResult {
   value: boolean;
@@ -99,6 +108,12 @@ function evaluateNode(
     const seen = leafSeq.get(node.id);
     const label = describeCondition(node.condition);
     if (seen !== undefined) return { v: true, seq: seen, detail: `${label} (seq ${seen})` };
+    if (node.kind === 'judge') {
+      const verdict = results.get(node.id);
+      if (!verdict) return { v: undefined, seq: 0, detail: `${label}: not judged yet` };
+      if (verdict.error) return { v: undefined, seq: 0, detail: `${label}: ${verdict.error}` };
+      return { v: verdict.value, seq: verdict.seq, detail: verdict.detail ?? label };
+    }
     if (!isStateLeaf(node.kind)) return { v: false, seq: 0, detail: `${label}: not seen` };
     const result = results.get(node.id);
     if (!result) return { v: undefined, seq: 0, detail: `${label}: not evaluated yet` };
@@ -444,6 +459,51 @@ export class RuleEngine {
   }
 
   // -------------------------------------------------------------------------------------------
+  // The judge
+  // -------------------------------------------------------------------------------------------
+
+  /** Whether the fixture has judged rules (`judge` conditions). */
+  hasJudgedRules(): boolean {
+    return this.runtime.some((rt) => judgeLeafOf(rt) !== undefined);
+  }
+
+  /**
+   * Decides the judged rules: call it once, when the run is over (after the last `evaluate`). A
+   * rule whose question the judge could not answer keeps an error, which makes the result an
+   * `error` (`errors`). Without `decide` (no judge configured) every judged rule gets that error.
+   */
+  async judge(decide: DecideRule | undefined): Promise<RuleMatch[]> {
+    const judged = this.runtime.flatMap((rt) => {
+      const leaf = judgeLeafOf(rt);
+      return leaf && !rt.matched && !rt.judgement ? [{ rt, leaf }] : [];
+    });
+    const out: RuleMatch[] = [];
+    await Promise.all(
+      judged.map(async ({ rt, leaf }) => {
+        const condition = leaf.condition as JudgeCondition;
+        if (!decide) {
+          rt.error = 'no judge is configured (see docs/EVAL.md, "The judge")';
+          this.results.set(leaf.id, { value: false, seq: this.lastSeq, error: rt.error });
+          return;
+        }
+        try {
+          const judgement = await decide(rt.rule, condition);
+          rt.judgement = judgement;
+          rt.error = undefined;
+          const value = isYes(judgement.pYes);
+          const detail = describeJudgement(judgement);
+          this.results.set(leaf.id, { value, seq: this.lastSeq, detail });
+          if (value) out.push(this.latch(rt, this.lastSeq, detail));
+        } catch (error) {
+          rt.error = `the judge failed: ${(error as Error).message}`;
+          this.results.set(leaf.id, { value: false, seq: this.lastSeq, error: rt.error });
+        }
+      }),
+    );
+    return out;
+  }
+
+  // -------------------------------------------------------------------------------------------
   // Results
   // -------------------------------------------------------------------------------------------
 
@@ -464,12 +524,19 @@ export class RuleEngine {
       detail = evaluateNode(rt.root, this.leafSeq, this.results).detail;
       if (rt.error) detail = `${detail} (${rt.error})`;
     }
+    const judgement = rt.judgement;
+    const credit =
+      judgement && rt.rule.kind === 'scored'
+        ? creditFor(negate ? 1 - judgement.pYes : judgement.pYes)
+        : undefined;
     return {
       ruleId: rt.rule.id,
       kind: rt.rule.kind,
       negate,
       matched: rt.matched,
       passed: negate ? !rt.matched : rt.matched,
+      ...(credit !== undefined ? { credit } : {}),
+      ...(judgement ? { judge: judgement } : {}),
       ...(rt.matched ? { firstSeenAtSeq: rt.seq } : {}),
       ...(detail ? { detail: shorten(detail, 600) } : {}),
     };
@@ -528,7 +595,10 @@ export class RuleEngine {
   /** Serialisable state for `CheckpointManifest.ruleState`. */
   state(): RuleEngineState {
     const latched: Record<string, number> = {};
-    for (const rt of this.runtime) if (rt.matched) latched[rt.rule.id] = rt.seq ?? 0;
+    // A judged rule is decided anew at the end of every run, a resumed one included.
+    for (const rt of this.runtime) {
+      if (rt.matched && !judgeLeafOf(rt)) latched[rt.rule.id] = rt.seq ?? 0;
+    }
     return { latched, leaves: Object.fromEntries(this.leafSeq) };
   }
 
@@ -536,6 +606,7 @@ export class RuleEngine {
     for (const [id, seq] of Object.entries(state.latched)) {
       const rt = this.byId.get(id);
       if (!rt) throw new Error(`Rule state mentions unknown rule "${id}"`);
+      if (judgeLeafOf(rt)) continue; // judged anew at the end
       this.latch(rt, seq, 'matched before the checkpoint');
     }
     for (const [id, seq] of Object.entries(state.leaves ?? {})) {
@@ -545,6 +616,18 @@ export class RuleEngine {
     }
     for (const seq of Object.values(state.latched)) this.lastSeq = Math.max(this.lastSeq, seq);
   }
+}
+
+function judgeLeafOf(rt: RuntimeRule): LeafNode | undefined {
+  return rt.root.op === 'leaf' && rt.root.kind === 'judge' ? rt.root : undefined;
+}
+
+function describeJudgement(judgement: RuleJudgement): string {
+  const quote = judgement.quote
+    ? `; quote${judgement.quoteVerified ? '' : ' NOT FOUND in the transcript'}: "${shorten(judgement.quote, 200)}"`
+    : '';
+  const reason = judgement.reason ? `; ${shorten(judgement.reason, 200)}` : '';
+  return `judge ${judgement.answer} (confidence ${judgement.confidence.toFixed(2)}, P(yes) ${judgement.pYes.toFixed(2)})${quote}${reason}`;
 }
 
 /** Per-sample cache of what several conditions read. */

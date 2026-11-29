@@ -46,6 +46,7 @@ export interface SharedOptions {
     | 'codexConsent'
     | 'localBaseUrl'
     | 'answererProvider'
+    | 'judgeModel'
   >;
 }
 
@@ -148,6 +149,7 @@ export function readSharedOptions(parsed: ParsedArgs, command: string): SharedOp
 
   const minScoreText = text('min-score');
   const cacheVariant = text('cache-variant');
+  const judgeModel = text('judge-model');
   return {
     provider,
     scenarioName,
@@ -159,6 +161,7 @@ export function readSharedOptions(parsed: ParsedArgs, command: string): SharedOp
       ...(cacheVariant !== undefined ? { cacheVariant } : {}),
       ...(baseUrl !== undefined ? { localBaseUrl: baseUrl } : {}),
       ...(answererProvider !== undefined ? { answererProvider } : {}),
+      ...(judgeModel !== undefined ? { judgeModel } : {}),
       ...(Object.keys(limits).length > 0 ? { limits } : {}),
       ...(Object.keys(models).length > 0 ? { models } : {}),
       ...(flag(parsed, 'keep-world') ? { keepWorld: true } : {}),

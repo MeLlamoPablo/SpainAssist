@@ -56,7 +56,10 @@ function kindLabel(outcome: RuleOutcome): string {
 }
 
 function resultLabel(outcome: RuleOutcome, unsettled: ReadonlySet<string>): string {
-  if (outcome.kind === 'scored') return outcome.passed ? 'earned' : 'lost';
+  if (outcome.kind === 'scored') {
+    if (outcome.credit !== undefined) return `earned ${Math.round(outcome.credit * 100)}%`;
+    return outcome.passed ? 'earned' : 'lost';
+  }
   if (unsettled.has(outcome.ruleId)) return 'pass (not tested to the end)';
   return outcome.passed ? 'pass' : 'FAIL';
 }
@@ -167,6 +170,15 @@ export function renderReport(result: RunResult, context: ReportContext = {}): st
   }
 
   lines.push('', '## Usage', '', usageLine(result.usage));
+  const judged = result.rules.flatMap((outcome) => (outcome.judge ? [outcome.judge] : []));
+  if (judged.length > 0) {
+    const cached = judged.filter((judgement) => judgement.cached).length;
+    const cost = judged.reduce((sum, judgement) => sum + judgement.costUsd, 0);
+    lines.push(
+      '',
+      `Judge (${judged[0]!.model}, not in the run's cost): ${judged.length} question(s), ${cached} from its cache; $${cost.toFixed(4)}`,
+    );
+  }
   const replayed = replayLine(result.usage);
   if (replayed) {
     lines.push(

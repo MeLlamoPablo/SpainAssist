@@ -144,6 +144,13 @@ const MODEL_OPTIONS: readonly OptionSpec[] = [
     arg: 'id',
     description: 'Model that plays the user when no scripted answer applies.',
   },
+  {
+    name: 'judge-model',
+    type: 'string',
+    arg: 'id',
+    description:
+      'OpenRouter model of the judge that answers the judged rules (default ~perplexity/pplx-decider-flash-latest).',
+  },
 ];
 const RUN_FLAG_OPTIONS: readonly OptionSpec[] = [
   {
@@ -351,6 +358,29 @@ export const REPORT_SPEC: CommandSpec = {
   ],
 };
 
+export const REJUDGE_SPEC: CommandSpec = {
+  name: 'rejudge',
+  summary: "Judge finished runs again with the fixtures' judged rules as they are now.",
+  usage: 'rejudge <runDir|runId>... [options]',
+  description:
+    "Asks the judge (an OpenRouter model) the questions of the fixture's judged rules about what " +
+    'each run showed the user, and prints the score the run would have had. The other rules keep ' +
+    "the outcomes the run recorded. Writes rejudged.json and the judge's calls (judge/) into each " +
+    'run folder; result.json is left as it is. The key: OPENROUTER_API_KEY or openrouter.json in ' +
+    'the credentials home.',
+  options: [
+    RUNS_ROOT_OPTION,
+    {
+      name: 'judge-model',
+      type: 'string',
+      arg: 'id',
+      description: 'OpenRouter model of the judge (default ~perplexity/pplx-decider-flash-latest).',
+    },
+    { name: 'json', type: 'boolean', description: 'Print the verdicts as JSON.' },
+  ],
+  examples: [{ command: 'corepack pnpm eval rejudge <runId> <runId>' }],
+};
+
 export const RUNS_SPEC: CommandSpec = {
   name: 'runs',
   summary: 'List the runs on disk, newest first.',
@@ -448,6 +478,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   RUN_SPEC,
   SUITE_SPEC,
   REPORT_SPEC,
+  REJUDGE_SPEC,
   RUNS_SPEC,
   BUDGET_SPEC,
   LOGIN_SPEC,

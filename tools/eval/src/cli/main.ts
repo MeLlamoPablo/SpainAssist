@@ -17,6 +17,7 @@ const HANDLERS: Record<string, () => Promise<Handler>> = {
   run: async () => (await import('./commands/run')).runCommand,
   suite: async () => (await import('./commands/suite')).suiteCommand,
   report: async () => (await import('./commands/report')).reportCommand,
+  rejudge: async () => (await import('./commands/rejudge')).rejudgeCommand,
   runs: async () => (await import('./commands/runs')).runsCommand,
   budget: async () => (await import('./commands/budget')).budgetCommand,
   login: async () => (await import('./commands/auth')).loginCommand,

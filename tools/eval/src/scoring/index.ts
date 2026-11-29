@@ -4,6 +4,7 @@ export {
   assembleRunResult,
   CUT_SHORT_ENDINGS,
   emptyMeterUsage,
+  isScoredEnding,
   replayLine,
 } from './result';
 export {

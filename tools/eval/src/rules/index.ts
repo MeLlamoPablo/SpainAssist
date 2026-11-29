@@ -1,4 +1,5 @@
 export {
+  type DecideRule,
   RuleEngine,
   type RuleEngineOptions,
   type RuleEngineState,

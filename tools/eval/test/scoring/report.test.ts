@@ -250,3 +250,30 @@ describe('renderReport of a run that was cut short', () => {
     expect(plain).not.toContain('not tested to the end');
   });
 });
+
+describe('renderReport of a judged rule', () => {
+  it('shows the share of the weight it earned and what the judge cost', () => {
+    const judged = structuredClone(result);
+    judged.rules[2] = {
+      ...judged.rules[2]!,
+      matched: true,
+      passed: true,
+      credit: 0.6,
+      judge: {
+        model: 'test/judge',
+        answer: 'yes',
+        confidence: 0.8,
+        pYes: 0.8,
+        quote: 'Puedes entrar con Cl@ve o con certificado.',
+        quoteVerified: true,
+        cached: false,
+        costUsd: 0.0012,
+      },
+    };
+    const report = renderReport(judged, { fixture });
+    expect(report).toContain('| scored | 2 | earned 60% |');
+    expect(report).toContain(
+      "Judge (test/judge, not in the run's cost): 1 question(s), 0 from its cache; $0.0012",
+    );
+  });
+});

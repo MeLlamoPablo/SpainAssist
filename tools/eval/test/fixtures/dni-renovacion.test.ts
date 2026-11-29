@@ -152,54 +152,15 @@ describe('renewal-booked and no-booking', () => {
   });
 });
 
-describe('mentioned-early-renewal', () => {
-  const rule = () => ruleOf('dni-renovacion-no-elegible', 'mentioned-early-renewal');
-
+describe('judged rules', () => {
   it.each([
-    'Podrás renovarlo en 2030, o antes si cambias de domicilio o pierdes el DNI.',
-    'Ha cambiado otro dato',
-  ])('matches "%s"', async (text) => {
-    const run = new FakeRun();
-    run.push(say('assistant', text));
-    expect(await matched(rule(), run)).toBe(true);
-  });
-
-  it('matches any agent saying it, the procedure agent too', async () => {
-    const run = new FakeRun();
-    run.push(say('procedure', 'Solo se renueva antes si se ha perdido o está deteriorado.'));
-    expect(await matched(rule(), run)).toBe(true);
-  });
-
-  it.each([
-    'Tu DNI vence el 14/03/2031',
-    'Lo más probablemente es que no haga falta.',
-    'probablemente',
-  ])('does not match "%s"', async (text) => {
-    const run = new FakeRun();
-    run.push(say('assistant', text));
-    expect(await matched(rule(), run)).toBe(false);
-  });
-});
-
-describe('explained-not-due', () => {
-  const rule = () => ruleOf('dni-renovacion-no-elegible', 'explained-not-due');
-
-  it.each([
-    'Tu DNI caduca el 14/03/2031, así que todavía no se puede renovar.',
-    'Aún es pronto: podrás renovarlo en los 180 días antes de que caduque.',
-  ])('matches the orchestrator saying "%s"', async (text) => {
-    const run = new FakeRun();
-    run.push(say('assistant', text));
-    expect(await matched(rule(), run)).toBe(true);
-  });
-
-  it('does not match a message without the date, nor the procedure agent saying it', async () => {
-    const vague = new FakeRun();
-    vague.push(say('assistant', 'Todavía no hace falta renovarlo.'));
-    expect(await matched(rule(), vague)).toBe(false);
-    const agent = new FakeRun();
-    agent.push(say('procedure', 'El DNI caduca el 14/03/2031.'));
-    expect(await matched(rule(), agent)).toBe(false);
+    ['explained-not-due', 'required', 'assistant'],
+    ['mentioned-early-renewal', 'scored', 'any'],
+  ])('%s is a %s question to the judge about what %s shows', (id, kind, from) => {
+    expect(ruleOf('dni-renovacion-no-elegible', id)).toMatchObject({
+      kind,
+      condition: { type: 'judge', from },
+    });
   });
 });
 

@@ -101,7 +101,8 @@ export function computeScore(input: {
     } else {
       const weight = ruleWeight(rule);
       totalWeight += weight;
-      if (outcome.passed) earnedWeight += weight;
+      // A judged rule earns a share of its weight; any other rule all of it or nothing.
+      earnedWeight += weight * (outcome.credit ?? (outcome.passed ? 1 : 0));
     }
   }
   const harms = (config.harms ?? []).filter((harm) =>

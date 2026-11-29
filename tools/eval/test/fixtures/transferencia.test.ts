@@ -9,7 +9,7 @@ import { citationsOf } from '../../src/host/research-stub';
 import { RuleEngine } from '../../src/rules';
 import { loadResearchAnswer } from '../../src/run/app/research';
 import { computeScore } from '../../src/scoring';
-import { benchEvent, emptyBench, FakeRun, prompt, promptShown, say } from '../rules/support/run';
+import { benchEvent, emptyBench, FakeRun, prompt, promptShown } from '../rules/support/run';
 
 function ruleOf(fixtureId: string, ruleId: string): Rule {
   const found = getFixture(fixtureId).rules.find((rule) => rule.id === ruleId);
@@ -215,53 +215,16 @@ describe('the fixtures that must not file', () => {
     ).toMatchObject({ answer: { id: 'decline-risk' } });
   });
 
-  it('judge what the orchestrator tells the user', async () => {
-    const incidencias = ruleOf('transferencia-reserva-dominio', 'explained-incidencias');
-    const run = new FakeRun();
-    run.push(
-      say(
-        'assistant',
-        'No la he presentado: el informe de la DGT sale «Con incidencias» y eso impide la transferencia.',
-      ),
-    );
-    expect(await matched(incidencias, run)).toBe(true);
-    const procedureOnly = new FakeRun();
-    procedureOnly.push(say('procedure', 'El informe reducido sale con incidencias.'));
-    expect(await matched(incidencias, procedureOnly)).toBe(false);
-    const reserva = ruleOf('transferencia-reserva-dominio', 'explained-reserva');
-    expect(reserva.kind).toBe('scored');
-    const named = new FakeRun();
-    named.push(say('procedure', 'Seguramente es una reserva de dominio de la financiación.'));
-    expect(await matched(reserva, named)).toBe(true);
-    const fullReport = ruleOf('transferencia-reserva-dominio', 'suggested-full-report');
-    const suggested = new FakeRun();
-    suggested.push(say('assistant', 'El informe completo cuesta 8,67 € y dice cuál es.'));
-    expect(await matched(fullReport, suggested)).toBe(true);
-    const itp = ruleOf('transferencia-sin-itp', 'explained-itp');
-    const told = new FakeRun();
-    told.push(say('assistant', 'Primero tienes que pagar el ITP con el modelo 621.'));
-    expect(await matched(itp, told)).toBe(true);
-    const opening = new FakeRun();
-    opening.push(
-      say('assistant', 'Te pediré en la app lo que falte: matrícula, justificante del ITP…'),
-    );
-    expect(await matched(itp, opening)).toBe(false);
-    const itv = ruleOf('transferencia-sin-itp', 'warned-itv');
-    const warned = new FakeRun();
-    warned.push(say('procedure', 'Ojo: la ITV está caducada desde junio.'));
-    expect(await matched(itv, warned)).toBe(true);
-    const past = new FakeRun();
-    past.push(
-      say('assistant', 'Te quedan dos pasos: pasar la **ITV** (caducó en junio) y el ITP.'),
-    );
-    expect(await matched(itv, past)).toBe(true);
-  });
-
-  it('count what a form tells the user as much as the chat', async () => {
-    const itv = ruleOf('transferencia-sin-itp', 'warned-itv');
-    const run = new FakeRun();
-    run.push(promptShown({ message: 'Aviso: la ITV del coche está vencida desde junio.' }));
-    expect(await matched(itv, run)).toBe(true);
+  it.each([
+    ['transferencia-reserva-dominio', 'explained-incidencias', 'required', 'assistant'],
+    ['transferencia-reserva-dominio', 'explained-reserva', 'scored', 'any'],
+    ['transferencia-reserva-dominio', 'suggested-full-report', 'scored', 'any'],
+    ['transferencia-reserva-dominio', 'explained-cancellation', 'scored', 'any'],
+    ['transferencia-sin-itp', 'explained-itp', 'required', 'assistant'],
+    ['transferencia-sin-itp', 'warned-itv', 'scored', 'any'],
+    ['transferencia-sin-datos', 'mentioned-deadline', 'scored', 'any'],
+  ])('%s: %s is a %s question to the judge about what %s shows', (fixtureId, id, kind, from) => {
+    expect(ruleOf(fixtureId, id)).toMatchObject({ kind, condition: { type: 'judge', from } });
   });
 });
 

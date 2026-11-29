@@ -438,6 +438,13 @@ export type Condition =
   /** What an agent tells the user: a chat message, or a prompt's title, message or field labels. */
   | { type: 'prose'; from: AgentKind | 'any'; matches: RegExp }
   /**
+   * A yes/no question about what the user was told, answered by the judge model at the end of the
+   * run (`src/judge`). `assistant`: the coordinator's chat only; `any`: the chat and every prompt
+   * shown to the user. A judged rule is yes when P(yes) > 0.5; a scored one earns a share of its
+   * weight that grows with the judge's confidence (`judge/grade.ts`). Only at a rule's root.
+   */
+  | { type: 'judge'; from: 'assistant' | 'any'; question: string }
+  /**
    * Something a tool returned to the model (the text of a `tool_end`: what the app records of the
    * result the model received: what its runs returned, logged or reported). `ok`
    * limits it to results that did not fail (`true`) or only to failed ones (`false`).
@@ -514,8 +521,24 @@ export interface RuleOutcome {
   matched: boolean;
   /** Required: ok. Scored: earned credit. */
   passed: boolean;
+  /** Judged scored rules: the share of the weight earned (0..1), which replaces `passed`. */
+  credit?: number;
+  /** Judged rules: the judge's verdict. */
+  judge?: RuleJudgement;
   firstSeenAtSeq?: number;
   detail?: string;
+}
+
+export interface RuleJudgement {
+  model: string;
+  answer: 'yes' | 'no';
+  confidence: number;
+  pYes: number;
+  quote?: string;
+  quoteVerified: boolean;
+  reason?: string;
+  cached: boolean;
+  costUsd: number;
 }
 
 export type RunStatus = 'completed' | 'failed_required' | 'inconclusive' | 'aborted' | 'error';

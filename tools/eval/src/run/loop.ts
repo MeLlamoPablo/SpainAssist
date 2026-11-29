@@ -23,6 +23,7 @@ import type {
 } from '../contracts';
 import { assertValidFixture, fixtureSecrets } from '../fixtures';
 import { TOOL_CALL_RETRY_NOTE } from '../host/tool-call-retry';
+import { createJudgeSink, decideBy, type Judge } from '../judge';
 import {
   type Answerer,
   AnswererError,
@@ -43,6 +44,7 @@ import {
   assembleRunResult,
   CUT_SHORT_ENDINGS,
   emptyMeterUsage,
+  isScoredEnding,
 } from '../scoring';
 import {
   type CheckpointRef,
@@ -100,6 +102,11 @@ export interface RunOptions {
    * its calls go through a meter run of their own, opened the first time the answerer is needed.
    */
   answerer?: { provider: EvalProvider; credentials: CredentialSource };
+  /**
+   * Decides the fixture's judged rules (`judge` conditions) at the end of the run. Without one, a
+   * fixture that has such rules ends as `error`.
+   */
+  judge?: Judge;
   /** Where run folders go (default `defaultRunsRoot()`). */
   runsRoot?: string;
   /** `<fixtureId>-<provider>-<yyyymmdd-hhmmss>-<4 hex>` unless given. */
@@ -436,6 +443,7 @@ class FixtureRun {
         checkpoint: this.checkpointEnabled,
         keepWorld: options.keepWorld ?? false,
         ...(options.retryToolCalls ? { retryToolCalls: true } : {}),
+        ...(options.judge ? { judgeModel: options.judge.model } : {}),
       },
       ...(options.benchInfo ? { bench: options.benchInfo } : {}),
       node: process.version,
@@ -991,6 +999,22 @@ class FixtureRun {
     this.check();
   }
 
+  /**
+   * The judged rules, from what the user saw in the whole run. Each question's model calls go to
+   * the run's `judge/` folder; secrets are masked in what the judge reads and in what is kept.
+   */
+  private async judgeRules(): Promise<void> {
+    if (!this.engine.hasJudgedRules()) return;
+    const { judge } = this.options;
+    const decide = judge
+      ? decideBy(judge, this.all(), {
+          sink: createJudgeSink(join(this.paths.dir, 'judge'), this.secrets.scrub),
+          scrub: this.secrets.scrub,
+        })
+      : undefined;
+    this.noteMatches(await this.engine.judge(decide));
+  }
+
   /** Rule matches become notes in the log, pushed after the observation that caused them. */
   private noteMatches(matches: RuleMatch[]): void {
     for (const match of matches) {
@@ -1197,6 +1221,8 @@ class FixtureRun {
     if (app) await this.within('app.close', () => app.close());
     this.closeMeter();
     await this.settleMeter();
+    // Not `within`: the judge has its own timeouts, and a rule it never decided would fail.
+    if (isScoredEnding(ending.endedBy)) await this.judgeRules();
     this.flushNotes();
     this.log.push({
       type: 'note',

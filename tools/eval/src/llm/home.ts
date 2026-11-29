@@ -315,6 +315,36 @@ export function loadVoucherCredential(
 }
 
 // ---------------------------------------------------------------------------------------------
+// openrouter.json: the judge's key
+// ---------------------------------------------------------------------------------------------
+
+/** The environment variable that overrides `openrouter.json`. */
+const JUDGE_KEY_ENV = 'OPENROUTER_API_KEY';
+
+const OpenRouterFile = z.looseObject({ apiKey: z.string().min(1) });
+
+/**
+ * The OpenRouter key of the judge (`src/judge`): `OPENROUTER_API_KEY`, else `apiKey` of
+ * `<home>/openrouter.json` (mode 600). Throws `EvalHomeError('missing')` when there is neither.
+ */
+export function loadJudgeKey(
+  options: { home?: string; env?: Record<string, string | undefined> } = {},
+): string {
+  const fromEnv = (options.env ?? process.env)[JUDGE_KEY_ENV]?.trim();
+  if (fromEnv) return fromEnv;
+  const path = join(homePaths(options.home).home, 'openrouter.json');
+  const file = readPrivateJson(path, OpenRouterFile);
+  if (!file) {
+    throw new EvalHomeError(
+      'missing',
+      path,
+      `No judge key: set ${JUDGE_KEY_ENV} or create ${shownPath(path)} (mode 600) with {"apiKey": "..."}.`,
+    );
+  }
+  return file.apiKey;
+}
+
+// ---------------------------------------------------------------------------------------------
 // codex.json: the Codex login (dev only, see codex-auth.ts)
 // ---------------------------------------------------------------------------------------------
 

@@ -121,7 +121,7 @@ describe('main: dispatch and usage errors', () => {
     cli = makeCli();
     expect(await cli.run('frobnicate')).toBe(2);
     expect(cli.err()).toMatch(
-      /Unknown command "frobnicate" \(commands: list, run, suite, report, runs/,
+      /Unknown command "frobnicate" \(commands: list, run, suite, report, rejudge, runs/,
     );
     expect(cli.err()).toContain('See "eval --help"');
     expect(cli.out()).toBe('');

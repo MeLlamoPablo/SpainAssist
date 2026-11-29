@@ -249,6 +249,8 @@ export function describeCondition(condition: Condition): string {
     }
     case 'prose':
       return `${condition.from} message or prompt matching ${condition.matches}`;
+    case 'judge':
+      return `judge: ${shorten(condition.question, 120)}`;
     case 'prompt':
       return `prompt ${shorten(JSON.stringify(condition.match), 100)}`;
     case 'vaultDocument':

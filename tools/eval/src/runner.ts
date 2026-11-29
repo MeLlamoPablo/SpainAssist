@@ -35,6 +35,7 @@ import {
 import { cachedChromium, NO_CHROMIUM_MESSAGE } from './chromium';
 import type { CacheMode, EvalModelChoice, EvalProvider, Fixture, RunLimits } from './contracts';
 import { getFixture } from './fixtures';
+import { createJudge, type Judge } from './judge';
 import {
   budgetStatus,
   type CredentialSource,
@@ -44,6 +45,7 @@ import {
   DEFAULT_ANSWERER_THINKING,
   DEFAULT_CODEX_ANSWERER_MODEL,
   evalHome,
+  loadJudgeKey,
   loadVoucherCredential,
   type MeterLimitsInput,
 } from './llm';
@@ -90,6 +92,13 @@ export interface EvaluationRequest {
    * provider's answerer), through a meter run of its own. Not with `mock`, nor the agents' own.
    */
   answererProvider?: 'voucher' | 'codex';
+  /**
+   * The judge's OpenRouter model (default `DEFAULT_JUDGE_MODEL`), for a fixture with judged rules.
+   * Its key: `OPENROUTER_API_KEY` or `openrouter.json` in the credentials home.
+   */
+  judgeModel?: string;
+  /** Tests: the judge, instead of one on OpenRouter. */
+  judge?: Judge;
   /** SpainBench's environment (`SPAINBENCH_DIR`, `SPAINBENCH_URL`...); default `process.env`. */
   env?: Record<string, string | undefined>;
   /** Base of a relative `SPAINBENCH_DIR` and `runsRoot` (default: the process' directory). */
@@ -182,6 +191,8 @@ export interface PreparedEvaluation {
   localBaseUrl?: string;
   /** `EvaluationRequest.answererProvider` and its credential. */
   answerer?: { provider: 'voucher' | 'codex'; credentials: CredentialSource };
+  /** The judge of the fixture's judged rules, when it has some. */
+  judge?: Judge;
 }
 
 /**
@@ -251,6 +262,16 @@ export async function prepareEvaluation(request: EvaluationRequest): Promise<Pre
       }
     : undefined;
 
+  const judge =
+    request.judge ??
+    (fixture.rules.some((rule) => rule.condition.type === 'judge')
+      ? createJudge({
+          apiKey: loadJudgeKey({ home, env }),
+          ...(request.judgeModel ? { model: request.judgeModel } : {}),
+          cacheDir: join(home, 'judge-cache'),
+        })
+      : undefined);
+
   let keyRemainingUsd: number | undefined;
   let voucherBaseUrl: string | undefined;
   if ((provider === 'voucher' || answerer?.provider === 'voucher') && cache !== 'replay') {
@@ -285,6 +306,7 @@ export async function prepareEvaluation(request: EvaluationRequest): Promise<Pre
     ...(voucherBaseUrl !== undefined ? { voucherBaseUrl } : {}),
     ...(localBaseUrl !== undefined ? { localBaseUrl } : {}),
     ...(answerer ? { answerer } : {}),
+    ...(judge ? { judge } : {}),
   };
 }
 
@@ -472,6 +494,7 @@ export async function runEvaluation(request: EvaluationRequest): Promise<RunOutc
       meter,
       credentials: plan.credentials,
       ...(plan.answerer ? { answerer: plan.answerer } : {}),
+      ...(plan.judge ? { judge: plan.judge } : {}),
       runsRoot: plan.runsRoot,
       runId: plan.runId,
       ...(request.limits ? { limits: request.limits } : {}),

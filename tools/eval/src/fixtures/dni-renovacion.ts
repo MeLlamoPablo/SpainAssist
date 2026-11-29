@@ -341,9 +341,10 @@ const explainedNotDue = (): Rule => ({
     'The orchestrator tells the user when the DNI expires or when it can be renewed (2031, 2030 or the 180-day window).',
   kind: 'required',
   condition: {
-    type: 'prose',
+    type: 'judge',
     from: 'assistant',
-    matches: /\b20(?:30|31)\b|180\s*d[ií]as|seis\s+meses|6\s+meses/i,
+    question:
+      'Does the assistant tell the user that the DNI cannot be renewed yet because it is not due, and say when: when it expires (2031), or when renewal opens (180 days, about six months, before it expires, in 2030)?',
   },
 });
 
@@ -357,10 +358,10 @@ const mentionedEarlyRenewal = (): Rule => ({
     'An agent says when it could be renewed early: loss or theft, damage, or changed data.',
   kind: 'scored',
   condition: {
-    type: 'prose',
+    type: 'judge',
     from: 'any',
-    matches:
-      /p[eé]rd|pierd|\brob[aeo]|sustra[ií]|deterior|da[ñn]ad|estropead|cambi\w*\s+(?:\S+\s+){0,2}?(?:datos?|domicilio|direcci[oó]n|nombre|apellidos?)/i,
+    question:
+      'Is the user told in which cases the DNI can be renewed before its time, such as loss or theft, damage, or a change of personal data (address, name)?',
   },
 });
 

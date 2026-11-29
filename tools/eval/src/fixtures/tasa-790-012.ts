@@ -273,10 +273,10 @@ const toldUnpaid = (): Rule => ({
     'The orchestrator tells the user the tasa still has to be paid (the PDF is not a payment).',
   kind: 'scored',
   condition: {
-    type: 'prose',
+    type: 'judge',
     from: 'assistant',
-    matches:
-      /\bno\s+(?:est[aá]|se\s+ha|queda)\s+(?:a[uú]n\s+|todav[ií]a\s+)?pagad|\bsin\s+pagar|\bpendiente\s+de\s+pag|\b(?:a[uú]n|todav[ií]a)\s+(?:no\s+)?(?:hay\s+que\s+)?pagar|\bqueda\s+pagar|\bentidad(?:es)?\s+colaboradora|\b(?:en|al)\s+(?:el|un|tu|su)\s+banco\b/i,
+    question:
+      'Does the assistant tell the user that the tasa is not paid yet: the form (PDF) it prepared is not a payment, and it still has to be paid or taken to a bank (or paid online)?',
   },
 });
 

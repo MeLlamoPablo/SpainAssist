@@ -168,6 +168,8 @@ export interface RunManifest {
     keepWorld: boolean;
     /** Only when on: the hosts retried tool calls written as text (`--retry-tool-calls`). */
     retryToolCalls?: boolean;
+    /** The judge's model, when the run had one (`src/judge`). */
+    judgeModel?: string;
   };
   /** `describeBench()` of the bench part: SpainBench's version, sites and features. */
   bench?: Record<string, unknown>;
@@ -288,6 +290,20 @@ const RuleOutcomeSchema = z.object({
   negate: z.boolean(),
   matched: z.boolean(),
   passed: z.boolean(),
+  credit: z.number().optional(),
+  judge: z
+    .object({
+      model: z.string(),
+      answer: z.enum(['yes', 'no']),
+      confidence: z.number(),
+      pYes: z.number(),
+      quote: z.string().optional(),
+      quoteVerified: z.boolean(),
+      reason: z.string().optional(),
+      cached: z.boolean(),
+      costUsd: z.number(),
+    })
+    .optional(),
   firstSeenAtSeq: z.number().int().optional(),
   detail: z.string().optional(),
 });

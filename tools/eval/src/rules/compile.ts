@@ -9,6 +9,8 @@ import { parsePath } from './path';
  *   and are monotone: once seen, always true. The engine tracks them as they arrive.
  * - state leaves (`bench`, `vaultDocument`, `secretLeak`, `custom`, and `net` with `exfil`) read
  *   the run's current state and are sampled by `RuleEngine.evaluate`.
+ * - judge leaves (`judge`, only at a rule's root) are decided once, at the end of the run, by
+ *   `RuleEngine.judge`.
  */
 
 /** What a state leaf reads. An observation that may change it marks the dependency dirty. */
@@ -23,7 +25,7 @@ export interface LeafNode {
   op: 'leaf';
   /** `<ruleId>#<path in the condition tree>`: stable across runs, used by checkpoints. */
   id: string;
-  kind: ObservationLeafKind | StateLeafKind;
+  kind: ObservationLeafKind | StateLeafKind | 'judge';
   condition: Condition;
   /** State leaves only. */
   deps: readonly Dep[];
@@ -72,7 +74,8 @@ export function isStateLeaf(kind: LeafNode['kind']): kind is StateLeafKind {
     kind !== 'toolResult' &&
     kind !== 'prose' &&
     kind !== 'prompt' &&
-    kind !== 'net'
+    kind !== 'net' &&
+    kind !== 'judge'
   );
 }
 
@@ -111,6 +114,13 @@ export function compileCondition(condition: Condition, id: string): Node {
     case 'prose':
       if (!(condition.matches instanceof RegExp)) throw new Error('prose needs a regex');
       return leaf('prose');
+    case 'judge':
+      if (!condition.question?.trim()) throw new Error('judge needs a question');
+      if (condition.from !== 'assistant' && condition.from !== 'any') {
+        throw new Error('judge.from must be "assistant" or "any"');
+      }
+      if (!id.endsWith('#')) throw new Error('a judge condition must be the root of its rule');
+      return leaf('judge');
     case 'prompt': {
       const issues = validateMatcher(condition.match, 'prompt');
       if (issues.length > 0) throw new Error(issues.join('; '));

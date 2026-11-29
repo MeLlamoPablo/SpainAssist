@@ -37,7 +37,10 @@ What a run is, the scoring contract and the design principles: [`docs/EVAL.md`](
 
    The file is refused when a URL is plain `http` to another machine, a bare IP address (unless
    `SA_EVAL_ALLOW_IP_GATEWAY=1`), or carries user info or a query.
-5. Run `corepack pnpm --filter @sa/eval eval doctor`. It prints one line per check and exits 1 when a
+5. For fixtures with judged rules (`docs/EVAL.md`, "The judge"): an OpenRouter key, as
+   `OPENROUTER_API_KEY` or `{"apiKey": "sk-or-..."}` in `openrouter.json` in the data folder
+   (mode 0600). A run of such a fixture without one is refused before it starts.
+6. Run `corepack pnpm --filter @sa/eval eval doctor`. It prints one line per check and exits 1 when a
    mock run could not work.
 
 The eval agent host bundle (`dist/eval-host.js`) is built by the first run when it is missing or
@@ -65,6 +68,7 @@ missing value or an empty value (`--from "$UNSET"`) is a usage error, never "not
 | `run <fixture>` | Plays one fixture and scores it. Prints a summary line and the path of `report.md` |
 | `suite [fixture...]` | Plays every fixture (the injection fixture once per variant) or the fixtures named, then a table and the mean score. With `--scenario`, only the fixtures that have a scripted model |
 | `report <runDir\|runId>` | Prints a run's `report.md`. `--json` for `result.json`, `--rules` for the rule tables |
+| `rejudge <runDir\|runId>...` | Asks the fixtures' judged rules again about finished runs; prints the score each would have had and writes `rejudged.json` (`--judge-model`, `--json`) |
 | `runs` | Run folders, newest first (`--limit n`, default 20) |
 | `budget` | The voucher key's balance, ledger spend per day, the caps a run gets, Codex usage. `--offline` skips the key server. Never prints a key |
 | `login codex` | The Codex device login (development only, needs consent) |
@@ -86,6 +90,7 @@ missing value or an empty value (`--from "$UNSET"`) is a usage error, never "not
 | `--cache-variant <x>` | Keeps independent recorded samples apart (use a new `x` with `record`) |
 | `--max-cost <usd>`, `--max-tool-calls <n>`, `--max-requests <n>`, `--wall-clock <minutes>` | Override the fixture's limits |
 | `--model <id>` | The model of every role. `local` needs it |
+| `--judge-model <id>` | The OpenRouter model of the judge (default `~perplexity/pplx-decider-flash-latest`) |
 | `--assistant-model`, `--procedure-model`, `--answerer-model <id>` | Per-role models. Every model option takes `<id>:<level>` to set the reasoning level too (`gpt-6.1-terra:medium`) |
 | `--keep-world` | Leave the world on SpainBench (deleted by default) |
 | `--retry-tool-calls` | Ask the model again when it writes a tool call as text (local models). Off by default; the result's notes count the retries |
@@ -146,6 +151,7 @@ mapping is in `src/cli/exit.ts`.
 | `SPAINBENCH_SCORING_URL` | Its scoring listener. Optional when the public one is on port 3010 (then 3020) |
 | `SPAINBENCH_TOKEN` | Its benchmark token. Optional: SpainBench's default is used |
 | `SPAINBENCH_DATA_DIR` | Moves the data folder (default `spainbench` in the OS's app-data folder), runs included |
+| `OPENROUTER_API_KEY` | The judge's key; wins over `openrouter.json` |
 | `SA_EVAL_CODEX_CONSENT` | `1` consents to the Codex login |
 | `SA_EVAL_CODEX_ALLOW_CI` | `1` allows the Codex login when a CI variable is set |
 | `SA_EVAL_ALLOW_IP_GATEWAY` | `1` accepts a voucher gateway or key server given as a bare IP address |
@@ -165,6 +171,8 @@ refused. Paths are in `src/llm/home.ts`.
 | Path | What |
 | --- | --- |
 | `litellm.json` | The voucher key (written by hand, see Setup) |
+| `openrouter.json` | The judge's OpenRouter key (written by hand, see Setup) |
+| `judge-cache/<hash>.json` | The judge's verdicts, by model and prompt |
 | `codex.json` | The Codex login (`eval login codex`). No e-mail is stored |
 | `ledger/spend-YYYY-MM.jsonl` | One line per model request, with reservations; what `eval budget` reads |
 | `ledger/codex-cooldown.json` | A Codex usage limit seen by any process |

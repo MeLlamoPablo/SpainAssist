@@ -17,7 +17,8 @@ model, across all of its runs:
   no estimate) of each request in the ledger (`ledger/spend-YYYY-MM.jsonl`), grouped by `runId`.
   Do not use the Cost column of the suite table: with a BYOK provider, the gateway reports about $0.
   For a run with no API cost (for example through Codex), multiply the token counts in its
-  `result.json` `usage` by the model's prices.
+  `result.json` `usage` by the model's prices. Leave out the judge's cost (`report.md`, "Judge"):
+  it is the eval's, not the agent's.
 - **API prices**: the reference is OpenRouter's public prices
   (`https://openrouter.ai/api/v1/models`, `pricing`). When the meter's table in `src/llm/cost.ts`
   has no price for a model, add it from there.

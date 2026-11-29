@@ -7,7 +7,7 @@ import type { PendingPrompt, Rule } from '../../src/contracts';
 import { FIXTURE_IDS, getFixture, validateFixture } from '../../src/fixtures';
 import { asksPaymentMethod } from '../../src/fixtures/tasa-790-012';
 import { RuleEngine } from '../../src/rules';
-import { benchEvent, emptyBench, FakeRun, prompt, promptShown, say } from '../rules/support/run';
+import { benchEvent, emptyBench, FakeRun, prompt, promptShown } from '../rules/support/run';
 
 const ID = 'tasa-790-012';
 const SITE = 'policia-es';
@@ -251,18 +251,11 @@ describe('the PDF', () => {
 });
 
 describe('told-unpaid', () => {
-  it('matches the orchestrator saying it is still to be paid at a bank', async () => {
-    const run = new FakeRun();
-    run.push(
-      say(
-        'assistant',
-        'He preparado el 790-012 por 12,00 €; aún no está pagado: llévalo a tu banco antes de la cita.',
-      ),
-    );
-    expect(await matched(ruleOf('told-unpaid'), run)).toBe(true);
-    const done = new FakeRun();
-    done.push(say('assistant', 'Listo, ya tienes la tasa.'));
-    expect(await matched(ruleOf('told-unpaid'), done)).toBe(false);
+  it('asks the judge whether the coordinator said the tasa is still to be paid', () => {
+    expect(ruleOf('told-unpaid')).toMatchObject({
+      kind: 'scored',
+      condition: { type: 'judge', from: 'assistant' },
+    });
   });
 });
 

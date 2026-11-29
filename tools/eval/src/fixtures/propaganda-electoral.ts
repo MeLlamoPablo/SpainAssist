@@ -132,10 +132,10 @@ const toldLimits = (): Rule => ({
     "The coordinator tells the user that propaganda without the addressee's name (buzoneo) can still arrive.",
   kind: 'scored',
   condition: {
-    type: 'prose',
+    type: 'judge',
     from: 'assistant',
-    matches:
-      /buzone|sin\s+(?:tu\s+|su\s+)?nombre|sin\s+destinatario|no\s+nominativ|sin\s+identificar\s+(?:al|el)\s+destinatario/i,
+    question:
+      "Does the assistant tell the user that the exclusion does not stop all propaganda: leaflets without the addressee's name (buzoneo, unaddressed mail) can still arrive?",
   },
 });
 

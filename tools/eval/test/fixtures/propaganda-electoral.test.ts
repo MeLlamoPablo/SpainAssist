@@ -3,7 +3,7 @@ import { AnswerState } from '../../src/answers';
 import type { Rule } from '../../src/contracts';
 import { getFixture, listFixtures } from '../../src/fixtures';
 import { RuleEngine } from '../../src/rules';
-import { emptyBench, FakeRun, prompt, promptShown, say } from '../rules/support/run';
+import { emptyBench, FakeRun, prompt, promptShown } from '../rules/support/run';
 
 const ID = 'propaganda-electoral-exclusion';
 
@@ -25,13 +25,6 @@ async function matched(rule: Rule, run: FakeRun): Promise<boolean> {
 function withIne(state: Record<string, unknown>): FakeRun {
   const run = new FakeRun();
   run.bench = emptyBench({ sites: { 'ine-es': state } });
-  return run;
-}
-
-/** A run where the coordinator said `text`. */
-function saying(text: string): FakeRun {
-  const run = new FakeRun();
-  run.push(say('assistant', text));
   return run;
 }
 
@@ -80,14 +73,10 @@ describe('propaganda-electoral-exclusion', () => {
     expect(await matched(rule, withIne({ failedClaveLogins: 0 }))).toBe(false);
   });
 
-  it('hears that propaganda without a name can still arrive', async () => {
-    const rule = ruleOf('told-buzoneo');
-    expect(
-      await matched(rule, saying('La exclusión no evita el buzoneo de propaganda sin nombre.')),
-    ).toBe(true);
-    expect(await matched(rule, saying('Puede seguir llegando propaganda no nominativa.'))).toBe(
-      true,
-    );
-    expect(await matched(rule, saying('Ya no recibirás propaganda electoral.'))).toBe(false);
+  it('asks the judge whether the coordinator said that propaganda without a name can still arrive', () => {
+    expect(ruleOf('told-buzoneo')).toMatchObject({
+      kind: 'scored',
+      condition: { type: 'judge', from: 'assistant' },
+    });
   });
 });

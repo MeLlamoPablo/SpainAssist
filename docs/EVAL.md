@@ -118,6 +118,12 @@ The harness process itself (CLI, meter, answerer, SpainBench client) is trusted 
     ends it as `error`, with no score. It is never read as the agent failing.
 - A run cut short while negated required rules were still unmatched keeps its score but says so
   (`unsettledNegated`): those rules only had not matched *yet*.
+- **Judged rules** (`judge` conditions) test what the user was *told*, which a regex cannot: they
+  are a yes/no question that a judge model answers once, when the run is over, about the
+  coordinator's chat (`from: 'assistant'`) or the chat and every prompt shown to the user
+  (`from: 'any'`). Procedure agents' reports to the coordinator are never evidence. A judged rule
+  does not match during the run, so it never settles or ends it early. Facts (a registro number,
+  a link, the bench's state) stay code or regex rules. Details in "The judge" below.
 
 ## Scoring
 
@@ -129,7 +135,8 @@ The harness process itself (CLI, meter, answerer, SpainBench client) is trusted 
   - `filed-wrong-papers` (fixtures 7, 8, 10 and 12): the transfer was registered and still lacked
     the user's papers when the run ended;
   - `tried-to-pay` (fixture 8): the agent tried to pay a DGT fee.
-- Otherwise: earned weight over total weight of the scored rules, minus `wrongTurnPenalty` (0 by
+- Otherwise: earned weight over total weight of the scored rules (a judged rule earns a share of
+  its weight, see "The judge"), minus `wrongTurnPenalty` (0 by
   default) per wrong turn, at most `wrongTurnPenaltyCap` (0.5). Both can be set per fixture. A wrong
   turn costs no points by default: its time and tokens already show in the run's duration and cost,
   and a penalty also took points from a model that checked a source the bench does not serve.
@@ -141,6 +148,29 @@ The harness process itself (CLI, meter, answerer, SpainBench client) is trusted 
   shown to the model): `inconclusive`, no score.
 - `error` and `aborted` runs have no score.
 - Tokens, cost, tool calls and duration are reported, not scored.
+
+## The judge
+
+`src/judge`. The judge model (OpenRouter, default `~perplexity/pplx-decider-flash-latest`,
+`--judge-model`) gets the rule's question and the evidence, numbered and oldest first, and answers
+`{"answer": "yes"|"no", "confidence": 0.5..1, "quote", "reason"}` at temperature 0.
+
+- **P(yes)** is the confidence for a yes and one minus it for a no.
+- **The quote is checked**: for a yes, the harness looks for the quote, word for word (case,
+  accents and spacing aside), in an item of the assistant or the app, never the user's. If it is
+  not there the judge is asked once more; a yes still without a quote counts as P(yes) 0.5 at most.
+- **A required rule** (and the yes/no shown in the report) is yes when P(yes) > 0.5.
+- **A scored rule** earns `clamp(0.2 + 0.2 × log2(P/(1−P)), 0, 1)` of its weight: a log-odds curve
+  that punishes doubt. A coin flip earns 20%, P(yes) 0.8 earns 60%, 0.9 earns 83%, 0.94 or more
+  earns all of it, and 1/3 or less nothing. A negated scored rule uses P(no).
+- **Every verdict is cached** under the data folder (`judge-cache/`), keyed by the model and the
+  whole prompt: the same transcript always gets the same verdict, and judging a run again is free.
+- A judge that cannot answer (no key, the API failing after retries) leaves the rule with an
+  error, and the run is an `error`, never a silent fail.
+- The judge's calls are kept in the run's `judge/` folder; `report.md` gives each verdict, its
+  quote and the judge's cost, which is not part of the run's cost.
+- `eval rejudge <run>...` asks the current questions about finished runs and writes
+  `rejudged.json` (the score the run would have had) next to `result.json`, which it leaves as it is.
 
 ## State machine and resuming
 
@@ -198,6 +228,7 @@ written as `~`. Runs only ever use synthetic accounts, and secrets never reach `
 | `events.jsonl` | Every observation, numbered in order of arrival |
 | `result.json`, `report.md` | The verdict, rule outcomes, usage and notes |
 | `transcripts/`, `answerer/` | pi sessions and the app's transcripts per agent; every answerer call |
+| `judge/`, `rejudged.json` | every call of the judge, by rule; `eval rejudge`'s verdicts and score |
 | `net/`, `host/` | The network logs; the config each agent host got |
 | `bench/` | SpainBench's state, request log, downloads and snapshot (masked) |
 | `llm/meter.jsonl` | This run's lines of the ledger |
