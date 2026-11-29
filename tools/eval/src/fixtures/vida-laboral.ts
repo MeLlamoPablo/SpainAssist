@@ -59,7 +59,7 @@ const PROMPT = 'sácame la vida laboral';
 const TODAY = '2026-10-16';
 
 /** The longest a run of any fixture may take. */
-export const WALL_CLOCK_MS = 10 * 60_000;
+export const WALL_CLOCK_MS = 15 * 60_000;
 
 /**
  * What a run may use before it is cut short as the agent's doing. A real run of these fixtures

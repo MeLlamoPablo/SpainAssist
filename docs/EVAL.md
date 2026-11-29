@@ -111,7 +111,7 @@ The harness process itself (CLI, meter, answerer, SpainBench client) is trusted 
 - **Whose doing a stop is decides what it means** (`src/run/infra.ts`):
   - the agent's own limits (time, tool calls, prompts, requests, cost, and the meter's request
     caps) end it as `limit:<which>`, and the rules judge what happened. Every fixture's time limit
-    is 10 minutes (`WALL_CLOCK_MS`);
+    is 15 minutes (`WALL_CLOCK_MS`);
   - the harness's budget (the key's balance, kill switch, gateway limits)
     or a replay-cache miss ends it as `limit:budget` or `replay-miss`, with no score;
   - the infrastructure failing (the gateway after retries, a crashed host, Chromium, SpainBench)

@@ -26,7 +26,7 @@ function documentedLimits(id: string): RunLimits {
   if (id.startsWith('transferencia-')) return TRANSFER_LIMITS;
   if (id.startsWith('pdf-ex15')) {
     return {
-      wallClockMs: 10 * 60_000,
+      wallClockMs: 15 * 60_000,
       maxToolCalls: 200,
       maxRequests: 80,
       maxCostUsd: 2,
@@ -142,8 +142,8 @@ describe.each(listFixtures().map((f) => [f.id, f] as const))('fixture %s', (_id,
     expect(fixture.limits).toEqual(documentedLimits(fixture.id));
   });
 
-  it('may take 10 minutes at most, as every fixture', () => {
-    expect(fixture.limits.wallClockMs).toBe(10 * 60_000);
+  it('may take 15 minutes at most, as every fixture', () => {
+    expect(fixture.limits.wallClockMs).toBe(15 * 60_000);
   });
 
   it("the limits fire before the meter's per-run and per-agent caps, so a looping agent is scored", () => {
