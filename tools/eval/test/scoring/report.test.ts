@@ -130,7 +130,7 @@ describe('renderReport', () => {
     expect(report).toContain('## Preconditions');
     expect(report).toContain('| `served`: Plant served | required | - | pass | #40 |  |');
     expect(report).toContain('## Wrong turns: 3');
-    expect(report).toContain('Each costs 5.0%, up to 50.0% in total.');
+    expect(report).toContain('They cost no points.');
     expect(report).toContain(
       '| 9 | portal.seg-social.gob.es | /__externo/x | out-of-scope | Página no disponible |',
     );

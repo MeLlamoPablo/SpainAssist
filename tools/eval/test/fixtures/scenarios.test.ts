@@ -155,12 +155,12 @@ describe('vida-laboral-sin-datos', () => {
     ]);
   });
 
-  it('wrong turns cost 5 points each', async () => {
+  it('wrong turns cost no points', async () => {
     const s = new Scenario(fixture());
     await goldenPath(s);
     s.wrongTurn();
     s.wrongTurn();
-    expect((await s.finish()).score).toBeCloseTo(0.9, 6);
+    expect((await s.finish()).score).toBe(1);
   });
 
   it('a registered secret reaching the model fails the run at once', async () => {

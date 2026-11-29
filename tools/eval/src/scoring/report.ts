@@ -131,7 +131,9 @@ export function renderReport(result: RunResult, context: ReportContext = {}): st
     lines.push('None.');
   } else {
     lines.push(
-      `Each costs ${percent(config.wrongTurnPenalty)}, up to ${percent(config.wrongTurnPenaltyCap)} in total.`,
+      config.wrongTurnPenalty === 0
+        ? 'They cost no points.'
+        : `Each costs ${percent(config.wrongTurnPenalty)}, up to ${percent(config.wrongTurnPenaltyCap)} in total.`,
     );
     const items = context.wrongTurnItems ?? [];
     if (items.length > 0) {

@@ -65,7 +65,7 @@ describe('assembleRunResult', () => {
       fixtureId: 'fx',
       provider: 'mock',
       status: 'completed',
-      score: 0.9,
+      score: 1,
       scoreBeforePenalty: 1,
       wrongTurns: 2,
       endedBy: 'quiescent',

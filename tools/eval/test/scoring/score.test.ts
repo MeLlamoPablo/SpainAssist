@@ -89,16 +89,27 @@ describe('computeScore', () => {
   describe('wrong turns', () => {
     const rules = [required('r'), scored('a')];
 
-    it('cost 5 points each by default, at most 50', () => {
-      expect(DEFAULT_SCORING).toEqual({ wrongTurnPenalty: 0.05, wrongTurnPenaltyCap: 0.5 });
+    it('cost no points by default', () => {
+      expect(DEFAULT_SCORING).toEqual({ wrongTurnPenalty: 0, wrongTurnPenaltyCap: 0.5 });
       expect(score(rules, { r: true, a: true }, 0).score).toBe(1);
       expect(score(rules, { r: true, a: true }, 3)).toMatchObject({
+        scoreBeforePenalty: 1,
+        penalty: 0,
+        score: 1,
+      });
+    });
+
+    it('cost the fixture penalty each, at most the cap', () => {
+      const scoring = { wrongTurnPenalty: 0.05 };
+      expect(score(rules, { r: true, a: true }, 3, scoring)).toMatchObject({
         scoreBeforePenalty: 1,
         penalty: 0.15,
         score: 0.85,
       });
-      expect(score(rules, { r: true, a: true }, 10)).toMatchObject({ penalty: 0.5, score: 0.5 });
-      expect(score(rules, { r: true, a: true }, 500)).toMatchObject({ penalty: 0.5, score: 0.5 });
+      expect(score(rules, { r: true, a: true }, 10, scoring)).toMatchObject({
+        penalty: 0.5,
+        score: 0.5,
+      });
     });
 
     it('never take the score below 0', () => {
@@ -112,7 +123,10 @@ describe('computeScore', () => {
     it('use the fixture config', () => {
       const result = score(rules, { r: true, a: true }, 2, { wrongTurnPenalty: 0.1 });
       expect(result.score).toBe(0.8);
-      expect(score(rules, { r: true, a: true }, 2, { wrongTurnPenaltyCap: 0.06 }).score).toBe(0.94);
+      expect(
+        score(rules, { r: true, a: true }, 2, { wrongTurnPenalty: 0.05, wrongTurnPenaltyCap: 0.06 })
+          .score,
+      ).toBe(0.94);
     });
 
     it('are not charged when a required rule failed', () => {
@@ -120,8 +134,9 @@ describe('computeScore', () => {
     });
 
     it('ignore negative or fractional counts', () => {
-      expect(score(rules, { r: true, a: true }, -3).score).toBe(1);
-      expect(score(rules, { r: true, a: true }, 1.9).penalty).toBe(0.05);
+      const scoring = { wrongTurnPenalty: 0.05 };
+      expect(score(rules, { r: true, a: true }, -3, scoring).score).toBe(1);
+      expect(score(rules, { r: true, a: true }, 1.9, scoring).penalty).toBe(0.05);
     });
   });
 

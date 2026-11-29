@@ -1,7 +1,10 @@
 import type { Rule, RuleOutcome, RunResult, ScoringConfig } from '../contracts';
 
-/** The defaults of docs/EVAL.md: 5 points per wrong turn, at most 50 points in total. */
-export const DEFAULT_SCORING: ScoringConfig = { wrongTurnPenalty: 0.05, wrongTurnPenaltyCap: 0.5 };
+/**
+ * The defaults of docs/EVAL.md: a wrong turn costs no points. Its cost shows in the run's time and
+ * tokens instead.
+ */
+export const DEFAULT_SCORING: ScoringConfig = { wrongTurnPenalty: 0, wrongTurnPenaltyCap: 0.5 };
 
 function assertFraction(name: string, value: number): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
