@@ -276,7 +276,7 @@ function Node({ node, path }: { node: UiElement; path: string }): ReactNode {
       return <UiProvince node={node} />;
     case 'DocumentPicker':
       return <UiDocument node={node} />;
-    case 'Map':
+    case 'PlacePicker':
       return <UiMap node={node} />;
     case 'Appointment':
       return <UiAppointment node={node} />;

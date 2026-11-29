@@ -23,7 +23,7 @@ export function playgroundModules(language: Language): PlaygroundModule[] {
       id: 'cita-dni',
       label: t('Cita para el DNI', 'DNI appointment'),
       code: 'present · memo · confirm',
-      source: `import { Form, Map, Choice, TextField, Appointment, Actions, Button } from "@spainassist/ui";
+      source: `import { Form, PlacePicker, Choice, TextField, Appointment, Actions, Button } from "@spainassist/ui";
 
 const OFFICES = [
   { value: "triana", label: "Comisaría Sevilla-Triana", address: "Calle de ejemplo 20, Sevilla" },
@@ -40,7 +40,7 @@ function WhereAndWhen({ api }) {
       title=${q('Cita para renovar el DNI', 'Appointment to renew your DNI')}
       description=${q('Busco la primera cita libre que te encaje.', 'I look for the first free slot that suits you.')}
     >
-      <Map label=${q('Oficina', 'Office')} options={OFFICES} value={office} onChange={setOffice} />
+      <PlacePicker label=${q('Oficina', 'Office')} options={OFFICES} value={office} onChange={setOffice} />
       <Choice
         label=${q('¿A qué hora te viene mejor?', 'What time suits you best?')}
         options={[
@@ -315,7 +315,7 @@ export async function main(api) {
       code: '@spainassist/ui',
       source: `import {
   Form, Section, Text, Callout, Facts, Link, Divider, Progress,
-  TextField, Select, Choice, MultiChoice, Checkbox, Province, DocumentPicker, Map, Appointment,
+  TextField, Select, Choice, MultiChoice, Checkbox, Province, DocumentPicker, PlacePicker, Appointment,
   Actions, Button,
 } from "@spainassist/ui";
 
@@ -372,8 +372,8 @@ function Gallery({ api }) {
         <Province {...bind("province")} />
         <DocumentPicker label="DocumentPicker" {...bind("document")} />
       </Section>
-      <Section title="Map · Appointment">
-        <Map
+      <Section title="PlacePicker · Appointment">
+        <PlacePicker
           options={[
             { value: "triana", label: "Comisaría Sevilla-Triana", address: "Calle de ejemplo 20, Sevilla" },
             { value: "sur", label: "Comisaría Sevilla-Sur", address: "Avenida de ejemplo 1, Sevilla" },

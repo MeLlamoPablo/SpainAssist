@@ -327,7 +327,7 @@ describe('a run', () => {
       props: {},
       children: [
         {
-          type: 'Map',
+          type: 'PlacePicker',
           props: { options: [{ value: 'a', label: 'Comisaría', address }] },
           children: [],
         },

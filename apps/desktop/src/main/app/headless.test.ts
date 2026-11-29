@@ -364,7 +364,7 @@ describe('the services behind the options', () => {
     props: {},
     children: [
       {
-        type: 'Map',
+        type: 'PlacePicker',
         props: {
           options: [{ value: 'one', label: 'Centro uno', address: 'Calle Falsa 1, Sevilla' }],
         },

@@ -8,7 +8,7 @@
  *                                                    {code, message, op, effect, retryable}
  *   __hostEmit(kind, json)                           sync notification (render, durable)
  *   __hostLog(line)
- *   __boot                                           JSON: {procedures, state, components}
+ *   __boot                                           JSON: {procedures, state, components, renamed}
  *
  * Exposed back to the host: __sa_dispatch(key, handlerId, rev, valueJson) and
  * __sa_main(moduleFactory) (the host grabs them, then deletes the globals).
@@ -258,11 +258,11 @@ export const KERNEL = String.raw`
         nodeProps[name] = JSON.parse(toJson(v, '<' + el.type + '> prop "' + name + '"'));
       }
     }
-    if (el.type === 'Map' && nodeProps.value === undefined && el.props.selectedOption !== undefined) {
+    if (el.type === 'PlacePicker' && nodeProps.value === undefined && el.props.selectedOption !== undefined) {
       var so = el.props.selectedOption;
       nodeProps.value = so && typeof so === 'object' ? so.value : so;
       delete nodeProps.selectedOption;
-    } else if (el.type === 'Map') delete nodeProps.selectedOption;
+    } else if (el.type === 'PlacePicker') delete nodeProps.selectedOption;
     var kids = [];
     renderNodes(el.children, path + '/', ui, kids);
     out.push({ type: el.type, props: nodeProps, children: kids });
@@ -483,6 +483,8 @@ export const KERNEL = String.raw`
 
   var uiModule = { h: h, Fragment: FRAGMENT, useState: useState, useDurableState: useDurableState, useMemo: useMemo, useCallback: useCallback, useRef: useRef };
   COMPONENTS.forEach(function (c) { if (c !== 'Root') uiModule[c] = c; });
+  // Old names, for the saved sources of runs that wait for the user (UI_RENAMED).
+  Object.keys(boot.renamed).forEach(function (old) { uiModule[old] = boot.renamed[old]; });
 
   var ui = {
     present: present,

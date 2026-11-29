@@ -316,7 +316,7 @@ export interface SaMethods {
   'codemode.state': [[], { agents: CodemodeAgentInfo[]; runs: RunInfo[] }];
   /** The user acted on a run's interface. False when it is no longer open. */
   'codemode.uiEvent': [[runId: string, key: string, event: UiEvent], boolean];
-  /** Pins of a Map of an open interface, in the order given (null: not found). */
+  /** Pins of a PlacePicker of an open interface, in the order given (null: not found). */
   'codemode.pins': [[runId: string, key: string, addresses: string[]], (MapPoint | null)[]];
   /** What an agent did (its activity log). */
   'codemode.agentLog': [[agentId: string], ChatItem[]];

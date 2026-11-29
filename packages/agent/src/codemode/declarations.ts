@@ -72,7 +72,7 @@ interface Ui {
 //  <Select label options={[{value,label}]} value onChange/> <Choice label? options value onChange/> (2–6 buttons)
 //  <MultiChoice options value={string[]} onChange/> <Checkbox label checked onChange={(b: boolean)}/>
 //  <Province value onChange/> <DocumentPicker label value onChange/> (a saved document's name; the user can add or scan one)
-//  <Map options={[{value,label,address}]} value onChange/> (places; address = street, number, town; the app
+//  <PlacePicker options={[{value,label,address}]} value onChange/> (places; address = street, number, town; the app
 //    locates and sorts them by distance; present throws code "bad_request" listing addresses it can't find)
 //  <Appointment slots={["YYYY-MM-DDTHH:MM"]} value onChange allowMore?/> ("more" = none suits)
 //  <Actions><Button type?="primary"|"secondary"|"danger"|"ghost" disabled? loading? onClick/></Actions> (exactly one

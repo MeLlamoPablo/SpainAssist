@@ -4,7 +4,7 @@
  * simulator answers prompts, so each interface it can act on becomes a `form` prompt, and its
  * answer goes back the way the renderer sends it: an `onChange` per input, then a click.
  *
- *   inputs      TextField, Select, Choice, MultiChoice, Checkbox, Province, DocumentPicker, Map and
+ *   inputs      TextField, Select, Choice, MultiChoice, Checkbox, Province, DocumentPicker, PlacePicker and
  *               Appointment become the form field of the same kind (`select` for a Choice).
  *   buttons     with inputs and one button, it is pressed after them; with several (or none of
  *               the inputs), the form gets a `button` select whose options are their labels, so
@@ -50,7 +50,7 @@ const INPUTS = {
   Checkbox: 'boolean',
   Province: 'province',
   DocumentPicker: 'document',
-  Map: 'map-options',
+  PlacePicker: 'map-options',
   Appointment: 'appointment',
 } as const;
 type InputType = keyof typeof INPUTS;
@@ -223,7 +223,7 @@ function fieldOf(control: Control, key: string): Field {
       break;
     case 'Select':
     case 'Choice':
-    case 'Map':
+    case 'PlacePicker':
       field.options = options(props);
       field.required = true;
       if (typeof props.value === 'string' && props.value) field.defaultValue = props.value;
@@ -251,7 +251,7 @@ function defaultLabel(component: InputType): string {
   switch (component) {
     case 'Appointment':
       return 'Cita';
-    case 'Map':
+    case 'PlacePicker':
       return 'Lugar';
     case 'Province':
       return 'Provincia';

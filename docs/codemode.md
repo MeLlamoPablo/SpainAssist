@@ -125,7 +125,7 @@ The full declaration is generated for agents (`declarations.ts`, 17 k characters
 - `api.state`: `memo`, `get`, `set`, `delete`, `keys`.
 - `api.ui`: `present(key, render)`, `close(result, key?)`, hooks `useDurableState`, `useState`,
   `useMemo`; components from `@spainassist/ui`: Form, Section, Text, Callout, Facts, Link, Divider,
-  Progress, TextField, Select, Choice, MultiChoice, Checkbox, Province, DocumentPicker, Map,
+  Progress, TextField, Select, Choice, MultiChoice, Checkbox, Province, DocumentPicker, PlacePicker,
   Appointment, Actions, Button. JSX, no other imports. The user submits with a Button: the
   first render needs exactly one `<Actions>` with a Button, and every Button an `onClick`, or
   `present` throws in the module (in evals, forms with no button waited for ever); so does an

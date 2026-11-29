@@ -110,7 +110,7 @@ describe('agent playground', () => {
     const { run, view, asked } = start(source);
     const first = await until(() => view()?.ui[0], 'the first interface');
     run.uiEvent('where-and-when', {
-      handler: handler(first.tree ?? '', 'Map', 'onChange'),
+      handler: handler(first.tree ?? '', 'PlacePicker', 'onChange'),
       rev: first.rev,
       value: 'centro',
     });

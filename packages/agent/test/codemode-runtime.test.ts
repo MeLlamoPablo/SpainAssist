@@ -1,4 +1,5 @@
-import { UI_FAILED } from '@sa/shared';
+import assert from 'node:assert';
+import { UI_FAILED, UI_RENAMED } from '@sa/shared';
 import { describe, expect, it } from 'vitest';
 import { HostOpError } from '../src/codemode/run';
 import { findNode, handlerOf, MemoryStore, startRun, until } from './helpers/codemode';
@@ -607,6 +608,41 @@ describe('codemode runtime', () => {
       expect(outcome.error).toMatch(/Unknown component "Marquee".*TextField/);
   });
 
+  // A module that forgets an import reaches a component through the global the kernel defines,
+  // but only when the sandbox has no global of that name: <Map> without an import was the Map
+  // constructor ("must be called with new"). So no current name may clash. DOM names (Text,
+  // Option, Image…) don't count: QuickJS has no DOM, so the DOM's Text can't shadow <Text>.
+  it('gives a module every component and hook it forgot to import, none shadowed by a global', async () => {
+    const shadowed = (await uiExports()).filter((name) => !name.global).map((name) => name.name);
+    expect(shadowed).toEqual([]);
+  });
+
+  it('names no component or hook like a global a JavaScript engine defines', async () => {
+    // Node's globals: every ECMAScript built-in and the web APIs a sandbox may gain (URL, Event, Blob…).
+    const engine = new Set(Object.getOwnPropertyNames(globalThis));
+    const clashing = (await uiExports())
+      .filter((name) => engine.has(name.name))
+      .map((name) => name.name);
+    expect(clashing).toEqual([]);
+  });
+
+  it('still draws an old name the saved source of a waiting run imports', async () => {
+    const started = startRun(`
+      import { Form, Map as MapPicker, Actions, Button } from "@spainassist/ui";
+      export async function main(api) {
+        await api.ui.present('office', () => (
+          <Form>
+            <MapPicker options={[{ value: 'a', label: 'A', address: 'Calle Mayor 1, Madrid' }]} value="a" onChange={(value) => api.ui.close(value)} />
+            <Actions><Button onClick={() => api.ui.close('a')}>OK</Button></Actions>
+          </Form>
+        ));
+      }
+    `);
+    await until(() => started.store.trees.has('office'));
+    expect(findNode(started.store.trees.get('office')?.tree, 'PlacePicker')).toBeTruthy();
+    started.run.cancel();
+  });
+
   it('stops endless loops between waits', async () => {
     const outcome = await startRun('export async function main() { for (;;) {} }', {
       limits: { sliceMs: 200 },
@@ -970,3 +1006,21 @@ describe('codemode runtime', () => {
     expect(aborted).toBe(true);
   });
 });
+
+/**
+ * The current names "@spainassist/ui" exports (old names of renamed components left out), each
+ * with whether the bare global of that name in the sandbox is the same component or hook.
+ */
+async function uiExports(): Promise<{ name: string; global: boolean }[]> {
+  const outcome = await startRun(`
+    import * as ui from "@spainassist/ui";
+    export async function main() {
+      return Object.keys(ui)
+        .filter((name) => name !== "default")
+        .map((name) => ({ name, global: globalThis[name] === ui[name] }));
+    }
+  `).done;
+  assert(outcome.status === 'succeeded', 'the module listing the exports ran');
+  const names: { name: string; global: boolean }[] = JSON.parse(outcome.value ?? '');
+  return names.filter((name) => !Object.hasOwn(UI_RENAMED, name.name));
+}

@@ -131,7 +131,7 @@ export function createCodemodeMock(deps: CodemodeMockDeps) {
                 'I look for the first free slot that suits you.',
               ),
             },
-            el('Map', {
+            el('PlacePicker', {
               label: tr('Oficina', 'Office'),
               options: Object.entries(placeNames).map(([address, label]) => ({
                 value: label,

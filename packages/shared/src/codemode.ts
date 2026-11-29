@@ -142,7 +142,7 @@ export const UI_COMPONENT_PROPS = {
     onChange: Handler,
   }),
   /** Places on a map and in a list, closest to the user first; the value is the option's. */
-  Map: z.object({
+  PlacePicker: z.object({
     label: Label.optional(),
     options: z.array(MapOption).min(1).max(50),
     value: z.string().max(200).optional(),
@@ -174,6 +174,23 @@ export const UI_COMPONENT_PROPS = {
 
 export type UiComponent = keyof typeof UI_COMPONENT_PROPS;
 export const UI_COMPONENTS = Object.keys(UI_COMPONENT_PROPS) as UiComponent[];
+
+/**
+ * Components renamed since, old name → new. Saved state still has old names (trees of open
+ * interfaces, sources of runs that wait for the user): main upgrades the trees when it loads them
+ * (upgradeUiTree) and the kernel still exports the old names. The declarations don't list them.
+ * `Map` clashed with the global Map: a <Map> the module forgot to import was the constructor.
+ */
+export const UI_RENAMED: Readonly<Record<string, UiComponent>> = { Map: 'PlacePicker' };
+
+/** Gives the components of a saved tree their current names (UI_RENAMED), in place. */
+export function upgradeUiTree(node: unknown): void {
+  if (!node || typeof node !== 'object') return;
+  const el = node as { type?: unknown; children?: unknown };
+  if (typeof el.type === 'string' && Object.hasOwn(UI_RENAMED, el.type))
+    el.type = UI_RENAMED[el.type];
+  if (Array.isArray(el.children)) for (const child of el.children) upgradeUiTree(child);
+}
 
 /** Components that take children (the others ignore them). */
 export const UI_CONTAINERS: ReadonlySet<UiComponent> = new Set<UiComponent>([
@@ -232,7 +249,7 @@ export function uiTreeProblem(tree: unknown): string | null {
       const issue = parsed.error.issues[0];
       return `${path} <${type}>: ${issue?.path.join('.') || 'props'} ${issue?.message ?? 'invalid'}.`;
     }
-    if (type === 'Map') {
+    if (type === 'PlacePicker') {
       for (const option of (props as { options: { address: string }[] }).options)
         addresses.add(option.address);
       if (addresses.size > UI_LIMITS.addresses)
@@ -259,12 +276,12 @@ export function uiTreeProblem(tree: unknown): string | null {
   return null;
 }
 
-/** Every address of the Map components of a tree (the only ones main looks up for it). */
+/** Every address of the PlacePicker components of a tree (the only ones main looks up for it). */
 export function uiTreeAddresses(tree: UiNode): string[] {
   const out: string[] = [];
   const visit = (node: UiNode) => {
     if (typeof node === 'string') return;
-    if (node.type === 'Map') {
+    if (node.type === 'PlacePicker') {
       const options = (node.props.options ?? []) as { address?: string }[];
       for (const option of options) if (option.address) out.push(option.address);
     }

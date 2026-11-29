@@ -14,6 +14,7 @@ import {
   uiTreeAddresses,
   uiTreeAnswers,
   uiTreeProblem,
+  upgradeUiTree,
 } from '@sa/shared';
 import { z } from 'zod';
 import { BridgeError } from '../core/errors';
@@ -212,6 +213,7 @@ export class RunService {
         // Runs never survive the app: what was running when it quit was interrupted.
         for (const run of Object.values(state.runs))
           if (run.status === 'running') run.status = 'interrupted';
+        for (const ui of Object.values(state.ui)) upgradeUiTree(ui.tree);
         this.states.set(agentId, state);
       } catch (err) {
         this.deps.logger.warn('unreadable agent state', { agentId, error: errorMessage(err) });

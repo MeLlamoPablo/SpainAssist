@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type UiNode, uiTreeAddresses, uiTreeProblem } from '../src/codemode';
+import { type UiNode, uiTreeAddresses, uiTreeProblem, upgradeUiTree } from '../src/codemode';
 
 const root = (...children: UiNode[]): UiNode => ({ type: 'Root', props: {}, children });
 
@@ -52,7 +52,7 @@ describe('interface trees from runs', () => {
       /<Form>: props must be an object/,
     );
     const map = (from: number) => ({
-      type: 'Map' as const,
+      type: 'PlacePicker' as const,
       props: {
         options: Array.from({ length: 30 }, (_, i) => ({
           value: `v${i}`,
@@ -70,7 +70,7 @@ describe('interface trees from runs', () => {
   });
 
   it('refuse a list to choose from with no options, naming it', () => {
-    const empty = (type: 'Select' | 'Choice' | 'MultiChoice' | 'Map') =>
+    const empty = (type: 'Select' | 'Choice' | 'MultiChoice' | 'PlacePicker') =>
       root({ type, props: { label: 'Jefatura', options: [] }, children: [] });
     expect(uiTreeProblem(empty('Select'))).toBe(
       'root/Root[0] <Select label="Jefatura">: has no options, so the user can\'t answer it. Read the options again.',
@@ -79,7 +79,9 @@ describe('interface trees from runs', () => {
     expect(uiTreeProblem(empty('MultiChoice'))).toMatch(
       /<MultiChoice label="Jefatura">: has no options/,
     );
-    expect(uiTreeProblem(empty('Map'))).toMatch(/<Map label="Jefatura">: has no options/);
+    expect(uiTreeProblem(empty('PlacePicker'))).toMatch(
+      /<PlacePicker label="Jefatura">: has no options/,
+    );
   });
 
   it('refuse a tree that shows nothing', () => {
@@ -90,7 +92,7 @@ describe('interface trees from runs', () => {
 
   it('list the map addresses main must locate', () => {
     const tree = root({
-      type: 'Map',
+      type: 'PlacePicker',
       props: {
         options: [
           { value: 'a', label: 'A', address: 'Calle Mayor 1, Madrid' },
@@ -100,5 +102,21 @@ describe('interface trees from runs', () => {
       children: [],
     });
     expect(uiTreeAddresses(tree)).toEqual(['Calle Mayor 1, Madrid']);
+  });
+
+  it('give a saved tree the current names of renamed components', () => {
+    const saved = root({
+      type: 'Form',
+      props: {},
+      children: [{ type: 'Map', props: {}, children: [] }],
+    } as never);
+    upgradeUiTree(saved);
+    expect(saved).toEqual(
+      root({
+        type: 'Form',
+        props: {},
+        children: [{ type: 'PlacePicker', props: {}, children: [] }],
+      }),
+    );
   });
 });
