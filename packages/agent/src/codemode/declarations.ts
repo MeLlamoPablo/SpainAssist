@@ -278,7 +278,7 @@ interface User {
    *  can answer in the app: note is what they wrote. */
   requestAction(o: { kind: "captcha"|"qr_scan"|"phone_approval"|"manual_step"|"offline"; title: string; message: string; showBrowser?: boolean; attachScreenshot?: boolean }): Promise<{ done: boolean; note?: string }>;
   /** The user adds a missing login method in the app; returns its credential id. */
-  requestCredential(o: { credential: "clave_permanente"|"dnie"; title: string; message: string }): Promise<{ credentialId?: string }>;
+  requestCredential(o: { credential: "dnie"; title: string; message: string }): Promise<{ credentialId?: string }>;
   /** Last resort when only a phone call works: the user calls, the app can transcribe. */
   phoneCall(o: { title: string; organization: string; phoneNumber: string; purpose: string; questions: string[]; haveAtHand?: string[]; openingScript?: string; hours?: string }): Promise<{ outcome: "done"|"unreachable"|"skipped"; transcript?: string; notes?: string }>;
 }`;
