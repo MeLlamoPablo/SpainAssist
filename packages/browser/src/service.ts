@@ -500,6 +500,11 @@ export class PlaywrightBrowserService implements BrowserService {
       try {
         await page.goBack({ waitUntil: 'commit' });
       } catch (err) {
+        if (/net::ERR_CACHE_MISS/.test(errorMessage(err)))
+          throw new BrowserError(
+            'navigation',
+            "Could not go back: the previous page was the result of a submitted form, and the browser cannot show it again without sending the form again. The tab now shows the browser's error page; a reload sends the form again, opening a URL does not.",
+          );
         throw new BrowserError(
           'navigation',
           `Could not go back: ${cleanPlaywrightMessage(errorMessage(err))}`,

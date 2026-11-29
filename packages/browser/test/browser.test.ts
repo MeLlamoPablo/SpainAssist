@@ -94,6 +94,15 @@ beforeAll(async () => {
         ),
       );
     },
+    '/post-form': page(
+      '<form action="/posted" method="post"><button>Enviar solicitud</button></form>',
+      'Solicitud',
+    ),
+    // Like a JSF page: the response to a POST that the browser may not keep.
+    '/posted': (_req, res) =>
+      sendHtml(res, page('<h1>Solicitud recibida</h1><a href="/popup">Seguir</a>', 'Recibida'), {
+        'cache-control': 'no-store',
+      }),
     '/delayed': page(
       `<p id=s>Cargando datos</p><script>setTimeout(() => { document.getElementById('s').textContent = 'Listo'; }, 2500)</script>`,
     ),
@@ -265,6 +274,28 @@ describe('actions', () => {
     obs = await t.service.press('keys', 'Enter');
     expect(new URL(obs.url).pathname).toBe('/result');
     await expect(t.service.press('keys', 'NoSuchKey')).rejects.toMatchObject({ code: 'action' });
+  });
+
+  it('says why it cannot go back to the result of a form, and does not send the form again', async () => {
+    const posts = () => a.requests.filter((p) => p === '/posted').length;
+    let obs = await t.service.open('post-back', `${a.origin}/post-form`);
+    obs = await t.service.click('post-back', refOf(obs.snapshot, 'button "Enviar solicitud"'));
+    await t.service.click('post-back', refOf(obs.snapshot, 'link "Seguir"'));
+    expect(posts()).toBe(1);
+
+    await expect(t.service.back('post-back')).rejects.toMatchObject({
+      code: 'navigation',
+      message: expect.stringContaining('the previous page was the result of a submitted form'),
+    });
+    expect(posts()).toBe(1);
+    // Chromium leaves the tab on its "Confirm Form Resubmission" error page.
+    obs = await t.service.snapshot('post-back');
+    expect(obs.url).toBe('chrome-error://chromewebdata/');
+    expect(obs.notes.join('\n')).toContain('a reload sends the form again');
+
+    obs = await t.service.open('post-back', `${a.origin}/popup`);
+    expect(obs.title).toBe('Popup');
+    expect(posts()).toBe(1);
   });
 
   it('names what covers an element it cannot click', async () => {

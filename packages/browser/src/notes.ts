@@ -119,7 +119,11 @@ export function detectPageNotes(input: NoteInput): string[] {
       'The site blocked this request (anti-bot firewall). Do not retry in a loop: ask the user to continue in the browser window, or try again later.',
     );
   }
-  if (input.url.startsWith('chrome-error://')) {
+  if (input.url.startsWith('chrome-error://') && input.text.includes('ERR_CACHE_MISS')) {
+    notes.push(
+      "This is the browser's error page for the result of a submitted form: the browser cannot show that page again without sending the form again, and a reload sends the form again.",
+    );
+  } else if (input.url.startsWith('chrome-error://')) {
     notes.push(
       'The browser could not load this page (network error). Check the address or try again later.',
     );
