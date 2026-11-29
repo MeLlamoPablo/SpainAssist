@@ -119,6 +119,26 @@ describe('codemode runtime', () => {
     if (outcome.status === 'failed') expect(outcome.error).toMatch(/JSON-serializable/);
   });
 
+  it('accepts the same object in two places, and refuses a cycle', async () => {
+    const shared = await startRun(`export async function main(api) {
+      const docs = [{ name: 'EX-15' }];
+      return { vault: { documents: docs }, documents: docs, first: docs[0] };
+    }`).done;
+    expect(shared.status === 'succeeded' && JSON.parse(shared.value ?? '')).toEqual({
+      vault: { documents: [{ name: 'EX-15' }] },
+      documents: [{ name: 'EX-15' }],
+      first: { name: 'EX-15' },
+    });
+
+    const cycle = await startRun(`export async function main(api) {
+      const a = { b: { c: {} } };
+      a.b.c.a = a;
+      return { sibling: {}, a };
+    }`).done;
+    expect(cycle.status).toBe('failed');
+    if (cycle.status === 'failed') expect(cycle.error).toMatch(/must not contain cycles/);
+  });
+
   it('presents an interface, re-renders on state changes and resolves on close', async () => {
     const started = startRun(`
       import { Form, TextField, Actions, Button } from '@spainassist/ui';

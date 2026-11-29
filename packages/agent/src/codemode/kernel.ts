@@ -75,6 +75,8 @@ export const KERNEL = String.raw`
       if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint')
         throw new TypeError(what + ' must be JSON-serializable (found ' + describe(v) + (k ? ' at "' + k + '"' : '') + ').');
       if (v && typeof v === 'object') {
+        // Keep only the ancestors of v: the same object in two places is not a cycle.
+        while (seen.length && seen[seen.length - 1] !== this) seen.pop();
         if (seen.indexOf(v) !== -1) throw new TypeError(what + ' must not contain cycles.');
         seen.push(v);
       }
