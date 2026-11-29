@@ -37,9 +37,11 @@ What a run is, the scoring contract and the design principles: [`docs/EVAL.md`](
 
    The file is refused when a URL is plain `http` to another machine, a bare IP address (unless
    `SA_EVAL_ALLOW_IP_GATEWAY=1`), or carries user info or a query.
-5. For fixtures with judged rules (`docs/EVAL.md`, "The judge"): an OpenRouter key, as
-   `OPENROUTER_API_KEY` or `{"apiKey": "sk-or-..."}` in `openrouter.json` in the data folder
-   (mode 0600). A run of such a fixture without one is refused before it starts.
+5. For fixtures with judged rules (`docs/EVAL.md`, "The judge"): an OpenRouter key. The repo has
+   one, encrypted with git-crypt (`tools/eval/secrets/openrouter.json`, $1 a day): an unlocked
+   checkout uses it. `OPENROUTER_API_KEY` or `{"apiKey": "sk-or-..."}` in `openrouter.json` in the
+   data folder (mode 0600) wins over it. A run of such a fixture without a key is refused before
+   it starts.
 6. Run `corepack pnpm --filter @sa/eval eval doctor`. It prints one line per check and exits 1 when a
    mock run could not work.
 

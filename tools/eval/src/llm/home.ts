@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
+  existsSync,
   fstatSync,
   fsyncSync,
   mkdirSync,
@@ -15,6 +16,7 @@ import {
 import { isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 /**
@@ -323,25 +325,50 @@ const JUDGE_KEY_ENV = 'OPENROUTER_API_KEY';
 
 const OpenRouterFile = z.looseObject({ apiKey: z.string().min(1) });
 
+/** The repo's own judge key: committed encrypted with git-crypt (`.gitattributes`). */
+const REPO_JUDGE_KEY = fileURLToPath(new URL('../../secrets/openrouter.json', import.meta.url));
+
 /**
  * The OpenRouter key of the judge (`src/judge`): `OPENROUTER_API_KEY`, else `apiKey` of
- * `<home>/openrouter.json` (mode 600). Throws `EvalHomeError('missing')` when there is neither.
+ * `<home>/openrouter.json` (mode 600), else of the repo's `tools/eval/secrets/openrouter.json`
+ * (git-crypt; readable once the checkout is unlocked). Throws `EvalHomeError('missing')` when
+ * there is none.
  */
 export function loadJudgeKey(
-  options: { home?: string; env?: Record<string, string | undefined> } = {},
+  options: {
+    home?: string;
+    env?: Record<string, string | undefined>;
+    /** Tests: the repo's key file. */
+    repoFile?: string;
+  } = {},
 ): string {
   const fromEnv = (options.env ?? process.env)[JUDGE_KEY_ENV]?.trim();
   if (fromEnv) return fromEnv;
   const path = join(homePaths(options.home).home, 'openrouter.json');
   const file = readPrivateJson(path, OpenRouterFile);
-  if (!file) {
+  if (file) return file.apiKey;
+  const repoFile = options.repoFile ?? REPO_JUDGE_KEY;
+  if (existsSync(repoFile)) {
+    // Still encrypted (a locked checkout or a worktree), the file is binary, not JSON.
+    let json: unknown;
+    try {
+      json = JSON.parse(readFileSync(repoFile, 'utf8'));
+    } catch {
+      json = undefined;
+    }
+    const parsed = OpenRouterFile.safeParse(json);
+    if (parsed.success) return parsed.data.apiKey;
     throw new EvalHomeError(
-      'missing',
-      path,
-      `No judge key: set ${JUDGE_KEY_ENV} or create ${shownPath(path)} (mode 600) with {"apiKey": "..."}.`,
+      'invalid',
+      repoFile,
+      `${shownPath(repoFile)} is not readable JSON: is this checkout unlocked (git-crypt unlock)? Or set ${JUDGE_KEY_ENV}.`,
     );
   }
-  return file.apiKey;
+  throw new EvalHomeError(
+    'missing',
+    path,
+    `No judge key: set ${JUDGE_KEY_ENV} or create ${shownPath(path)} (mode 600) with {"apiKey": "..."}.`,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------

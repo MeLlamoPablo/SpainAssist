@@ -19,6 +19,7 @@ import {
   ensurePrivateDir,
   evalHome,
   homePaths,
+  loadJudgeKey,
   loadVoucherCredential,
   readCodexFile,
   readPrivateFile,
@@ -275,5 +276,46 @@ describe('credentials home', () => {
     it('does not exist until written', () => {
       expect(existsSync(homePaths(t.home).codex)).toBe(false);
     });
+  });
+});
+
+describe('loadJudgeKey', () => {
+  let t: TestHome;
+  beforeEach(() => {
+    t = makeHome();
+  });
+  afterEach(() => t.cleanup());
+
+  /** The repo's key file, written as an unlocked checkout has it (mode 644). */
+  const repoFile = (content: string) => {
+    const file = join(t.home, 'repo-openrouter.json');
+    writeFileSync(file, content);
+    return file;
+  };
+  const homeFile = (apiKey: string) => {
+    const file = join(t.home, 'openrouter.json');
+    writeFileSync(file, JSON.stringify({ apiKey }), { mode: 0o600 });
+  };
+
+  it('takes OPENROUTER_API_KEY first, then the home file, then the repo file', () => {
+    const repo = repoFile(JSON.stringify({ apiKey: 'sk-or-repo' }));
+    const load = (env: Record<string, string>) =>
+      loadJudgeKey({ home: t.home, env, repoFile: repo });
+    expect(load({})).toBe('sk-or-repo');
+    homeFile('sk-or-home');
+    expect(load({})).toBe('sk-or-home');
+    expect(load({ OPENROUTER_API_KEY: 'sk-or-env' })).toBe('sk-or-env');
+  });
+
+  it('says to unlock the checkout when the repo file is still encrypted', () => {
+    const repo = repoFile('\u0000GITCRYPT\u0000binary');
+    expect(() => loadJudgeKey({ home: t.home, env: {}, repoFile: repo })).toThrow(
+      /git-crypt unlock/,
+    );
+  });
+
+  it('is missing when there is none of the three', () => {
+    const repo = join(t.home, 'none.json');
+    expect(() => loadJudgeKey({ home: t.home, env: {}, repoFile: repo })).toThrow(EvalHomeError);
   });
 });

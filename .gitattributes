@@ -8,3 +8,5 @@ infra/terraform/terraform.tfstate filter=git-crypt diff=git-crypt
 tools/scan-eval/fixtures/** filter=git-crypt diff=git-crypt
 # Terraform secret files: Apple signing certificate (.p12) and notarization API key (.p8).
 infra/terraform/secrets/** filter=git-crypt diff=git-crypt
+# The eval's judge key (OpenRouter): tools/eval/secrets/openrouter.json.
+tools/eval/secrets/** filter=git-crypt diff=git-crypt
