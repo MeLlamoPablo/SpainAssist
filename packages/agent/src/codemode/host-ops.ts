@@ -553,6 +553,7 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
     return {
       name: filled.name,
       pages,
+      placements: filled.placements.map(({ edit, ...p }) => ({ value: edit + 1, ...p })),
       warnings: filled.warnings,
     };
   }

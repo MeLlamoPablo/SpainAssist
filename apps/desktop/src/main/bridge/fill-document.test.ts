@@ -1,4 +1,5 @@
 /** Filling in a PDF of Mis documentos where the agent pointed, as api.documents.fill does. */
+import assert from 'node:assert/strict';
 import { extractText, getDocumentProxy } from 'unpdf';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { signerLib } from '../app/libs';
@@ -39,6 +40,23 @@ afterEach(async () => {
 
 const values = (text: string) => [{ page: 1, x: 0.5, y: 0.5, text }];
 
+/** The user's blank form, EX-15.pdf. */
+const addBlank = () =>
+  app.vault.addDocument({
+    name: 'EX-15.pdf',
+    mimeType: 'application/pdf',
+    source: 'user',
+    bytes: onePagePdf(),
+  });
+
+/** The text written on a saved PDF, by its name. */
+async function textOf(name: string): Promise<string> {
+  const doc = app.vault.listDocuments().find((d) => d.name === name);
+  assert(doc, `no document "${name}"`);
+  const bytes = new Uint8Array(await app.vault.readDocument(doc.id));
+  return (await extractText(await getDocumentProxy(bytes), { mergePages: true })).text;
+}
+
 it('fills a blank into a new document, then that copy again from the blank, in place', async () => {
   const blank = await app.vault.addDocument({
     name: 'EX-15.pdf',
@@ -55,6 +73,8 @@ it('fills a blank into a new document, then that copy again from the blank, in p
   expect(first.body.result).toEqual({
     name: 'EX-15 (rellenado).pdf',
     pages: [1],
+    // A blank page: no field, box or line under the point.
+    placements: [{ edit: 0, target: 'point' }],
     warnings: [],
   });
   const copyId = app.vault.listDocuments().find((d) => d.id !== blank.id)?.id ?? '';
@@ -81,6 +101,47 @@ it('fills a blank into a new document, then that copy again from the blank, in p
   );
   expect(text).not.toContain('Primera');
   expect(text).toContain('Segunda');
+});
+
+it('fills the blank again into the copy of the same name, in place', async () => {
+  const blank = await addBlank();
+  const fillBlank = (text: string) =>
+    app.rpc(
+      'vault.fillDocument',
+      { document: blank.name, values: values(text), name: 'NIE' },
+      token,
+    );
+
+  await fillBlank('Primera');
+  const again = await fillBlank('Segunda');
+
+  expect(again.body.result).toMatchObject({ name: 'NIE.pdf' });
+  expect(app.vault.listDocuments().map((d) => d.name)).toEqual(['EX-15.pdf', 'NIE.pdf']);
+  expect(await textOf('NIE.pdf')).toContain('Segunda');
+});
+
+it("refuses to fill into a document the agent didn't fill from that blank", async () => {
+  const blank = await addBlank();
+  const users = await app.vault.addDocument({
+    name: 'NIE.pdf',
+    mimeType: 'application/pdf',
+    source: 'user',
+    bytes: onePagePdf(),
+  });
+
+  const refused = await app.rpc(
+    'vault.fillDocument',
+    { document: blank.name, values: values('x'), name: 'NIE' },
+    token,
+  );
+
+  expect(refused.body.error).toMatchObject({
+    code: 'bad_request',
+    message:
+      '"NIE.pdf" is already in the documents and is not an unsigned copy filled in from "EX-15.pdf": give the copy another name.',
+  });
+  expect(app.vault.listDocuments()).toHaveLength(2);
+  expect(await app.vault.readDocument(users.id)).toEqual(onePagePdf());
 });
 
 it('refuses what is not a PDF it can fill', async () => {

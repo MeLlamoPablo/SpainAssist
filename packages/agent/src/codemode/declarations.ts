@@ -163,10 +163,14 @@ interface Documents {
   /** Fills in a saved PDF the way a person does with a pen. Look at its pages first (read with
    *  page, then api.output.image), then point at where each value goes: x, y in pixels of that
    *  page's image, the middle of the blank box, line or checkbox. The value lands in the form
-   *  field, box or line there; a tick is an X. Gives a filled copy (the blank stays) and the
-   *  pages written on: look at them. To correct anything, fill the copy (its name) again with ALL
-   *  the values: it starts again from the blank. */
-  fill(name: string, values: ({ page: number; x: number; y: number } & ({ text: string } | { check: true }))[], options?: { name?: string }): Promise<{ name: string; pages: { page: number; image: Image }[]; warnings: string[] }>;
+   *  field, box or line there; a tick is an X. Gives a filled copy (the blank stays), the
+   *  pages written on (look at them) and where each value landed (value: its number in values,
+   *  from 1): in a form field (its name), a printed box, on a line, or "point" (nothing there:
+   *  written at the point, likely off). To correct anything, fill the copy (its name) again with
+   *  ALL the values: it starts again from the blank. Filling the blank again with options.name
+   *  of a copy you filled from it replaces that copy (no new one); a name of any other document
+   *  (the user's own) is refused. */
+  fill(name: string, values: ({ page: number; x: number; y: number } & ({ text: string } | { check: true }))[], options?: { name?: string }): Promise<{ name: string; pages: { page: number; image: Image }[]; placements: { value: number; target: "field" | "box" | "line" | "point"; field?: string }[]; warnings: string[] }>;
   /** Writes a new PDF in their documents from Markdown. Always research first what this kind of
    *  document legally requires (content, formalities, what must be done with it afterwards, like
    *  taxes or registration) and follow it. ___[Label] is a field to fill in, one underscore wide

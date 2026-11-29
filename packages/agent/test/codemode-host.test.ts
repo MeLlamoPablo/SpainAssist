@@ -130,6 +130,10 @@ describe('host operations', () => {
       'vault.fillDocument': {
         name: 'Tasas (rellenado).pdf',
         pages: [2],
+        placements: [
+          { edit: 0, target: 'field', field: 'Nombre' },
+          { edit: 1, target: 'box' },
+        ],
         warnings: ['Value 1 ("Ana"): written smaller to fit.'],
       },
     });
@@ -166,6 +170,10 @@ describe('host operations', () => {
     expect(filled).toMatchObject({
       name: 'Tasas (rellenado).pdf',
       pages: [{ page: 2, image: { mimeType: 'image/png', width: 1236, height: 1600 } }],
+      placements: [
+        { value: 1, target: 'field', field: 'Nombre' },
+        { value: 2, target: 'box' },
+      ],
       warnings: ['Value 1 ("Ana"): written smaller to fit.'],
     });
 

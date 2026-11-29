@@ -550,22 +550,36 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
           saved = await vault.renameDocument(meta.id, documentFileName(params.name, meta.name));
       } else {
         const base = blank.name.replace(/\.pdf$/i, '');
-        saved = await vault.addDocument({
-          name: documentFileName(
-            params.name ?? t(lang(), 'filledDocumentName', { name: base }),
-            blank.name,
-          ),
-          mimeType: 'application/pdf',
-          source: 'agent',
-          bytes: filled.pdf,
-          procedureId: ctx.procedureId,
-          filledFrom: blank.id,
-        });
+        const name = documentFileName(
+          params.name ?? t(lang(), 'filledDocumentName', { name: base }),
+          blank.name,
+        );
+        // A copy of this blank with that name is a draft the agent filled earlier: replace it.
+        // Never a document the agent didn't fill from this blank (the user's own).
+        const draft = vault
+          .listDocuments()
+          .find((d) => d.name.normalize('NFC') === name.normalize('NFC'));
+        if (draft && (draft.filledFrom !== blank.id || draft.signedAt))
+          throw new BridgeError(
+            'bad_request',
+            `"${draft.name}" is already in the documents and is not an unsigned copy filled in from "${blank.name}": give the copy another name.`,
+          );
+        saved = draft
+          ? await vault.replaceDocument(draft.id, filled.pdf)
+          : await vault.addDocument({
+              name,
+              mimeType: 'application/pdf',
+              source: 'agent',
+              bytes: filled.pdf,
+              procedureId: ctx.procedureId,
+              filledFrom: blank.id,
+            });
       }
       vaultChanged();
       return {
         name: saved.name,
         pages: filled.pages,
+        placements: filled.placements,
         warnings: filled.warnings,
       };
     },

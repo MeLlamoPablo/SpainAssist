@@ -219,7 +219,8 @@ export const BridgeParams = {
   /**
    * Fill in a saved PDF: each value goes where the agent pointed on the page (fractions of the
    * displayed page, from its top left), into the form field, box or line there. A blank gives a
-   * new document; a copy filled earlier is filled again from its blank, in place.
+   * new document, or replaces the copy of that blank already named `name`; a copy filled earlier
+   * is filled again from its blank, in place.
    */
   'vault.fillDocument': z.object({
     document: DocumentName,
@@ -546,7 +547,13 @@ export interface BridgeResults {
   'vault.document': { name: string; mimeType: string; dataBase64: string };
   'vault.renameDocument': { name: string };
   'vault.signDocument': { name: string; signed: boolean };
-  'vault.fillDocument': { name: string; pages: number[]; warnings: string[] };
+  'vault.fillDocument': {
+    name: string;
+    pages: number[];
+    /** Where each value landed (`edit`: its index in `values`; `field`: the form field's name). */
+    placements: { edit: number; target: 'field' | 'box' | 'line' | 'point'; field?: string }[];
+    warnings: string[];
+  };
   'vault.createDocument': { name: string; pages: number };
   'downloads.save': { name: string };
   'downloads.list': { downloads: BrowserObservation['downloads'] };
