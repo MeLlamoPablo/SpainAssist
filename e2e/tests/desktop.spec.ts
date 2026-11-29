@@ -84,8 +84,7 @@ test('the coordinator delegates; the agent asks in "Para ti"; its question survi
   await expect(card).not.toContainText('Dos datos');
   await expect(h.page.getByTestId('prompt-dock')).toHaveCount(0);
   await expect(chat.getByRole('textbox')).toBeEnabled();
-  // The agent's turn ended while the question waits; the coordinator said so.
-  await assistantSaid(h, 'Te he dejado dos preguntas');
+  // The agent's turn stays open while the question waits: the coordinator has nothing to relay.
   const agent = await theAgent(h);
   await agentIdle(h, agent.id, 'waiting_user');
 

@@ -126,7 +126,7 @@ export function vidaScenario(): ScenarioInput {
         },
         {
           id: 'report',
-          when: { lastUser: '"saved":\\{"name":"(?<doc>[^"]+)"\\}' },
+          when: { lastToolResult: '"saved": \\{\\s*"name": "(?<doc>[^"]+)"' },
           text: 'Hecho: el informe está guardado ("{{doc}}").',
         },
       ]),

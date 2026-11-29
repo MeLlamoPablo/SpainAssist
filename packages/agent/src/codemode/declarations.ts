@@ -19,7 +19,7 @@ export interface DeclarationOptions {
 
 export function buildDeclarations(o: DeclarationOptions): string {
   const l = byLanguage(o.language);
-  const parts: string[] = [HEADER, STATE, ui(l), procedures(l), RUNS];
+  const parts: string[] = [HEADER, STATE, ui(l), procedures(l)];
   if (o.search) parts.push(SEARCH);
   parts.push(WEB, vault(l));
   if (o.feedback) parts.push(FEEDBACK(o.feedback));
@@ -122,12 +122,6 @@ interface Procedures {
    *  A full id ("p_…") gets an existing procedure. */
   getOrCreate(input: { id: string; title: string } & Partial<ProcedureFields>): Promise<Procedure>;
   context(id: string): Promise<WorkingContext>;
-}`;
-
-const RUNS = `
-interface Runs {
-  /** Stops one of your runs that waits for the user (its interfaces are withdrawn); messages name them. */
-  cancel(runId: string, reason?: string): Promise<void>;
 }`;
 
 const SEARCH = `
@@ -286,7 +280,7 @@ interface User {
 function apiInterface(o: DeclarationOptions, l: ByLanguage): string {
   const lines = [
     'interface Api {',
-    '  state: State; ui: Ui; procedures: Procedures; runs: Runs;',
+    '  state: State; ui: Ui; procedures: Procedures;',
     '  /** Like Promise.allSettled. Functions wait in one queue for the whole run (at most 10 at once); promises already run. */',
     '  parallelize<T>(tasks: (Promise<T> | (() => Promise<T>))[]): Promise<({ status: "fulfilled"; value: T } | { status: "rejected"; reason: any })[]>;',
     `  /** The one line the user sees about you while you work: what you are doing now, as an ongoing action (${l('"Analizando la página de Correos…"', '"Checking the Correos page…"')}). */`,

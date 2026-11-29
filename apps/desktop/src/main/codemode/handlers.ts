@@ -55,11 +55,6 @@ export function createCodemodeHandlers(deps: CodemodeHandlerDeps): CodemodeHandl
     if (ctx.agentId !== ASSISTANT_AGENT_ID) directory.touchProcedure(ctx.agentId, procedureId);
   };
 
-  const mayManage = (ctx: BridgeContext, runAgent: string): boolean =>
-    ctx.agentId === ASSISTANT_AGENT_ID ||
-    runAgent === ctx.agentId ||
-    directory.get(runAgent)?.parentId === ctx.agentId;
-
   async function browserCall<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
@@ -114,7 +109,7 @@ export function createCodemodeHandlers(deps: CodemodeHandlerDeps): CodemodeHandl
     'run.end': async (params, ctx) => {
       // A cancelled or crashed module could not end its certificate blocks.
       deps.browser.certificateBlocks.closeRun(params.runId);
-      await runs.end(ctx.agentId, params.runId, params.outcome, params.deliver);
+      await runs.end(ctx.agentId, params.runId, params.outcome);
       return {};
     },
     'run.resumable': async (_params, ctx) => ({
@@ -125,13 +120,6 @@ export function createCodemodeHandlers(deps: CodemodeHandlerDeps): CodemodeHandl
         procedures: r.procedures.filter((id) => procedures.has(id)),
       })),
     }),
-    'run.cancel': async (params, ctx) => {
-      const run = runs.get(params.runId);
-      if (!run) throw new BridgeError('not_found', `No run ${params.runId}.`);
-      if (!mayManage(ctx, run.agentId))
-        throw new BridgeError('policy_denied', 'Only its agent or the coordinator may cancel it.');
-      return { cancelled: await runs.cancel(params.runId, params.reason, ctx.agentId) };
-    },
 
     'procs.list': async (params) => ({
       procedures: procedures

@@ -63,8 +63,6 @@ export interface AgentFleetOptions {
   onLaunch(identity: AgentIdentity): void;
   /** Every event of every client, before the app sees it. */
   onEvent(identity: AgentIdentity, event: AgentEvent): void;
-  /** Every message the app sends an agent (a prompt, a steer or a follow-up), before it is sent. */
-  onMessage?(identity: AgentIdentity, text: string): void;
   /** An agent operation that the app waits on starts (+1) or ends (-1). */
   onOperation(delta: 1 | -1): void;
   /** No agent may start once the run is aborted. */
@@ -84,7 +82,6 @@ class TrackedClient implements AgentClientPort {
     private readonly inner: PiRpcClient,
     readonly identity: AgentIdentity,
     private readonly operation: (delta: 1 | -1) => void,
-    private readonly message: (text: string) => void = () => {},
   ) {}
 
   private async track<T>(call: () => Promise<T>): Promise<T> {
@@ -100,15 +97,12 @@ class TrackedClient implements AgentClientPort {
     return this.track(() => this.inner.start());
   }
   prompt(text: string, images?: PromptImage[]) {
-    this.message(text);
     return this.track(() => this.inner.prompt(text, images));
   }
   steer(text: string) {
-    this.message(text);
     return this.track(() => this.inner.steer(text));
   }
   followUp(text: string) {
-    this.message(text);
     return this.track(() => this.inner.followUp(text));
   }
   abort(): Promise<void> {
@@ -252,9 +246,7 @@ export class AgentFleet {
     const inner = new PiRpcClient(launch);
     // First listener: the observers see an event before the app reacts to it.
     inner.on((event) => options.onEvent(identity, event));
-    const client = new TrackedClient(inner, identity, options.onOperation, (text) =>
-      options.onMessage?.(identity, text),
-    );
+    const client = new TrackedClient(inner, identity, options.onOperation);
     this.clients.add(client);
     inner.on((event) => {
       if (event.type === 'process_exit') this.clients.delete(client);

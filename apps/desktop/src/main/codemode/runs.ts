@@ -33,9 +33,9 @@ import type { PlaceLookup } from '../places/resolve-form';
  * every durable change here before its run continues, and long-polls the user's events, queued
  * per run (`events`).
  * A run that waits for the user keeps a record (its source) in the same file. When no process
- * runs it, its interfaces stay on screen and the user's events wait here: `onDetachedEvent` asks
- * the coordinator to wake its agent, whose host resumes it (`resumable`) by running the module
- * again from the agent's state.
+ * runs it (the app restarted), its interfaces stay on screen until its agent's host, which the
+ * coordinator starts, runs the module again from the agent's state (`resumable`). What the user
+ * does meanwhile waits here (`onDetachedEvent`).
  */
 
 const UiRecord = z.object({
@@ -87,8 +87,6 @@ interface Live {
   events: QueuedEvent[];
   waiters: Set<() => void>;
   ended: boolean;
-  /** Cancelled from outside; `tell`: its agent hears it when its host reports the end. */
-  cancelled?: { tell: boolean; reason?: string };
   /** When the host last reached main for this run (ms), and polls in progress. */
   lastSeen: number;
   polling: number;
@@ -97,16 +95,7 @@ interface Live {
 export interface RunEnd {
   run: RunRecord;
   agentId: string;
-  outcome: {
-    status: 'succeeded' | 'failed' | 'cancelled';
-    value?: string;
-    error?: string;
-    code?: string;
-    logs?: string;
-    /** Search results the agent didn't return, for it to read. */
-    searches?: string;
-  };
-  deliver: boolean;
+  outcome: { status: 'succeeded' | 'failed' | 'cancelled'; error?: string; code?: string };
 }
 
 /** What the agent reads when Mis datos refused answers: fixed reasons, never the values. */
@@ -136,8 +125,6 @@ export interface RunServiceDeps {
    * refused, which the agent is told.
    */
   saveAnswers?(answers: UiAnswer[]): Promise<PersonalSaveIssue[] | undefined>;
-  /** A run that was running stopped reaching main (its host lost it); its agent should know. */
-  onStale?(run: RunRecord): void;
   /** A run that neither polls nor calls for this long is gone (default 75 s; polls last 25 s). */
   staleMs?: number;
   debounceMs?: number;
@@ -175,7 +162,8 @@ export class RunService {
    * Ends runs whose host stopped reaching main without ending them (a "zombie": the host lost
    * the run, or its `run.end` never arrived). Found by the protocol's model checker
    * (docs/codemode.md, "Formal verification"): otherwise the user's events would go to a run
-   * nobody executes and it could never continue.
+   * nobody executes and it could never continue. A host that still runs it hears on its next
+   * poll that the run is gone, and its agent reads that as the run's outcome.
    */
   sweep(): void {
     const now = this.deps.clock().getTime();
@@ -189,23 +177,9 @@ export class RunService {
         runId: record.id,
         agentId: record.agentId,
       });
-      if (record.status === 'running') {
-        // Told now, so not noted again later: its record goes.
-        record.status = 'interrupted';
-        this.drop(record);
-        this.deps.onStale?.(record);
-      } else if (record.status === 'waiting_user') {
-        // Its interfaces stay; what the user did waits for the next run, which resumes it.
-        const events = live.events.map(({ key, event }) => ({ key, event }));
-        if (events.length) {
-          this.detachedEvents.set(record.id, [
-            ...(this.detachedEvents.get(record.id) ?? []),
-            ...events,
-          ]);
-          this.deps.onDetachedEvent?.(record);
-        }
-        this.emit(record);
-      }
+      record.status = 'interrupted';
+      this.drop(record);
+      this.emit(record);
     }
   }
 
@@ -472,7 +446,7 @@ export class RunService {
     if (prev?.status === 'open' && prev.runId !== runId)
       throw new BridgeError(
         'conflict',
-        `The interface "${key}" is open in your run ${prev.runId}, waiting for the user: use another key, or cancel that run (api.runs.cancel).`,
+        `The interface "${key}" is open in your run ${prev.runId}, waiting for the user: use another key.`,
       );
     if (
       prev?.status !== 'open' &&
@@ -689,71 +663,41 @@ export class RunService {
     this.persistSoon(record.agentId);
   }
 
-  async end(
-    agentId: string,
-    runId: string,
-    outcome: RunEnd['outcome'],
-    deliver: boolean,
-  ): Promise<void> {
+  async end(agentId: string, runId: string, outcome: RunEnd['outcome']): Promise<void> {
     const live = this.live.get(runId);
     if (!live || live.record.agentId !== agentId)
       throw new BridgeError('not_found', 'This run has ended.');
     this.live.delete(runId);
     for (const wake of [...live.waiters]) wake();
     const { record } = live;
-    if (live.ended) {
-      // Cancelled from outside: the record already went; its agent hears it now.
-      if (live.cancelled?.tell)
-        this.deps.onEnd?.({
-          run: record,
-          agentId,
-          outcome: {
-            status: 'cancelled',
-            ...(live.cancelled.reason ? { error: live.cancelled.reason } : {}),
-          },
-          deliver,
-        });
-      return;
-    }
+    // Cancelled from here: the record already went.
+    if (live.ended) return;
     record.status = outcome.status;
     if (outcome.error) record.error = outcome.error.slice(0, 10_000);
     this.drop(record);
     await this.flush();
-    // Its agent hears the result first: the meter goes from the run to the agent's turn without
-    // showing it idle in between.
-    this.deps.onEnd?.({ run: record, agentId, outcome, deliver });
+    this.deps.onEnd?.({ run: record, agentId, outcome });
     this.emit(record);
   }
 
   /**
-   * Stops a run from outside (its agent in another run, the coordinator): its live run ends (the
-   * host's poll says so and it cancels the run), its interfaces are withdrawn. Its agent hears
-   * it, as it hears any end (when the host ends the run, or now when no process runs it),
-   * unless `by` that agent itself.
+   * Stops a run from outside: its interfaces are withdrawn, and its host's poll says so, which
+   * ends the run there (its agent reads that as the run's outcome).
    */
-  async cancel(runId: string, reason?: string, by?: string): Promise<boolean> {
+  async cancel(runId: string): Promise<boolean> {
     const record = this.get(runId);
     if (!record) return false;
     const live = this.live.get(runId);
-    const tell = by !== record.agentId;
     if (live && !live.ended) {
       live.ended = true;
-      live.cancelled = { tell, ...(reason ? { reason } : {}) };
       for (const wake of [...live.waiters]) wake();
     }
     this.detachedEvents.delete(runId);
     record.status = 'cancelled';
-    record.error = reason ? `Cancelled: ${reason}` : 'Cancelled';
+    record.error = 'Cancelled';
     this.drop(record);
     await this.flush();
     this.emit(record);
-    if (tell && !live)
-      this.deps.onEnd?.({
-        run: record,
-        agentId: record.agentId,
-        outcome: { status: 'cancelled', ...(reason ? { error: reason } : {}) },
-        deliver: true,
-      });
     return true;
   }
 
@@ -794,13 +738,6 @@ export class RunService {
     return Object.values(this.state(agentId).runs).filter(
       (r) => r.status === 'waiting_user' && this.live.get(r.id)?.ended !== false,
     );
-  }
-
-  /** The agent's runs with interfaces on screen, each with their keys. */
-  waiting(agentId: string): { run: RunRecord; keys: string[] }[] {
-    return Object.values(this.state(agentId).runs)
-      .map((run) => ({ run, keys: this.openUis(run).map((u) => u.key) }))
-      .filter((w) => w.keys.length);
   }
 
   /** Whether a process executes the run right now. */

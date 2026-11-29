@@ -52,7 +52,7 @@ export function codemode(
   };
 }
 
-/** The last run came back succeeded: as the call's result, or as a message after waiting. */
+/** The last run came back succeeded: as the call's result, or as a message after a restart. */
 const RUN_SUCCEEDED: When = {
   anyOf: [{ lastToolResult: '^Run succeeded' }, { lastUser: '^\\[Run [^\\]\\n]* succeeded\\]' }],
 };
@@ -76,24 +76,14 @@ export interface Stage {
   text?: string;
 }
 
-/** What an agent says when its run waits for the user: it ends its turn. */
-export const WAITS_TEXT = 'Le he preguntado al usuario; sigo en cuanto conteste.';
-
 /**
  * Rules that walk `stages` in order. The position is the scenario state `key` (shared by every
  * request of the scenario, so one agent per key): stage `i` fires when the state is `i` (unset for
  * the first), the run before it succeeded and its own `when` holds, and moves the state to
- * `i + 1`. A run that waits for the user ends the agent's turn; its result wakes it later. A run
- * that failed fires nothing: the agent ends with the scenario's fallback.
+ * `i + 1`. A run that failed fires nothing: the agent ends with the scenario's fallback.
  */
 export function sequence(agent: When, key: string, stages: readonly Stage[]): Rule[] {
-  const rules: Rule[] = [
-    {
-      id: `${key}-waits`,
-      when: { ...agent, lastTool: 'codemode', lastToolResult: 'is waiting for the user' },
-      reply: { text: WAITS_TEXT },
-    },
-  ];
+  const rules: Rule[] = [];
   stages.forEach((stage, index) => {
     const reply = {
       ...(stage.text !== undefined ? { text: stage.text } : {}),

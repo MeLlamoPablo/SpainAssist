@@ -297,7 +297,7 @@ describe('mock LLM', () => {
     expect(args.source).toContain("api.ui.present('datos'");
     expect(args.source).toContain("id: 'renovar-dni'");
 
-    const history: ChatMessage[] = [
+    const ended = (result: string): ChatMessage[] => [
       brief,
       {
         role: 'assistant',
@@ -306,39 +306,15 @@ describe('mock LLM', () => {
           { id: 't1', function: { name: 'codemode', arguments: start.toolCalls[0]?.arguments } },
         ],
       },
-      {
-        role: 'tool',
-        tool_call_id: 't1',
-        content: 'Run run_1 is waiting for the user (interface: datos).',
-      },
+      { role: 'tool', tool_call_id: 't1', content: `Run succeeded.\n\nResult:\n${result}` },
     ];
-    const waiting = await readStream(await chat(llm, history, tools));
-    expect(waiting.toolCalls).toHaveLength(0);
-    expect(waiting.text).toContain('provincia');
-
     const done = await readStream(
-      await chat(
-        llm,
-        [
-          ...history,
-          { role: 'assistant', content: waiting.text },
-          user(
-            '[Run run_1 (Renovar el DNI) succeeded]\nResult:\n{"province":"Madrid","expiry":null}',
-          ),
-        ],
-        tools,
-      ),
+      await chat(llm, ended('{"province":"Madrid","expiry":null}'), tools),
     );
     expect(done.toolCalls).toHaveLength(0);
     expect(done.text).toContain('Pedir cita previa');
 
-    const skipped = await readStream(
-      await chat(
-        llm,
-        [user('[Run run_1 (Renovar el DNI) succeeded]\nResult:\n{"skipped":true}')],
-        tools,
-      ),
-    );
+    const skipped = await readStream(await chat(llm, ended('{"skipped":true}'), tools));
     expect(skipped.text).toContain('a la espera');
   });
 

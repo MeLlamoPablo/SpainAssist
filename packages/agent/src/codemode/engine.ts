@@ -7,8 +7,8 @@ import { CodeRun, type DurableStore, type RunOutcome } from './run';
 /**
  * Runs codemode modules in the agent host: one CodeRun per `codemode` call, the agent's durable
  * state in the app (bridge `run.*`), the user's events long-polled from the app and dispatched
- * into the run. A run outlives the tool call that started it when it waits for the user (or runs
- * long): the tool returns, and the app hands its outcome to the agent as a message.
+ * into the run. The `codemode` call that started a run returns when the run ends, however long the
+ * user takes. A run whose process ended while it waited runs again when its process starts.
  */
 
 export interface StartInput {
@@ -22,10 +22,7 @@ export interface StartInput {
 export interface EngineOutcome {
   runId: string;
   title?: string;
-  /** `detached`: still running (waiting for the user, or long); its outcome comes as a message. */
-  status: RunOutcome['status'] | 'detached';
-  outcome?: RunOutcome;
-  openUi: string[];
+  outcome: RunOutcome;
   /** What this run's api.search calls found (memoized ones are not searched again). */
   searches: Search[];
 }
@@ -48,8 +45,6 @@ export interface EngineDeps
   extends Omit<HostOpsDeps, 'procedures' | 'images' | 'bridge' | 'runId'> {
   bridge: BridgeTransport;
   images: ImageStore;
-  /** Return after this long even without an interface (steering stays possible). */
-  detachAfterMs: number;
   /** Where "search results reached the model" is kept; in memory without it. */
   researchLog?: ResearchLog;
   /** Gets each run's timeline when it ends (for traces; never the model's context). */
@@ -195,16 +190,12 @@ interface LiveRun {
   runId: string;
   title?: string;
   trace: TraceRecorder;
-  deliver: boolean;
-  searches: Search[];
   /** Dispatches the events that wait for an interface to open (set by `pollEvents`). */
   flushWaiting?: () => void;
 }
 
 export class RunEngine {
   private readonly live = new Map<string, LiveRun>();
-  private resumer?: ReturnType<typeof setInterval>;
-  private resuming = false;
   private researchedHere = false;
 
   constructor(private readonly deps: EngineDeps) {}
@@ -226,15 +217,8 @@ export class RunEngine {
     return [...this.live.keys()];
   }
 
-  /**
-   * Starts (or resumes) a run. Resolves when it ends, or detaches as `deps` says.
-   * `signal` (the tool call aborted) cancels a run that has not detached yet.
-   */
-  async start(
-    input: StartInput,
-    signal?: AbortSignal,
-    options: { detach?: boolean } = {},
-  ): Promise<EngineOutcome> {
+  /** Starts (or resumes) a run and resolves when it ends. `signal` (the tool call aborted) cancels it. */
+  async start(input: StartInput, signal?: AbortSignal): Promise<EngineOutcome> {
     const { bridge } = this.deps;
     const begin = await bridge.call(
       'run.begin',
@@ -316,7 +300,6 @@ export class RunEngine {
       procedures: () => procedures,
       researched: () => researched,
     });
-    let uiChanged: () => void = () => {};
     const run = new CodeRun({
       source: input.source,
       state: begin.state,
@@ -334,59 +317,35 @@ export class RunEngine {
         }
         return result;
       },
-      onUiChange: () => {
-        uiChanged();
-        // Out of the state operation that opened it: dispatch runs module code.
-        setTimeout(() => live.flushWaiting?.(), 0);
-      },
+      // Out of the state operation that opened it: dispatch runs module code.
+      onUiChange: () => setTimeout(() => live.flushWaiting?.(), 0),
     });
     const live: LiveRun = {
       run,
       runId,
       ...(input.title ? { title: input.title } : {}),
       trace,
-      deliver: false,
-      searches,
     };
     this.live.set(runId, live);
     void this.pollEvents(live).catch((err) =>
       hostLog('warn', `events of ${runId} stopped: ${String(err)}`),
     );
-    run.done.then(
-      (outcome) => this.finish(live, outcome),
-      () => {},
-    );
+    // Main knows the run ended before the model reads its outcome.
+    const ended = run.done.then((outcome) => this.finish(live, outcome).then(() => outcome));
     // start() settles only when main does: the outcome comes through run.done.
     void run.start();
 
-    const detach = options.detach ?? false;
-    const base = { runId, ...(input.title ? { title: input.title } : {}), searches };
-    if (detach) {
-      live.deliver = true;
-      return { ...base, status: 'detached', openUi: run.openUis() };
-    }
     const onAbort = () => run.cancel('The agent stopped');
     signal?.addEventListener('abort', onAbort, { once: true });
     try {
-      const detached = new Promise<'detached'>((resolve) => {
-        const timer = setTimeout(() => resolve('detached'), this.deps.detachAfterMs);
-        timer.unref?.();
-        const check = () => {
-          if (run.openUis().length > 0) resolve('detached');
-        };
-        uiChanged = check;
-        check();
-        void run.done.finally(() => clearTimeout(timer));
-      });
-      const settled = await Promise.race([run.done, detached]);
-      if (settled === 'detached') {
-        live.deliver = true;
-        return { ...base, status: 'detached', openUi: run.openUis() };
-      }
-      return { ...base, status: settled.status, outcome: settled, openUi: [] };
+      return {
+        runId,
+        ...(input.title ? { title: input.title } : {}),
+        searches,
+        outcome: await ended,
+      };
     } finally {
       signal?.removeEventListener('abort', onAbort);
-      uiChanged = () => {};
     }
   }
 
@@ -403,28 +362,11 @@ export class RunEngine {
     } catch (err) {
       hostLog('warn', `trace of ${live.runId} not kept: ${String(err)}`);
     }
-    const value =
-      outcome.status === 'succeeded' && outcome.value !== undefined
-        ? outcome.value.slice(0, RESULT_CHARS)
-        : undefined;
-    const logs = outcome.logs.length ? outcome.logs.join('\n').slice(-RESULT_CHARS) : undefined;
-    // The agent hears this outcome as a message (its tool call returned): with the searches it
-    // didn't return, as the tool result shows them.
-    let searches: string | undefined;
-    if (live.deliver && live.searches.length) {
-      searches = unreturnedSearches(
-        live.searches,
-        // What main's message shows of them (coordinator.ts clips value and logs).
-        `${value ?? ''}\n${logs ?? ''}`,
-      );
-      this.markResearched();
-    }
     try {
       await this.deps.bridge.call('run.end', {
         runId: live.runId,
         outcome: {
           status: outcome.status,
-          ...(value !== undefined ? { value } : {}),
           ...(outcome.status === 'failed'
             ? {
                 error: outcome.error.slice(0, 10_000),
@@ -433,10 +375,7 @@ export class RunEngine {
               }
             : {}),
           ...(outcome.status === 'cancelled' ? { error: outcome.reason.slice(0, 10_000) } : {}),
-          ...(logs ? { logs } : {}),
-          ...(searches ? { searches } : {}),
         },
-        deliver: live.deliver,
       });
     } catch (err) {
       hostLog('warn', `run.end of ${live.runId} failed: ${String(err)}`);
@@ -478,7 +417,9 @@ export class RunEngine {
         continue;
       }
       if (response.ended) {
-        live.run.cancel('Cancelled from the app');
+        live.run.cancel(
+          'The app stopped this run: a message for you arrived, which follows. Run it again if it still applies.',
+        );
         return;
       }
       for (const item of response.events) {
@@ -491,42 +432,16 @@ export class RunEngine {
     }
   }
 
-  /** Resumes this agent's runs that wait for the user (after the process started). */
-  async resumeAll(): Promise<void> {
-    if (this.resuming) return;
-    this.resuming = true;
-    try {
-      await this.resumeOnce();
-    } finally {
-      this.resuming = false;
-    }
-  }
-
-  private async resumeOnce(): Promise<void> {
-    let list: BridgeResults['run.resumable']['runs'] = [];
-    try {
-      list = (await this.deps.bridge.call('run.resumable', {})).runs;
-    } catch (err) {
-      hostLog('warn', `could not list runs to resume: ${String(err)}`);
-      return;
-    }
-    for (const r of list) {
-      if (this.live.has(r.runId)) continue;
-      await this.start(r, undefined, { detach: true }).catch((err) =>
+  /**
+   * Runs again this agent's runs that waited for the user when its process ended. Their `codemode`
+   * calls are gone with that process: `report` gets each outcome when its run ends.
+   */
+  async resume(report: (outcome: EngineOutcome) => void): Promise<void> {
+    const { runs } = await this.deps.bridge.call('run.resumable', {});
+    for (const r of runs)
+      this.start(r).then(report, (err) =>
         hostLog('warn', `could not resume ${r.runId}: ${String(err)}`),
       );
-    }
-  }
-
-  /**
-   * Looks for runs to resume now and then while the process runs, not only at startup: one
-   * whose live run went stale in main, or that waits while this process stayed up, would
-   * otherwise never continue (found by the protocol's model checker, docs/codemode.md).
-   */
-  startResuming(everyMs = 15_000): void {
-    void this.resumeAll();
-    this.resumer ??= setInterval(() => void this.resumeAll(), everyMs);
-    this.resumer.unref?.();
   }
 
   /** Cancels every run (process shutdown is not this: runs then simply end with it). */
@@ -535,10 +450,7 @@ export class RunEngine {
   }
 }
 
-/**
- * The one limit on what the model reads of a run: the tool result, and the value and logs of
- * the message main sends when a run ended after its call returned (coordinator.ts).
- */
+/** The one limit on what the model reads of a run. */
 export const RESULT_CHARS = 50_000;
 /** Of each search shown because main didn't return it. */
 const SEARCH_SHOWN_CHARS = 4_000;

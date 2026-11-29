@@ -76,11 +76,6 @@ export function rentaCodemodeScenario(siteUrl: string, llmDelayMs = 0): Scenario
         },
       },
       {
-        id: 'coordinator: the question is up',
-        when: { systemPrompt: coordinator, lastUser: '\\[Report from agent' },
-        reply: { text: 'Te he dejado una pregunta para saberlo.', delayMs: llmDelayMs },
-      },
-      {
         id: 'coordinator: waits',
         when: { systemPrompt: coordinator, lastTool: 'agent_start' },
         reply: { text: 'Lo estoy comprobando.', delayMs: llmDelayMs },
@@ -103,16 +98,11 @@ export function rentaCodemodeScenario(siteUrl: string, llmDelayMs = 0): Scenario
       },
       {
         id: 'agent: report',
-        when: { systemPrompt: agent, lastUser: '\\[Run .*succeeded' },
+        when: { systemPrompt: agent, lastTool: 'codemode', lastToolResult: '^Run succeeded' },
         reply: {
           text: 'No está obligado: ganó menos de 22.000 € de un solo pagador. Tarjeta completada.',
           delayMs: llmDelayMs,
         },
-      },
-      {
-        id: 'agent: waiting',
-        when: { systemPrompt: agent, lastTool: 'codemode', lastToolResult: 'waiting for the user' },
-        reply: { text: 'Le he preguntado cuánto ganó en 2025.', delayMs: llmDelayMs },
       },
       {
         id: 'agent: run',

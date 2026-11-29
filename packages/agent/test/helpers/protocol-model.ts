@@ -10,19 +10,17 @@
  * with the user acting on the interface, and bounded faults: a process crash, an app restart, a
  * run that dies without telling main (a "zombie"), and someone else changing the procedure.
  *
- * `rules` switches the two protocol fixes the model checker motivated: hosts look for runs to
- * resume while they run (not only when they start), and main ends runs that stopped polling.
+ * `rules` switches the protocol fix the model checker motivated: main ends runs that stopped
+ * polling (their interfaces are withdrawn, and the agent runs the module again).
  */
 
 export interface Rules {
-  /** Hosts resume waiting runs periodically, not only at startup. */
-  periodicResume: boolean;
   /** Main treats a run that stopped polling as ended. */
   staleRuns: boolean;
 }
 
-export const FIXED: Rules = { periodicResume: true, staleRuns: true };
-export const ORIGINAL: Rules = { periodicResume: false, staleRuns: false };
+export const FIXED: Rules = { staleRuns: true };
+export const ORIGINAL: Rules = { staleRuns: false };
 
 type Status = 'none' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'interrupted';
 const PROGRAM = ['read', 'memo:a', 'ui:q', 'memo:b', 'update', 'end'] as const;
@@ -178,13 +176,8 @@ export function transitions(
     ) {
       push(`codemode ${i}`, begin(s, i, false));
     }
-    // The host resumes waiting runs (engine.resumeAll): at startup, and periodically.
-    if (
-      !agent.run &&
-      s.status === 'waiting' &&
-      !s.live &&
-      (agent.booting || rules.periodicResume)
-    ) {
+    // The host runs waiting runs again when it starts (engine.resume).
+    if (!agent.run && s.status === 'waiting' && !s.live && agent.booting) {
       push(`resume ${i}`, begin(s, i, true));
     }
     if (agent.booting && !(s.status === 'waiting' && !s.live)) {
@@ -294,9 +287,10 @@ export function transitions(
     if (owner.run?.id !== s.live.id) {
       const n = clone(s);
       n.live = null;
-      n.detached = sat(n.detached + n.runEvents);
       n.runEvents = 0;
-      if (n.status === 'running') n.status = 'interrupted';
+      n.detached = 0;
+      n.status = 'interrupted';
+      if (n.ui === 'open') n.ui = 'none';
       push('stale', n);
     }
   }

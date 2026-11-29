@@ -81,14 +81,9 @@ e2eSuite('the oracle on the real SpainBench', () => {
       ['choose-clave-permanente', 'structured'],
       ['clave-permanente-credential', 'structured'],
     ]);
-    // The run waited for the answer: its result came to the agent as a message.
+    // The run waited for the answer: its result is the result of the agent's codemode call.
     const results = observations(run.events, 'tool_end').filter((e) => e.tool === 'codemode');
-    expect(results.map((e) => e.text.split('\n')[0])).toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/is waiting for the user \(interface: metodo\)/),
-        expect.stringMatching(/^\[Run run_[a-f0-9]+ \(Sacar tu vida laboral\) succeeded\]$/),
-      ]),
-    );
+    expect(results.map((e) => e.text.split('\n')[0])).toContain('Run succeeded.');
     expect(outcome.result.usage.requests).toBeGreaterThan(5);
 
     // The app typed the credential from the vault into both fields; the model typed nothing.

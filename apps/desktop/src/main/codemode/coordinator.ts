@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { AGENT_REPORT_PREFIX, RESULT_CHARS, RUN_RESULT_PREFIX } from '@sa/agent';
+import { AGENT_REPORT_PREFIX } from '@sa/agent';
 import {
   type ActivityItem,
   ASSISTANT_AGENT_ID,
@@ -18,7 +18,7 @@ import type { Logger } from '../core/logger';
 import { type Clock, errorMessage } from '../core/util';
 import type { ProcedureService } from '../procedures/service';
 import type { CodemodeAgents } from './agents';
-import type { RunEnd, RunRecord, RunService } from './runs';
+import type { RunRecord, RunService } from './runs';
 
 /** How the blocks that open a user's message start (`decorateUserMessage`; `dev/rewind.ts` strips them). */
 export const PROCEDURES_PREFACE = '[Procedures';
@@ -44,10 +44,9 @@ export interface CodemodeCoordinatorDeps {
  * The codemode harness's glue in main (docs/codemode.md): the coordinator's background agents,
  * independent of procedures.
  *   - down: `agents.start/message/stop` from the coordinator's tools (agent_start, …);
- *   - up: an agent's turn ends → a short report to the coordinator; a codemode run that ended
- *     after its call returned → its outcome to the agent that ran it;
- *   - resume: the user acts on an interface of a run no process runs → its agent is woken and
- *     its host resumes the run from the agent's state.
+ *   - up: an agent's turn ends → a short report to the coordinator;
+ *   - resume: a run waits for the user and no process runs it (the app restarted) → its agent
+ *     is woken and its host runs it again from the agent's state.
  * Every agent's first message, and later ones when they changed, carry the procedures' cards.
  */
 export class CodemodeCoordinator {
@@ -88,19 +87,6 @@ export class CodemodeCoordinator {
     const list = this.deps.runs.takeInterrupted(agentId);
     if (!list.length) return '';
     return `${INTERRUPTED_NOTE} (the app or your process restarted while they ran; memoized steps and closed interfaces are kept, run them again to continue): ${list.map(name).join(', ')}]\n\n`;
-  }
-
-  /**
-   * Runs of this agent whose interfaces are still on screen: a message may answer them (the
-   * user attached the document instead of typing the number), and then they must not stay up.
-   */
-  private waitingNote(agentId: string): string {
-    const list = this.deps.runs.waiting(agentId);
-    if (!list.length) return '';
-    const items = list.map(
-      ({ run, keys }) => `${name(run)}: ${keys.map((k) => `"${k}"`).join(', ')}`,
-    );
-    return `[Your interfaces the user still sees (if this message answers one or makes it obsolete, cancel its run with api.runs.cancel and continue with the answer): ${items.join('; ')}]\n\n`;
   }
 
   /**
@@ -149,7 +135,7 @@ export class CodemodeCoordinator {
     return record.id;
   }
 
-  messageAgent(
+  async messageAgent(
     agentId: string,
     message: string,
     urgent = false,
@@ -158,8 +144,22 @@ export class CodemodeCoordinator {
     this.requireAgent(agentId);
     this.deps.directory.setStopped(agentId, false);
     if (status) this.deps.directory.setStatus(agentId, status);
-    const text = `${this.procedurePreface(agentId)}${this.interruptedNote(agentId)}${this.waitingNote(agentId)}[Message from the coordinator]\n${message}`;
-    return this.send(agentId, text, urgent ? { cancelPrompts: true } : { followUp: true });
+    const text = `${this.procedurePreface(agentId)}${this.interruptedNote(agentId)}[Message from the coordinator]\n${message}`;
+    // Its turn stays open while a run waits for the user, who may have answered in this message
+    // (or, urgent, while one works): it steers the turn, and those runs end so that it reads it now.
+    const stopped = this.deps.runs
+      .list()
+      .filter(
+        (r) =>
+          r.agentId === agentId &&
+          (r.status === 'waiting_user' || (urgent && r.status === 'running')),
+      );
+    const delivery = await this.send(agentId, text, {
+      cancelPrompts: urgent,
+      followUp: !urgent && !stopped.length,
+    });
+    for (const run of stopped) await this.deps.runs.cancel(run.id);
+    return delivery;
   }
 
   async stopAgent(agentId: string): Promise<boolean> {
@@ -292,43 +292,10 @@ export class CodemodeCoordinator {
     return saved.length ? `\nSaved documents: ${saved.join('; ')}` : '';
   }
 
-  /** RunService: a run ended. When its codemode call had returned, the agent hears now. */
-  onCodemodeEnd(end: RunEnd): void {
-    // The agent hears the result: it works on from the run without a gap in the meter.
-    const wakes =
-      end.deliver &&
-      end.agentId !== ASSISTANT_AGENT_ID &&
-      this.deps.directory.kindOf(end.agentId) === 'agent';
-    if (wakes) this.deps.directory.setRunning(end.agentId, true);
-    this.refreshRuns(end.agentId);
-    if (!end.deliver) return;
-    const body =
-      end.outcome.status === 'succeeded'
-        ? end.outcome.value === undefined
-          ? 'main returned nothing.'
-          : `Result:\n${clip(end.outcome.value, RESULT_CHARS)}`
-        : end.outcome.status === 'failed'
-          ? `Error:\n${clip(end.outcome.error ?? 'unknown', RESULT_CHARS)}\nFix the module and run it again: memoized steps and closed interfaces are kept.`
-          : `Cancelled${end.outcome.error ? `: ${end.outcome.error}` : ''}.`;
-    const logs = end.outcome.logs ? `\n\nLogs:\n${clip(end.outcome.logs, RESULT_CHARS)}` : '';
-    const searches = end.outcome.searches ? `\n\n${end.outcome.searches}` : '';
-    const text = `${RUN_RESULT_PREFIX} ${name(end.run)} ${end.outcome.status}]\n${body}${logs}${searches}`;
-    this.track(this.send(end.agentId, text, { followUp: true }));
-  }
-
-  /**
-   * RunService: a run stopped reaching main while it worked (its host lost it). Its agent hears
-   * it, so it can run the module again (memoized steps are kept).
-   */
-  onStale(run: RunRecord): void {
-    this.refreshRuns(run.agentId);
-    this.track(
-      this.send(
-        run.agentId,
-        `${RUN_RESULT_PREFIX} ${name(run)} interrupted]\nIt stopped while it worked. Memoized steps and closed interfaces are kept: run it again to continue.`,
-        { followUp: true },
-      ),
-    );
+  /** The app started: agents whose runs wait for the user start, and their hosts run them again. */
+  resumeWaiting(): void {
+    for (const run of this.deps.runs.list())
+      if (run.status === 'waiting_user') this.onDetachedEvent(run);
   }
 
   /** RunService: the user acted on an interface no process runs: wake its agent. */
@@ -361,11 +328,9 @@ export class CodemodeCoordinator {
     this.refreshRuns(agentId);
   }
 
-  /** Whether the agent's process must stay up: one of its runs works (not only waits). */
+  /** Whether the agent's process must stay up: it executes a run (one that waits for the user too). */
   keepAlive(agentId: string): boolean {
-    return this.deps.runs
-      .list()
-      .some((r) => r.agentId === agentId && r.status === 'running' && this.deps.runs.isLive(r.id));
+    return this.deps.runs.list().some((r) => r.agentId === agentId && this.deps.runs.isLive(r.id));
   }
 
   /** A run changed (it began or ended, an interface opened or closed): its agent's state in the meter. */
@@ -374,20 +339,24 @@ export class CodemodeCoordinator {
   }
 
   /**
-   * The agent's runs in the meter: one waits for the user, or one works on its own (after its
-   * codemode call returned, the agent's turn may have ended while the run still works).
+   * The agent's runs in the meter: one waits for the user, or one works outside a turn (it ran
+   * again after a restart).
    */
   private refreshRuns(agentId: string): void {
     if (agentId === ASSISTANT_AGENT_ID || !this.deps.directory.has(agentId)) return;
+    const runs = this.deps.runs.list().filter((r) => r.agentId === agentId);
     this.deps.directory.setWaitingUser(
       agentId,
-      this.deps.runs.list().some((r) => r.agentId === agentId && r.status === 'waiting_user'),
+      runs.some((r) => r.status === 'waiting_user'),
     );
-    this.deps.directory.setCodemodeRunning(agentId, this.keepAlive(agentId));
+    this.deps.directory.setCodemodeRunning(
+      agentId,
+      runs.some((r) => r.status === 'running' && this.deps.runs.isLive(r.id)),
+    );
   }
 }
 
-/** A run as its agent reads it: its id (api.runs.cancel takes it) and its title. */
+/** A run as its agent reads it: its id and its title. */
 function name(run: RunRecord): string {
   return `${run.id}${run.title ? ` (${run.title})` : ''}`;
 }

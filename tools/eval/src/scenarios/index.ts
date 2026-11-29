@@ -29,7 +29,6 @@ export {
   resultMatches,
   type Stage,
   sequence,
-  WAITS_TEXT,
 } from './kit';
 export {
   agentStages,

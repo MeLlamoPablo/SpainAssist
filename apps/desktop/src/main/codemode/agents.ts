@@ -289,7 +289,7 @@ export class CodemodeAgents {
       status: record.status,
       ...(record.parentId ? { parentId: record.parentId } : {}),
       activity:
-        r && busy(r) && !r.asking
+        r && busy(r) && !r.asking && !r.waitingUser
           ? 'working'
           : r?.asking || r?.waitingUser
             ? 'waiting_user'

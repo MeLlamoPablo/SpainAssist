@@ -58,14 +58,14 @@ describe('codemode end to end', () => {
       procedures[0]?.id,
     ]);
 
-    // The coordinator handed it to an agent, and both turns ended while the question waits.
+    // The coordinator handed it to an agent, whose turn stays open while the question waits.
     await waitFor(
       () =>
         app.services.conversation
           .transcript()
-          .some((i) => i.type === 'assistant' && i.text.includes('Te he dejado una pregunta')),
+          .some((i) => i.type === 'assistant' && i.text.includes('Lo estoy comprobando')),
       30_000,
-      'the waiting message',
+      'the coordinator to say that it works on it',
     );
     const turnsBeforeAnswer = llm.requests().length;
 
@@ -107,17 +107,17 @@ describe('codemode end to end', () => {
       'the final answer',
     );
 
-    // Model calls: the coordinator starts an agent and says so; the agent writes the module and
-    // reports the question; the coordinator relays it; then the agent's report and the
-    // coordinator's final answer. Answering the question cost no model turn.
+    // Model calls: the coordinator starts an agent and says so; the agent writes the module;
+    // then the agent's report and the coordinator's final answer. The question cost no model
+    // turn, neither to ask it nor to answer it.
     const requests = llm.requests().filter((r) => r.path.endsWith('/chat/completions'));
-    expect(requests).toHaveLength(7);
+    expect(requests).toHaveLength(5);
     expect(llm.requests().length - turnsBeforeAnswer).toBe(2);
     expect(requests.some((r) => JSON.stringify(r.body).includes('"name":"agent_start"'))).toBe(
       true,
     );
-    // The run is over: its record went; its result reached the agent as a message.
+    // The run is over: its record went; its result reached the agent as its call's result.
     expect(app.services.codemode?.runs.get(run.id)).toBeUndefined();
-    expect(JSON.stringify(llm.requests())).toContain('\\"verdict\\":\\"no-exempt\\"');
+    expect(JSON.stringify(llm.requests())).toContain('\\"verdict\\": \\"no-exempt\\"');
   }, 180_000);
 });

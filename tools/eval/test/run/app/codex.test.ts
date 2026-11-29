@@ -63,8 +63,6 @@ browserSuite('a Codex run', () => {
         'assistant',
         'procedure',
         'assistant',
-        'procedure',
-        'assistant',
       ]);
       expect(stack.of('assistant_message').at(-1)?.text).toContain('sa:document/');
       expect(stack.app.secretLeaks()).toEqual([]);
@@ -116,8 +114,8 @@ browserSuite('a Codex run', () => {
       expect(research).toMatchObject({ host: 'research.invalid', route: 'mapped', method: 'POST' });
       expect(new URL(research?.url ?? '').pathname).toBe('/v1/responses');
       // The run read the answer: its result goes on with the rest.
-      const result = stack.of('tool_end').find((o) => o.toolCallId.startsWith('run-result-'));
-      expect(result?.text).toMatch(/succeeded\]/);
+      const result = stack.of('tool_end').find((o) => o.tool === 'codemode');
+      expect(result?.text).toMatch(/^Run succeeded\./);
     });
   });
 });

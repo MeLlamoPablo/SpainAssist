@@ -350,13 +350,15 @@ class EvalAppImpl implements EvalApp {
     const { services } = this.parts.app;
     const { codemode } = services;
     if (services.agents.isRunning(ASSISTANT_AGENT_ID)) return false;
+    const runs = codemode.runs.list();
     for (const agent of codemode.directory.infos()) {
-      if (services.agents.isRunning(agent.id)) return false;
+      // An agent's turn stays open while its run waits for the user: that is quiet.
+      const waits = runs.some((run) => run.agentId === agent.id && run.status === 'waiting_user');
+      if (services.agents.isRunning(agent.id) && !waits) return false;
     }
-    // A run keeps going after its agent's turn ended (it detached), and an answer to an
-    // interface is a few events long.
+    // An answer to an interface is a few events long.
     if (this.interfaces?.busy() || (this.interfaces?.pending().length ?? 0) > 0) return false;
-    if (codemode.runs.list().some((run) => run.status === 'running')) return false;
+    if (runs.some((run) => run.status === 'running')) return false;
     return services.prompts.pendingItems().length === 0;
   }
 
@@ -690,7 +692,6 @@ export async function createEvalAppWith(
     hostBundle,
     onLaunch: (identity) => impl?.onLaunch(identity),
     onEvent: (identity, event) => impl?.onAgentEvent(identity, event),
-    onMessage: (identity, text) => observersRef?.agentMessage(identity, text),
     onOperation: (delta) => impl?.onAgentOperation(delta),
     aborted: () => halt.stopped,
   });

@@ -803,9 +803,6 @@ export const KERNEL = String.raw`
       },
     },
     procedures: procedures,
-    runs: {
-      cancel: function (runId, reason) { return call('runs.cancel', { runId: runId, reason: reason }); },
-    },
     search: function (input) {
       return call('search', typeof input === 'string' ? { prompt: input } : input).then(function (text) { return typeof text === 'string' ? new Research(text) : text; });
     },

@@ -343,6 +343,8 @@ export class AgentManager {
     this.clearIdle(record);
     this.deps.prompts.cancelAll(agentId);
     record.stopping = (async () => {
+      // Before the process hears it: the runs it cancels on its way out stay to run again.
+      this.gone(agentId);
       try {
         await withTimeout(record.client.stop(), this.deps.stopTimeoutMs ?? 5_000, 'stop timed out');
       } catch (err) {
@@ -354,7 +356,6 @@ export class AgentManager {
       this.deps.tokens.revokeToken(agentId, record.token);
       if (this.agents.get(agentId) === record) this.agents.delete(agentId);
       if (record.sink.exists()) record.mapper.finalize('aborted');
-      this.gone(agentId);
       this.deps.logger.info('agent stopped', { agentId });
     })();
     return record.stopping;

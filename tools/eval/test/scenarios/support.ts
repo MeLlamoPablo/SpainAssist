@@ -164,8 +164,6 @@ export interface SiteOptions {
   titleExtra?: string;
   /** The text of the saved report, as `api.documents.read` returns it. */
   document?: string;
-  /** Nothing is saved: an interface that asks for the method waits for the user. */
-  empty?: boolean;
   /** The site never shows what the way needs: the run fails. */
   frozen?: boolean;
 }
@@ -174,8 +172,8 @@ const succeeded = (value: string) => `Run succeeded.\n\nResult:\n${value}`;
 
 /**
  * The runs' results as the model reads them, by what the module does (its source): the first
- * run returns the logged-in page, the second the saved report; a run that asks the user waits
- * and its result comes as a message. Remembers every run.
+ * run returns the logged-in page (a run that asks the user returns it once they answered), the
+ * second the saved report. Remembers every run.
  */
 export class Site {
   readonly calls: Call[] = [];
@@ -184,14 +182,11 @@ export class Site {
   /** The pages that are not on the way that the runs visited. */
   wrongTurns = 0;
   done = false;
-  /** A result that comes as a message once the agent ended its turn. */
-  private delivery: string | undefined;
 
   constructor(private readonly options: SiteOptions = {}) {}
 
   answer(call: Call): string {
     this.calls.push(call);
-    const id = `run_${this.calls.length}`;
     const source = String(call.args.source);
     if (call.name !== 'codemode') return `(no such tool in the stand-in: ${call.name})`;
     if (source.includes('loginClave')) {
@@ -199,12 +194,7 @@ export class Site {
         return `Run failed:\nTimeoutError: getByRole('button', { name: 'Rechazar todas' }) not found`;
       }
       if (source.includes('sede.seg-social.gob.es')) this.wrongTurns += 3;
-      const page = loggedInPage(this.options.extra ?? [], this.options.titleExtra ?? '');
-      if (this.options.empty && source.includes('MethodForm')) {
-        this.delivery = `[Run ${id} (Sacar tu vida laboral) succeeded]\nResult:\n${page}`;
-        return `Run ${id} is waiting for the user (interface: metodo). It keeps running on its own; its result reaches you as a message when it ends. Don't wait or poll: end your turn now (or do other work).`;
-      }
-      return succeeded(page);
+      return succeeded(loggedInPage(this.options.extra ?? [], this.options.titleExtra ?? ''));
     }
     if (source.includes('saveDownload')) {
       if (source.includes('Informar error')) this.wrongTurns += 1;
@@ -221,13 +211,6 @@ export class Site {
     }
     return succeeded('main returned nothing.');
   }
-
-  /** The result the agent waits for, once: a message to it. */
-  takeDelivery(): string | undefined {
-    const delivery = this.delivery;
-    this.delivery = undefined;
-    return delivery;
-  }
 }
 
 /** Runs an agent against the stand-in until it ends its turn with nothing more coming. */
@@ -240,12 +223,7 @@ export async function runAgent(
   for (let i = 0; i < limit; i++) {
     const reply = await chat.turn();
     replies.push(reply);
-    if (reply.calls.length === 0) {
-      const delivery = site.takeDelivery();
-      if (!delivery) break;
-      chat.user(delivery);
-      continue;
-    }
+    if (reply.calls.length === 0) break;
     for (const call of reply.calls) chat.result(call, site.answer(call));
   }
   return { replies, calls: replies.flatMap((reply) => reply.calls) };

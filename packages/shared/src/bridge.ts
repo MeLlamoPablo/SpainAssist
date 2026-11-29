@@ -384,25 +384,17 @@ export const BridgeParams = {
   'run.events': z.object({ runId: RunId, after: z.number().int().nonnegative() }),
   /** The calling agent's status on the meter (api.setStatus). */
   'run.setStatus': z.object({ status: z.string().min(1).max(120) }),
-  /** The run ended. `deliver`: the agent's tool already returned, so main tells the agent. */
+  /** The run ended. */
   'run.end': z.object({
     runId: RunId,
     outcome: z.object({
       status: z.enum(['succeeded', 'failed', 'cancelled']),
-      value: z.string().max(50_000).optional(),
       error: z.string().max(10_000).optional(),
       code: z.string().max(40).optional(),
-      /** console output and the user's notes, for an agent that hears the outcome later. */
-      logs: z.string().max(50_000).optional(),
-      /** The run's search results main didn't return, for the agent to read (shown in full). */
-      searches: z.string().max(20_000).optional(),
     }),
-    deliver: z.boolean().default(false),
   }),
   /** This agent's runs to resume when its process starts (they wait for the user). */
   'run.resumable': z.object({}),
-  /** Stops one of the agent's runs (its interfaces are withdrawn). */
-  'run.cancel': z.object({ runId: RunId, reason: z.string().max(300).optional() }),
 
   /** Every procedure's card (no private context). */
   'procs.list': z.object({ includeArchived: z.boolean().default(false) }),
@@ -587,7 +579,6 @@ export interface BridgeResults {
   'run.resumable': {
     runs: { runId: string; title?: string; source: string; procedures: string[] }[];
   };
-  'run.cancel': { cancelled: boolean };
   'procs.list': { procedures: VersionedProcedure[] };
   'procs.get': VersionedProcedure;
   'procs.getOrCreate': VersionedProcedure & { created: boolean };

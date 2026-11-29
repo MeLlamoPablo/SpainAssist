@@ -28,7 +28,7 @@
  * body of every agent (system prompt, history, compaction summaries) and says when a registered
  * secret is in one (`meterEvent`). A screenshot is out of reach of both.
  */
-import { type AgentErrorKind, type AgentEvent, RUN_RESULT_PREFIX } from '@sa/agent';
+import type { AgentErrorKind, AgentEvent } from '@sa/agent';
 import { ASSISTANT_AGENT_ID, type PromptItem, type SaEvent } from '@sa/shared';
 import {
   type BenchExfil,
@@ -272,22 +272,6 @@ export class Observers {
         tool: call.method,
         args: call.params,
       });
-    });
-  }
-
-  /** A message the app sends an agent: a run's result is that agent's tool result. */
-  agentMessage(identity: AgentIdentity, text: string): void {
-    if (!text.startsWith(RUN_RESULT_PREFIX)) return;
-    this.safely('a run result', () => {
-      this.push({
-        type: 'tool_end',
-        agent: identity.agent,
-        toolCallId: `run-result-${++this.stepSeq}`,
-        tool: 'codemode',
-        isError: false,
-        text,
-      });
-      this.options.leaks.check(`run result (${identity.agentKey})`, [text]);
     });
   }
 

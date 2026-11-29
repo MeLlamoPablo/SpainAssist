@@ -9,7 +9,7 @@ function agentWithRun(name = 'Agent') {
     toolCallId: 'call_b411815f',
     attrs: [
       ['Run', 'run_ee1e15a9605d8e8b'],
-      ['Status', 'detached'],
+      ['Status', 'succeeded'],
     ],
   });
   return trace(span('agent', name, 0, 5_000, [span('turn', `${name}-turn`, 0, 5_000, [tool])]));

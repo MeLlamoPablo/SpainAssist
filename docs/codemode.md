@@ -73,9 +73,7 @@ flowchart TB
 ### A run's life
 
 1. `codemode({ title, procedures, source })` → `run.begin`: a run with an app-assigned id
-   (`run_…`), started with the agent's state. The model never names a run; the id shows only
-   where it needs it (the result of a detached run, the message with its outcome, the interfaces
-   still open, so it can cancel one with `api.runs.cancel`).
+   (`run_…`), started with the agent's state. The model never names a run.
 2. The module's `main(api)` runs. `api.state.memo(key, fn)` stores the value in main before
    resolving; any later run of the agent gets it without running `fn`. `api.ui.present(key,
    render)` renders the interface to a tree, sends it (main validates it and locates map
@@ -85,18 +83,25 @@ flowchart TB
    detection; a key open in another run of the agent is refused (`conflict`).
 3. The host long-polls the user's events (`run.events`) and dispatches them into the run;
    handlers update durable state (`useDurableState`, stored in main) and re-render.
-4. The tool call returns when `main` ends, or **detaches** when the run waits for the user (or
-   after 2 minutes): the agent's turn ends and the run keeps going. When it ends, main gives its
-   outcome to the agent as a message (`[Run run_… (title) succeeded]`), with the run's console
+4. The tool call returns when `main` ends, however long the user takes: the agent's turn stays
+   open meanwhile (the meter shows it waiting for the user), so the agent writes no report and
+   the coordinator has nothing to relay until the run is over. Its result holds the run's console
    output and the notes the user left on actions (a captcha's characters), which reach the agent
    even when the module's code drops them. A run that ends leaves no record; an interface it left
-   open is withdrawn, keeping its durable values for the next run that presents its key.
-5. If the process goes away (idle, crash, provider change, app restart), main keeps the record of
-   a waiting run: its interface stays on screen; when the user acts on it, main wakes its agent,
-   whose host resumes it (`run.resumable`, `run.begin` with its id: the module runs again from
-   the agent's state, which reaches the open interface without repeating anything memoized) and
-   gets the queued events. A run that was running is `interrupted`: its agent hears it once, with
-   its next message, and decides; the record goes with the note.
+   open is withdrawn, keeping its durable values for the next run that presents its key. A
+   message from the coordinator to an agent whose run waits steers its turn and cancels that run
+   (the user may have answered in the chat): the agent reads the message at once and presents
+   the interface again if it still applies. An urgent message also cancels a run that works.
+5. If the process goes away (crash, provider change, app restart), main keeps the record of a
+   waiting run and its interface stays on screen. When the app starts, or when the user acts on
+   it, main starts its agent, whose host runs it again (`run.resumable`, `run.begin` with its id:
+   the module runs again from the agent's state, which reaches the open interface without
+   repeating anything memoized; what is not memoized is fresh) and gets the queued events. A run
+   that fails on the way is an ordinary failed run: its interface goes. The `codemode` call that
+   started the run ended with its process (pi cannot continue a turn from it), so the agent reads
+   this outcome as a message (`[Run run_… (title) succeeded]`). A run that was running is
+   `interrupted`: its agent hears it once, with its next message, and decides; the record goes
+   with the note.
 
 ### Determinism without a journal
 
@@ -131,7 +136,7 @@ The full declaration is generated for agents (`declarations.ts`, 17 k characters
   agent's line on the meter, an ongoing action: "Analizando la página de Correos…"; the
   coordinator sets it in `agent_start` and `agent_message`), `api.output.image(image)`.
 - `api.search`, `api.fetchUrl`, `api.fetch` (public HTTP, the old run_script fetch), `api.boe`,
-  `api.vault`, `api.documents`, `api.feedback`, `api.runs.cancel`.
+  `api.vault`, `api.documents`, `api.feedback`.
 - Agents: `api.browser.currentPage()` → a Playwright-shaped `Page` (locators:
   `getByRole`, `getByLabel`, `getByText`, `locator`, `filter`, `nth`…; actions: `click`, `fill`,
   `selectOption`, `check`, `setInputFiles(names)`; reads: `textContent`, `count`,
@@ -143,8 +148,8 @@ The full declaration is generated for agents (`declarations.ts`, 17 k characters
 Errors are `CodemodeError { code, message, op, effect: "not_started" | "applied" | "unknown" }`.
 
 **Research before documents.** `api.documents.create` throws (`bad_request`, "Research first…")
-until the model has read `api.search` results in an earlier run: one whose report (its tool
-result, or the message of a detached run's end) reached the model before the current run started.
+until the model has read `api.search` results in an earlier run: one whose report reached the
+model before the current run started.
 The current run's own searches never count, so a workflow can't search and write the document
 from a template in one go, as Haiku did (the search only in private notes, the Modelo 600 never
 read). Every executed search reaches the model once: main's return value or logs if they show it
@@ -316,18 +321,17 @@ the run can always end.
 
 **It found a real bug.** The original rules failed liveness with a two-step counterexample
 (`codemode 0 → zombie 0`): a run whose host lost it without its `workflow.end` reaching main kept
-receiving the user's events, and an agent whose process stayed up never resumed a waiting run
-(hosts resumed only at startup). Fixes: main sweeps for runs that stopped polling (a running one
-becomes `interrupted` and its agent is told; a waiting one stays on screen and its events go to the
-run that resumes it); hosts look for runs to resume every 15 s; a run cancelled from main answers
-its host's poll with `ended` (it answered `not_found`, which the host retried forever).
+receiving the user's events. Fixes: main sweeps for runs that stopped polling (the run ends as
+`interrupted` and its interfaces are withdrawn; a host that still executes it hears so on its next
+poll, and its agent reads that as the outcome of its call); a run cancelled from main answers its
+host's poll with `ended` (it answered `not_found`, which the host retried forever).
 
 | Rules | Fault budget | States | Transitions | Violations |
 | --- | --- | --- | --- | --- |
 | Original | 1 crash, 1 restart, 1 lost run, 1 concurrent update | 23,946 | 82,730 | 2 (liveness) |
-| Fixed | same | 41,491 | 145,143 | 0 |
-| Fixed | 2 crashes, 1 restart, 1 lost run, 1 update | 108,697 | 412,731 | 0 |
-| Fixed | 2 crashes, 2 restarts, 2 lost runs, 1 update | 553,253 | 2,290,613 | 0 |
+| Fixed | same | 41,215 | 143,493 | 0 |
+| Fixed | 2 crashes, 1 restart, 1 lost run, 1 update | 108,301 | 409,917 | 0 |
+| Fixed | 2 crashes, 2 restarts, 2 lost runs, 1 update | 551,435 | 2,277,578 | 0 |
 
 The model is an abstraction: it is as good as its correspondence with the code. Two checks close
 the gap: a randomized property test runs 60 seeded random modules (parallel memo groups and
@@ -395,9 +399,11 @@ SpainBench run with real models (`docs/EVAL.md`). The first comparison (170 runs
 3. **Keyed durability instead of a positional journal**, with re-execution of what is not memoized.
    It keeps parallelism replay-safe; the price is that the model must memoize effects, which the
    prompt and the API documentation say.
-4. **Detaching**: the `codemode` call returns once the run waits for the user (or after
-   2 minutes) and the outcome arrives later as a message. Without it the chat would block on every
-   question; with it steering stays possible during long work.
+4. **No detaching** (since 2026-11-29): the `codemode` call returns when the run ends. Until then
+   it returned once the run waited for the user (or after 2 minutes) and the outcome arrived
+   later as a message: each question ended the agent's turn with a report that the coordinator
+   relayed to the user as news. The chat never blocks (the coordinator is another agent), and a
+   message for the agent stops the run that would keep it from reading it.
 5. **Questions are not tied to procedures** ("Para ti", above): no label on a question, no pointer
    on a card, in both harnesses. This also moves the classic harness's procedure questions off the
    cards.
@@ -451,5 +457,4 @@ SpainBench run with real models (`docs/EVAL.md`). The first comparison (170 runs
 - Feedback recipes (reusable module source in feedback entries, research memo §10) are not built.
 - The Playwright surface is a subset; network interception, raw cookies, frames by name and CDP
   stay out on purpose.
-- An agent whose runs all wait for the user may be stopped as idle; that is safe (they resume
-  on the user's next action) but each resume pays a host start (about a second).
+- An agent whose run waits for the user keeps its process, for as long as the user takes.

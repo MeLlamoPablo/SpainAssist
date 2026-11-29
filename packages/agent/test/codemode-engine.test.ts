@@ -19,9 +19,8 @@ describe('RunEngine', () => {
     // A resumed run replays (here a slow procedure call) before it presents its interface
     // again; the user's event, sent while no process ran it, is already queued in the app.
     let polls = 0;
-    const ended: unknown[] = [];
     const bridge: BridgeTransport = {
-      async call<M extends BridgeMethod>(method: M, params: unknown, options?: BridgeCallOptions) {
+      async call<M extends BridgeMethod>(method: M, _params: unknown, options?: BridgeCallOptions) {
         const answer = async (): Promise<unknown> => {
           switch (method) {
             case 'run.begin':
@@ -44,9 +43,6 @@ describe('RunEngine', () => {
                 options?.signal?.addEventListener('abort', resolve, { once: true }),
               );
               return { events: [], ended: true };
-            case 'run.end':
-              ended.push((params as { outcome: unknown }).outcome);
-              return {};
             default:
               return {};
           }
@@ -58,9 +54,8 @@ describe('RunEngine', () => {
       bridge,
       images: createImageStore(),
       imagesSupported: false,
-      detachAfterMs: 10_000,
     });
-    await engine.start({
+    const { outcome } = await engine.start({
       source: `export async function main(api) {
   await api.procedures.getOrCreate({ id: 'tramite', title: 'Trámite' });
   try {
@@ -72,8 +67,7 @@ describe('RunEngine', () => {
 }`,
     });
     // Before, the event waited for the next poll to return (25 s in the app).
-    for (let i = 0; i < 60 && !ended.length; i++) await sleep(50);
-    expect(ended).toEqual([expect.objectContaining({ status: 'succeeded', value: '"heard: x"' })]);
+    expect(outcome).toMatchObject({ status: 'succeeded', value: '"heard: x"' });
   });
 });
 
@@ -107,7 +101,6 @@ describe('run traces', () => {
       bridge,
       images: createImageStore(),
       imagesSupported: false,
-      detachAfterMs: 10_000,
       onRunTrace: (trace) => traces.push(trace),
     });
     const outcome = await engine.start({
@@ -119,7 +112,7 @@ describe('run traces', () => {
   return 'ok';
 }`,
     });
-    expect(outcome.status).toBe('succeeded');
+    expect(outcome.outcome.status).toBe('succeeded');
     for (let i = 0; i < 40 && !traces.length; i++) await sleep(25);
     expect(traces).toEqual([
       expect.objectContaining({ runId: 'run_1', title: 'Abrir la sede', status: 'succeeded' }),
@@ -149,7 +142,6 @@ describe('documents.create after research', () => {
     const created: string[] = [];
     const linkedTo: (string | undefined)[] = [];
     const procedures = options.procedures ?? [];
-    const ended: Record<string, unknown>[] = [];
     let run = 0;
     const bridge: BridgeTransport = {
       async call<M extends BridgeMethod>(method: M, params: unknown, options?: BridgeCallOptions) {
@@ -171,9 +163,6 @@ describe('documents.create after research', () => {
                 options?.signal?.addEventListener('abort', resolve, { once: true }),
               );
               return { events: [], ended: true };
-            case 'run.end':
-              ended.push((params as { outcome: Record<string, unknown> }).outcome);
-              return {};
             default:
               return {};
           }
@@ -189,7 +178,6 @@ describe('documents.create after research', () => {
       bridge,
       images: createImageStore(),
       imagesSupported: false,
-      detachAfterMs: 10_000,
       ...(options.withResearch === false
         ? {}
         : { research: { kind: 'web_research' as const, search } }),
@@ -218,7 +206,7 @@ ${body}
         isError: !!(result as { isError?: boolean }).isError,
       };
     };
-    return { engine, runTool, created, linkedTo, ended };
+    return { engine, runTool, created, linkedTo };
   }
 
   const CREATE = `return await api.documents.create('Contrato de préstamo', '# Contrato');`;
@@ -285,23 +273,6 @@ ${body}
     expect(linkedTo).toEqual(['p_7dec0dd256376396']);
   });
 
-  it("delivers a detached run's searches it didn't return with its outcome", async () => {
-    const { engine, ended } = setup();
-    const outcome = await engine.start(
-      {
-        source: `export async function main(api) { await api.search('préstamo'); return 'ok'; }`,
-      },
-      undefined,
-      { detach: true },
-    );
-    expect(outcome.status).toBe('detached');
-    for (let i = 0; i < 60 && !ended.length; i++) await sleep(50);
-    expect(ended).toEqual([
-      expect.objectContaining({ status: 'succeeded', searches: expect.stringContaining(FOUND) }),
-    ]);
-    expect(engine.researched()).toBe(true);
-  });
-
   it("can't be cut inside the module: slicing research gives it back whole", async () => {
     // Real runs wrote r.slice(0, 6000), research.slice(2800, 9000) and String(legal).slice(0, 1500).
     const { runTool } = setup({ withResearch: true });
@@ -328,18 +299,11 @@ ${body}
     });
   });
 
-  it('cuts what main returns at the one result limit, in the tool result and in the message', async () => {
-    const { runTool, engine, ended } = setup({ withResearch: false });
+  it('cuts what main returns at the one result limit', async () => {
+    const { runTool } = setup({ withResearch: false });
     const result = await runTool(`return 'x'.repeat(60_000);`);
     expect(result.text).toContain('… cut at 50000 characters: return less.');
     expect(result.text.length).toBeLessThan(50_100);
-    await engine.start(
-      { source: `export async function main(api) { return 'y'.repeat(60_000); }` },
-      undefined,
-      { detach: true },
-    );
-    for (let i = 0; i < 60 && !ended.length; i++) await sleep(50);
-    expect(String(ended[0]?.value).length).toBe(50_000);
   });
 });
 
@@ -392,7 +356,7 @@ describe('output.image', () => {
       },
     };
     const images = createImageStore();
-    const engine = new RunEngine({ bridge, images, imagesSupported: true, detachAfterMs: 10_000 });
+    const engine = new RunEngine({ bridge, images, imagesSupported: true });
     const tool = codemodeTool({ engine, images, imagesSupported: true, language: 'es' });
     return async (body: string) => {
       const result = await tool.execute(

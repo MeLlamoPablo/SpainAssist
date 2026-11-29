@@ -28,7 +28,7 @@ export function codemodeTool(options: CodemodeToolOptions): AnyToolDefinition {
     name: CODEMODE_TOOL_NAME,
     label: options.language === 'es' ? 'Ejecutar código' : 'Run code',
     description:
-      'Runs a JavaScript module exporting `async function main(api)` (see the Api declaration in the system prompt). Returns what main returns, or that the run waits for the user (its result then comes to you as a message).',
+      'Runs a JavaScript module exporting `async function main(api)` (see the Api declaration in the system prompt). Returns what main returns, once the run ends: a run that asks the user waits for their answer.',
     parameters: Type.Object({
       title: Type.Optional(
         Type.String({
@@ -82,20 +82,12 @@ function pretty(value: string): string {
   }
 }
 
-function renderOutcome(
+export function renderOutcome(
   outcome: EngineOutcome,
   options: Pick<CodemodeToolOptions, 'engine' | 'images' | 'imagesSupported'>,
 ): ToolResult {
-  const details = { runId: outcome.runId, status: outcome.status };
-  if (outcome.status === 'detached') {
-    // The run's id: the message with its result names it, and api.runs.cancel takes it.
-    const text = outcome.openUi.length
-      ? `Run ${outcome.runId} is waiting for the user (interface${outcome.openUi.length > 1 ? 's' : ''}: ${outcome.openUi.join(', ')}). It keeps running on its own; its result reaches you as a message when it ends. Don't wait or poll: end your turn now (or do other work).`
-      : `Run ${outcome.runId} is still running. It continues on its own; its result reaches you as a message when it ends.`;
-    return { content: [{ type: 'text', text }], details };
-  }
   const run = outcome.outcome;
-  if (!run) return errorResult('The run ended without an outcome.', details);
+  const details = { runId: outcome.runId, status: run.status };
   const parts: string[] = [];
   if (run.status === 'succeeded') {
     parts.push('Run succeeded.');

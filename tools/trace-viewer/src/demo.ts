@@ -297,16 +297,6 @@ export async function makeDemo(dir: string): Promise<string> {
     ],
     'toolUse',
   );
-  const ui = ops.find((o) => o.op === 'ui')!;
-  // The run detached when its interface opened: the call returned, the run went on.
-  toolResult(
-    agent,
-    ui.start + 30,
-    'call_a2',
-    'codemode',
-    'Run run_2 is waiting for the user (interface: elegir-hueco). It keeps running on its own; its result reaches you as a message when it ends.',
-    { runId: 'run_2', status: 'detached' },
-  );
   entry(agent, browserEnd + 20, {
     type: 'custom',
     customType: RUN_TRACE,
@@ -320,10 +310,13 @@ export async function makeDemo(dir: string): Promise<string> {
     },
   });
   const report = browserEnd + 60;
-  user(
+  toolResult(
     agent,
     report,
-    'Run run_2 ended: succeeded.\nResult: {"localizador":"C-7Q2K9","fecha":"martes 1 de diciembre a las 10:00","oficina":"Oficina de Documentación Centro"}',
+    'call_a2',
+    'codemode',
+    'Run succeeded.\n\nResult:\n{"localizador":"C-7Q2K9","fecha":"martes 1 de diciembre a las 10:00","oficina":"Oficina de Documentación Centro"}',
+    { runId: 'run_2', status: 'succeeded' },
   );
   assistant(
     agent,

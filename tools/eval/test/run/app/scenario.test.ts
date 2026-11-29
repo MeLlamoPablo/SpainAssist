@@ -135,16 +135,14 @@ browserSuite('the app of a run, end to end', () => {
 
     it('reports the complete result of the run, not the summary the app keeps', () => {
       const ends = stack.of('tool_end').filter((o) => o.tool === 'codemode');
-      // The call returned at once (the run waited for the user); its result came later.
-      expect(ends.map((o) => o.toolCallId)).toEqual([
-        'call_run',
-        expect.stringMatching(/^run-result-/),
-      ]);
-      expect(ends[0]?.text).toMatch(/^Run run_[a-f0-9]+ is waiting for the user/);
-      const result = ends[1]?.text ?? '';
-      expect(result).toMatch(/^\[Run run_[a-f0-9]+ \(Sacar tu vida laboral\) succeeded\]/);
+      // The call returned once the run ended: it waited for the user's answer.
+      expect(ends.map((o) => o.toolCallId)).toEqual(['call_run']);
+      const result = ends[0]?.text ?? '';
+      expect(result).toMatch(/^Run succeeded\./);
       expect(result).toContain('marco del idp');
-      expect(result).toContain('"saved":{"name":"Informe de prueba.pdf"}');
+      expect(JSON.parse(result.split('\n\n')[1]?.replace(/^Result:\n/, '') ?? '{}')).toMatchObject({
+        saved: { name: 'Informe de prueba.pdf' },
+      });
       expect(result).not.toContain(documentId);
 
       // Every tool call of a model that started also ended, with its own id; steps have no end.
@@ -155,12 +153,10 @@ browserSuite('the app of a run, end to end', () => {
         .sort();
       const ended = stack
         .of('tool_end')
-        .filter((o) => !o.toolCallId.startsWith('run-result-'))
         .map((o) => `${o.agent}:${o.toolCallId}`)
         .sort();
       expect(ended).toEqual(started);
       for (const end of stack.of('tool_end')) {
-        if (end.toolCallId.startsWith('run-result-')) continue;
         const start = stack
           .of('tool_start')
           .find((o) => o.toolCallId === end.toolCallId && o.agent === end.agent);
@@ -173,8 +169,6 @@ browserSuite('the app of a run, end to end', () => {
       const messages = stack.of('assistant_message');
       expect(messages.map((m) => [m.agent, m.text])).toEqual([
         ['assistant', 'Empiezo con tu vida laboral.'],
-        ['procedure', 'Le he preguntado al usuario; sigo en cuanto conteste.'],
-        ['assistant', 'Sigo con tu vida laboral.'],
         ['procedure', 'Hecho: el informe está guardado ("Informe de prueba.pdf").'],
         // The coordinator linked it by name; the host keeps the link by id.
         ['assistant', `Listo, ya está guardada.\n[Vida laboral](sa:document/${documentId})`],

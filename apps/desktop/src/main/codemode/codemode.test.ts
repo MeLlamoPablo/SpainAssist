@@ -7,7 +7,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AGENT_REPORT_PREFIX, RESULT_CHARS, RUN_RESULT_PREFIX } from '@sa/agent';
+import { AGENT_REPORT_PREFIX } from '@sa/agent';
 import {
   ASSISTANT_AGENT_ID,
   PROCEDURE_HEADER,
@@ -168,7 +168,7 @@ describe('the coordinator', () => {
 });
 
 describe('a run', () => {
-  it('creates its procedure by key, shows an interface, gets the user’s answer and hands the result to its agent', async () => {
+  it('creates its procedure by key, shows an interface, gets the user’s answer and ends', async () => {
     const { app, agentLib, events } = await open();
     const { agentId, token } = await anAgent(app, agentLib);
 
@@ -276,21 +276,9 @@ describe('a run', () => {
     });
     expect(update.result).toMatchObject({ version: 2, status: 'done' });
 
-    const followUps = () => received(clientOf(agentLib, agentId));
     expect(
-      (
-        await call(app, token, 'run.end', {
-          runId,
-          outcome: { status: 'succeeded', value: '"no-exempt"' },
-          deliver: true,
-        })
-      ).ok,
+      (await call(app, token, 'run.end', { runId, outcome: { status: 'succeeded' } })).ok,
     ).toBe(true);
-    await vi.waitFor(() =>
-      expect(
-        followUps().some((t) => t.startsWith(`${RUN_RESULT_PREFIX} ${runId} (Renta) succeeded]`)),
-      ).toBe(true),
-    );
     expect((await app.invoke('codemode.state')).runs).toEqual([]);
 
     // The agent's next run gets its state: the memoized value and the closed interface's answer.
@@ -649,46 +637,31 @@ describe('agents', () => {
     expect((await agent())?.since).not.toBe(before);
   });
 
-  it('work while a run goes on after their turn ended, until its result wakes them', async () => {
+  it('wait for the user while a run of their open turn shows an interface, then work again', async () => {
     const { app, agentLib } = await open();
-    const orchestrator = app.services.tokens.issue(ASSISTANT_AGENT_ID);
-    const { result } = await call(app, orchestrator, 'agents.start', {
-      status: 'Revisando el pago…',
-      brief: 'Pide la devolución de la tasa',
-    });
-    const agentId = result.agentId as string;
-    const token = await tokenFor(app, agentLib, agentId);
-    const client = clientOf(agentLib, agentId);
+    const { agentId, token } = await anAgent(app, agentLib);
     const agent = async () =>
       (await app.invoke('codemode.state')).agents.find((a) => a.id === agentId);
-    const seen: string[] = [];
-    app.on((e) => {
-      if (e.type === 'codemode.agent' && e.agent.id === agentId) seen.push(e.agent.activity);
-    });
-    client?.emit({ type: 'run_start' });
+    clientOf(agentLib, agentId)?.emit({ type: 'run_start' });
     const { result: run } = await call(app, token, 'run.begin', { source: 's' });
-    const since = (await agent())?.since;
-    expect(since).toBeDefined();
+    expect((await agent())?.activity).toBe('working');
 
-    // The codemode call returned "still running": the turn ends, the run works on.
-    client?.emit({ type: 'run_end' });
-    await vi.waitFor(() =>
-      expect(
-        received(clientOf(agentLib, ASSISTANT_AGENT_ID)).some((t) =>
-          t.startsWith(`${AGENT_REPORT_PREFIX} ${agentId}`),
-        ),
-      ).toBe(true),
-    );
-    expect(await agent()).toMatchObject({ activity: 'working', since });
-
-    // Its result wakes the agent: it works on, on the same timer.
-    await call(app, token, 'run.end', {
+    // The codemode call stays open while the user answers: the turn does not end.
+    await call(app, token, 'run.ui', {
       runId: run.runId,
-      outcome: { status: 'succeeded', value: '{}' },
-      deliver: true,
+      action: 'open',
+      key: 'income',
+      rev: 1,
+      tree: FORM,
     });
-    expect(await agent()).toMatchObject({ activity: 'working', since });
-    expect(seen).not.toContain('idle');
+    expect((await agent())?.activity).toBe('waiting_user');
+    await call(app, token, 'run.ui', {
+      runId: run.runId,
+      action: 'close',
+      key: 'income',
+      result: {},
+    });
+    expect((await agent())?.activity).toBe('working');
   });
 
   it('show the status the agent sets, or the one the coordinator gives when it resumes it', async () => {
@@ -814,6 +787,8 @@ describe('resuming', () => {
       [a.result.runId, 'waiting_user', 1],
     ]);
     expect(second.app.services.codemode?.runs.get(b.result.runId)?.status).toBe('interrupted');
+    // The agent's process starts with the app: its host runs the waiting run again.
+    await vi.waitFor(() => expect(clientOf(second.agentLib, agentId)?.started).toBe(true));
     // Its agent hears about the interrupted one with its next message.
     await call(second.app, second.app.services.tokens.issue(ASSISTANT_AGENT_ID), 'agents.message', {
       agentId,
@@ -830,9 +805,10 @@ describe('resuming', () => {
     expect(second.app.services.codemode?.runs.get(b.result.runId)).toBeUndefined();
   });
 
-  it('tells an agent which of its interfaces are still open when a message may answer them', async () => {
+  it('withdraws the interfaces an agent shows when a message for it arrives, so that it reads it now', async () => {
     const { app, agentLib } = await open();
     const { agentId, token } = await anAgent(app, agentLib);
+    clientOf(agentLib, agentId)?.emit({ type: 'run_start' });
     const a = await call(app, token, 'run.begin', { source: 's' });
     await call(app, token, 'run.ui', {
       runId: a.result.runId,
@@ -841,25 +817,22 @@ describe('resuming', () => {
       rev: 1,
       tree: FORM,
     });
-    const other = await call(app, token, 'run.begin', { source: 's' });
     await call(app, app.services.tokens.issue(ASSISTANT_AGENT_ID), 'agents.message', {
       agentId,
       message: 'El número está en el PDF adjunto',
     });
-    await vi.waitFor(() =>
-      expect(
-        received(clientOf(agentLib, agentId)).find((t) => t.includes('El número está en el PDF')),
-      ).toContain(
-        `[Your interfaces the user still sees (if this message answers one or makes it obsolete, cancel its run with api.runs.cancel and continue with the answer): ${a.result.runId}: "numero"]`,
-      ),
-    );
-    const message = received(clientOf(agentLib, agentId)).find((t) => t.includes('PDF adjunto'));
-    expect(message).not.toContain(other.result.runId);
+    // It steers the open turn (a follow-up would wait for the user's answer).
+    expect(clientOf(agentLib, agentId)?.steers.some((t) => t.includes('PDF adjunto'))).toBe(true);
+    expect((await app.invoke('codemode.state')).runs).toEqual([]);
+    // The run's host hears that it ended, which ends the agent's codemode call.
+    expect(
+      (await call(app, token, 'run.events', { runId: a.result.runId, after: 0 })).result,
+    ).toEqual({ events: [], ended: true });
   });
 });
 
 describe('stale runs (found by the protocol model checker)', () => {
-  it('ends a run that stopped reaching main: a running one is interrupted and its agent told', async () => {
+  it('ends a run that stopped reaching main, and its host hears it', async () => {
     let now = Date.parse('2026-11-08T10:00:00Z');
     const { app, agentLib } = await open({ clock: () => new Date(now) });
     const { result: agent } = await call(
@@ -878,28 +851,19 @@ describe('stale runs (found by the protocol model checker)', () => {
     expect(app.services.codemode?.runs.get(result.runId)?.status).toBe('running');
     now += 30_000;
     app.services.codemode?.runs.sweep();
-    // Told now, so its record goes (nothing to note later).
     expect(app.services.codemode?.runs.get(result.runId)).toBeUndefined();
-    await vi.waitFor(() =>
-      expect(
-        received(clientOf(agentLib, agent.agentId)).some((t) =>
-          t.startsWith(`${RUN_RESULT_PREFIX} ${result.runId} (Buscar cita) interrupted]`),
-        ),
-      ).toBe(true),
-    );
-    // Its host, if it was still there, hears that the run is gone and stops it.
+    // Its host, if it was still there, hears that the run is gone and stops it: the agent reads
+    // that as the outcome of its codemode call.
     expect(
       (await call(app, token, 'run.events', { runId: result.runId, after: 0 })).error?.code,
     ).toBe('not_found');
   });
 
-  it('keeps a waiting run on screen and hands what the user did to the one that resumes it', async () => {
+  it('withdraws the interfaces of a waiting run that stopped reaching main', async () => {
     let now = Date.parse('2026-11-08T10:00:00Z');
     const { app, agentLib } = await open({ clock: () => new Date(now) });
-    const { agentId, token } = await anAgent(app, agentLib);
-    const begun = await call(app, token, 'run.begin', { source: 's' });
-    expect(begun.error).toBeUndefined();
-    const { result } = begun;
+    const { token } = await anAgent(app, agentLib);
+    const { result } = await call(app, token, 'run.begin', { source: 's' });
     await call(app, token, 'run.ui', {
       runId: result.runId,
       action: 'open',
@@ -907,34 +871,12 @@ describe('stale runs (found by the protocol model checker)', () => {
       rev: 1,
       tree: FORM,
     });
-    expect(
-      await app.invoke('codemode.uiEvent', result.runId, 'income', {
-        handler: 'r.0:Income/1#onClick',
-        rev: 1,
-      }),
-    ).toBe(true);
     now += 120_000;
     app.services.codemode?.runs.sweep();
-    expect((await app.invoke('codemode.state')).runs[0]).toMatchObject({
-      id: result.runId,
-      status: 'waiting_user',
-      attached: false,
-    });
-    // What the user did wakes its agent, whose host resumes it.
-    const fresh = await tokenFor(app, agentLib, agentId);
+    expect((await app.invoke('codemode.state')).runs).toEqual([]);
     expect(
-      (await call(app, fresh, 'run.resumable', {})).result.runs.map(
-        (r: { runId: string }) => r.runId,
-      ),
-    ).toEqual([result.runId]);
-    const resumed = await call(app, fresh, 'run.begin', { runId: result.runId, source: 's' });
-    const polled = await call(app, fresh, 'run.events', {
-      runId: resumed.result.runId,
-      after: 0,
-    });
-    expect(polled.result.events).toEqual([
-      { seq: 1, key: 'income', event: { handler: 'r.0:Income/1#onClick', rev: 1 } },
-    ]);
+      (await call(app, token, 'run.events', { runId: result.runId, after: 0 })).error?.code,
+    ).toBe('not_found');
   });
 
   it('never ends a run whose host is polling, however long it waits', async () => {
@@ -1056,156 +998,5 @@ describe('an interface the app could not draw', () => {
     // Its host resumes it: the replay presents the interface again and hears what fails then.
     expect(app.services.codemode?.runs.get(result.runId)?.status).toBe('waiting_user');
     await vi.waitFor(() => expect(clients()).toBe(before + 1));
-  });
-});
-
-describe('a run the user dismisses', () => {
-  it('is reported to its agent when its run ends, with the reason', async () => {
-    const { app, agentLib } = await open();
-    const { result: agent } = await call(
-      app,
-      app.services.tokens.issue(ASSISTANT_AGENT_ID),
-      'agents.start',
-      { status: 'DNI', brief: 'b' },
-    );
-    const token = await tokenFor(app, agentLib, agent.agentId);
-    const { result } = await call(app, token, 'run.begin', {
-      title: 'Buscar cita',
-      source: 's',
-    });
-    await call(app, token, 'run.ui', {
-      runId: result.runId,
-      action: 'open',
-      key: 'k',
-      rev: 1,
-      tree: FORM,
-    });
-
-    await app.services.codemode?.runs.cancel(result.runId, 'The user dismissed it');
-    // Its host hears that the run ended, cancels it and reports the end (the agent's codemode
-    // call had returned when the interface opened).
-    expect(
-      (await call(app, token, 'run.events', { runId: result.runId, after: 0 })).result,
-    ).toEqual({ events: [], ended: true });
-    const end = await call(app, token, 'run.end', {
-      runId: result.runId,
-      outcome: { status: 'cancelled', error: 'Cancelled from the app' },
-      deliver: true,
-    });
-    expect(end.ok).toBe(true);
-    await vi.waitFor(() =>
-      expect(
-        received(clientOf(agentLib, agent.agentId)).some((t) =>
-          t.startsWith(
-            `${RUN_RESULT_PREFIX} ${result.runId} (Buscar cita) cancelled]\nCancelled: The user dismissed it.`,
-          ),
-        ),
-      ).toBe(true),
-    );
-  });
-
-  it('is reported to its agent at once when no process runs it', async () => {
-    let now = Date.parse('2026-11-08T10:00:00Z');
-    const { app, agentLib } = await open({ clock: () => new Date(now) });
-    const { result: agent } = await call(
-      app,
-      app.services.tokens.issue(ASSISTANT_AGENT_ID),
-      'agents.start',
-      { status: 'DNI', brief: 'b' },
-    );
-    const token = await tokenFor(app, agentLib, agent.agentId);
-    const { result } = await call(app, token, 'run.begin', { source: 's' });
-    await call(app, token, 'run.ui', {
-      runId: result.runId,
-      action: 'open',
-      key: 'k',
-      rev: 1,
-      tree: FORM,
-    });
-    // Its run stops reaching main: the interface waits on screen with no run.
-    now += 120_000;
-    app.services.codemode?.runs.sweep();
-    expect(app.services.codemode?.runs.get(result.runId)?.status).toBe('waiting_user');
-
-    await app.services.codemode?.runs.cancel(result.runId, 'The user dismissed it');
-    await vi.waitFor(() =>
-      expect(
-        received(clientOf(agentLib, agent.agentId)).some((t) =>
-          t.startsWith(`${RUN_RESULT_PREFIX} ${result.runId} cancelled]`),
-        ),
-      ).toBe(true),
-    );
-  });
-
-  it('is not reported back to an agent that cancelled its own run', async () => {
-    const { app, agentLib } = await open();
-    const { result: agent } = await call(
-      app,
-      app.services.tokens.issue(ASSISTANT_AGENT_ID),
-      'agents.start',
-      { status: 'DNI', brief: 'b' },
-    );
-    const token = await tokenFor(app, agentLib, agent.agentId);
-    const { result } = await call(app, token, 'run.begin', { source: 's' });
-    expect((await call(app, token, 'run.cancel', { runId: result.runId })).ok).toBe(true);
-    const end = await call(app, token, 'run.end', {
-      runId: result.runId,
-      outcome: { status: 'cancelled' },
-      deliver: true,
-    });
-    expect(end.ok).toBe(true);
-    expect(
-      received(clientOf(agentLib, agent.agentId)).some((t) =>
-        t.includes(`${result.runId} cancelled]`),
-      ),
-    ).toBe(false);
-  });
-});
-
-describe('a run outcome delivered later', () => {
-  it('carries the run’s logs, with the notes the user left', async () => {
-    const { app, agentLib } = await open();
-    const orchestrator = app.services.tokens.issue(ASSISTANT_AGENT_ID);
-    const { result: agent } = await call(app, orchestrator, 'agents.start', {
-      status: 'DNI',
-      brief: 'b',
-    });
-    const token = await tokenFor(app, agentLib, agent.agentId);
-    const { result } = await call(app, token, 'run.begin', { source: 's' });
-    await call(app, token, 'run.end', {
-      runId: result.runId,
-      outcome: {
-        status: 'succeeded',
-        value: '{"captcha":false}',
-        logs: '[user] On "Escribe el código" the user noted: X7K2',
-        searches: "Searches main didn't return (read them):\n\n### api.search: q\nModelo 600",
-      },
-      deliver: true,
-    });
-    await vi.waitFor(() =>
-      expect(received(clientOf(agentLib, agent.agentId))).toContainEqual(
-        expect.stringContaining(
-          'Result:\n{"captcha":false}\n\nLogs:\n[user] On "Escribe el código" the user noted: X7K2\n\nSearches main didn\'t return (read them):\n\n### api.search: q\nModelo 600',
-        ),
-      ),
-    );
-  });
-
-  it('shows the value up to the one result limit, the same as the tool result', async () => {
-    const { app, agentLib } = await open();
-    const { token } = await anAgent(app, agentLib);
-    const { result } = await call(app, token, 'run.begin', { source: 's' });
-    // A real run returned { answer, research, feedback } and a 4,000-character clip cut 60% of
-    // the research; the host sends at most RESULT_CHARS, and the message shows them all.
-    const value = JSON.stringify({ research: 'x'.repeat(RESULT_CHARS - 100) });
-    await call(app, token, 'run.end', {
-      runId: result.runId,
-      outcome: { status: 'succeeded', value },
-      deliver: true,
-    });
-    const agentId = (await app.invoke('codemode.state')).agents[0]?.id ?? '';
-    await vi.waitFor(() =>
-      expect(received(clientOf(agentLib, agentId)).some((t) => t.includes(value))).toBe(true),
-    );
   });
 });

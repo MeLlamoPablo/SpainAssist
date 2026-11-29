@@ -55,7 +55,7 @@ export interface RunSpec {
 
 /**
  * The agent runs one module on its first message and reports `report` once it ended (in its
- * `codemode` call, or later as a `[Run …]` message after it waited for the user).
+ * `codemode` call, or as a `[Run …]` message when the app restarted while it waited for the user).
  */
 export function agentRules(spec: RunSpec, report: string): RuleSpec[] {
   const ended = '\\[Run ';
@@ -67,10 +67,6 @@ export function agentRules(spec: RunSpec, report: string): RuleSpec[] {
     {
       when: { hasTool: AGENT, lastUser: ended },
       reply: { text: 'El flujo no terminó bien.' },
-    },
-    {
-      when: { hasTool: AGENT, lastTool: 'codemode', lastToolResult: 'waiting for the user' },
-      reply: { text: 'Le he dejado una pregunta.' },
     },
     {
       when: { hasTool: AGENT, lastTool: 'codemode', lastToolResult: 'succeeded' },

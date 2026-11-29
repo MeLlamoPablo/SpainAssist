@@ -126,11 +126,15 @@ describe('a form answered by the simulated user', () => {
   });
 
   it('gives the run the answer, and the agent can read it back', () => {
-    const result = stack.of('tool_end').find((o) => o.toolCallId.startsWith('run-result-'));
-    expect(result?.text).toMatch(/^\[Run run_[a-f0-9]+ succeeded\]/);
-    expect(result?.text).toContain(`"dni":"${DNI}"`);
-    expect(result?.text).toContain('"saved":["dniNumber"]');
-    expect(result?.text).toMatch(/"key":"dniNumber"[^}]*"value":"53918274H"/);
+    const result = stack.of('tool_end').find((o) => o.tool === 'codemode');
+    expect(result?.text).toMatch(/^Run succeeded\./);
+    expect(
+      JSON.parse(result?.text.replace(/^Run succeeded\.\n\nResult:\n/, '') ?? '{}'),
+    ).toMatchObject({
+      dni: DNI,
+      saved: { saved: ['dniNumber'] },
+      read: [{ key: 'dniNumber', value: DNI }],
+    });
   });
 
   it('answers through the app once, as a structured answer', () => {

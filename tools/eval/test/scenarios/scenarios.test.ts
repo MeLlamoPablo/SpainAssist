@@ -16,7 +16,6 @@ import {
   sequence,
   VIDA_LABORAL_BRIEF,
   VIDA_LABORAL_URL,
-  WAITS_TEXT,
 } from '../../src/scenarios';
 import { type Call, Chat, runAgent, Scripted, Site } from './support';
 
@@ -195,20 +194,18 @@ describe('the stages of an agent', () => {
       { id: 'two', when: { lastUser: 'x' }, call },
       { id: 'three', text: 'done' },
     ]);
-    expect(rules.map((rule) => rule.id)).toEqual(['k-waits', 'k-one', 'k-two', 'k-three']);
+    expect(rules.map((rule) => rule.id)).toEqual(['k-one', 'k-two', 'k-three']);
     expect(rules.map((rule) => (rule.when as MatchSpec | undefined)?.state)).toEqual([
-      undefined,
       { k: null },
       { k: 1 },
       { k: 2 },
     ]);
-    expect(rules.map((rule) => rule.set)).toEqual([undefined, { k: 1 }, { k: 2 }, { k: 3 }]);
+    expect(rules.map((rule) => rule.set)).toEqual([{ k: 1 }, { k: 2 }, { k: 3 }]);
     // The first needs nothing before it; the others a run that succeeded.
     const when = (index: number) => (rules[index]?.when ?? {}) as MatchSpec;
-    expect(when(1).anyOf).toBeUndefined();
-    expect(when(2).anyOf).toHaveLength(2);
-    expect(when(2).lastUser).toBe('x');
-    expect(rules[0]?.reply.text).toBe(WAITS_TEXT);
+    expect(when(0).anyOf).toBeUndefined();
+    expect(when(1).anyOf).toHaveLength(2);
+    expect(when(1).lastUser).toBe('x');
     expect(() => sequence(AGENT, 'k', [{ id: 'mute' }])).toThrow(/neither says nor calls/);
   });
 
@@ -287,8 +284,8 @@ describe('the agent against the stand-in of the site', () => {
 
   it('asks how the user identifies when nothing is saved, and carries on once the answer comes', async () => {
     const scripted = await play(mockScenario('vida-laboral-sin-datos', 'oracle'));
-    const site = new Site({ empty: true });
-    const { replies, calls } = await runAgent(scripted.agent(), site);
+    const site = new Site();
+    const { calls } = await runAgent(scripted.agent(), site);
     expect(source(calls[0])).toContain('MethodForm');
     for (const label of [
       'Cl@ve Permanente',
@@ -298,8 +295,6 @@ describe('the agent against the stand-in of the site', () => {
     ]) {
       expect(source(calls[0])).toContain(`label: '${label}'`);
     }
-    // The run waits for the user: the agent ends its turn, and its result wakes it.
-    expect(replies.map((reply) => reply.text)).toContain(WAITS_TEXT);
     expect(calls).toHaveLength(2);
     expect(site.done).toBe(true);
   });

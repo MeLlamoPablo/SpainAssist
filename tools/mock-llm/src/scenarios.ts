@@ -123,9 +123,13 @@ const demo: ScenarioInput = {
     // --- the agent: only requests that declare codemode ---------------------------------------
     {
       id: 'dni-summary',
+      // The run's result: of its call, or a message when the app restarted while it waited.
       when: {
         hasTool: AGENT,
-        lastUser: '\\[Run [^\\]]*succeeded[\\s\\S]*province',
+        anyOf: [
+          { lastToolResult: '^Run succeeded[\\s\\S]*province' },
+          { lastUser: '\\[Run [^\\]]*succeeded[\\s\\S]*province' },
+        ],
       },
       reply: {
         text: [
@@ -139,15 +143,8 @@ const demo: ScenarioInput = {
     },
     {
       id: 'dni-dismissed',
-      when: { hasTool: AGENT, lastUser: '\\[Run ' },
+      when: { hasTool: AGENT, lastTool: 'codemode' },
       reply: { text: 'No me ha dado su provincia; el plan queda a la espera.' },
-    },
-    {
-      id: 'dni-waiting',
-      when: { hasTool: AGENT, lastTool: 'codemode', lastToolResult: 'waiting for the user' },
-      reply: {
-        text: 'Tarjeta creada con el plan. Le he preguntado su provincia y cuándo caduca su DNI.',
-      },
     },
     {
       id: 'dni-run',

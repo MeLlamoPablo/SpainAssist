@@ -4,11 +4,11 @@ import type { Api, Model } from '@earendil-works/pi-ai';
 import { BRIDGE_ENV, DEFAULT_THINKING_LEVEL, setExtraTrustedHosts } from '@sa/shared';
 import { BridgeClient } from '../bridge/client';
 import { buildDeclarations } from '../codemode/declarations';
-import { RunEngine } from '../codemode/engine';
+import { type EngineOutcome, RunEngine } from '../codemode/engine';
 import { createImageStore } from '../codemode/host-ops';
-import { codemodeTool } from '../codemode/tool';
+import { codemodeTool, renderOutcome } from '../codemode/tool';
 import { parseHostConfig } from '../config';
-import { buildCodemodePrompt } from '../prompt/codemode';
+import { buildCodemodePrompt, RUN_RESULT_PREFIX } from '../prompt/codemode';
 import { buildCoordinatorPrompt } from '../prompt/coordinator';
 import { parseLiteLLMSpendHeaders } from '../providers/services';
 import { createChatGPTResearchTool } from '../research/chatgpt-research';
@@ -153,7 +153,7 @@ export async function runHost(
       }),
     );
   }
-  let engine: RunEngine | undefined;
+  let resume: (() => Promise<void>) | undefined;
   if (codemode) {
     // Codemode: research, fetch and every other capability become the run's API; the
     // model's only tool is `codemode` (docs/codemode.md).
@@ -162,7 +162,7 @@ export async function runHost(
       wrappedResearch.find((t) => t.name === WEB_RESEARCH_TOOL_NAME) ??
       wrappedResearch.find((t) => t.name === EXA_TOOL_NAMES[0]);
     const images = createImageStore();
-    engine = new RunEngine({
+    const engine = new RunEngine({
       bridge,
       images,
       imagesSupported,
@@ -179,11 +179,25 @@ export async function runHost(
       ...(hooks.egress?.fetch ? { fetchImpl: hooks.egress.fetch } : {}),
       ...(hooks.egress?.resolveHost ? { resolveHost: hooks.egress.resolveHost } : {}),
       ...(hooks.egress?.onBlocked ? { onBlocked: hooks.egress.onBlocked } : {}),
-      detachAfterMs: 2 * 60_000,
       researchLog: sessionResearchLog(() => sessionManager),
       onRunTrace: sessionRunTrace(() => sessionManager),
     });
     tools.push(codemodeTool({ engine, images, imagesSupported, language: config.language }));
+    // A run that waited for the user when this agent's process ended runs again. Its codemode
+    // call ended with that process, so the agent reads its outcome as a message.
+    const report = (outcome: EngineOutcome) => {
+      const [result] = renderOutcome(outcome, { engine, images, imagesSupported: false }).content;
+      const title = outcome.title ? ` (${outcome.title})` : '';
+      runtime.session
+        .prompt(
+          `${RUN_RESULT_PREFIX} ${outcome.runId}${title} ${outcome.outcome.status}]\nThe app restarted while this run waited for the user, so its codemode call got no result. It ran again:\n${result?.type === 'text' ? result.text : ''}`,
+          { streamingBehavior: 'followUp' },
+        )
+        .catch((err: unknown) =>
+          hostLog('warn', `outcome of ${outcome.runId} not told: ${String(err)}`),
+        );
+    };
+    resume = () => engine.resume(report);
   }
   const declarations = codemode
     ? buildDeclarations({
@@ -304,12 +318,11 @@ export async function runHost(
     'info',
     `ready: ${config.role}, ${model.provider}/${model.id}, ${agentTools.length} tools, web research ${research ?? 'off'}`,
   );
-  // Codemode: runs that waited for the user resume in this process (their state is in the app).
-  // In the background: their outcomes reach the agent as messages through the app.
-  if (engine) {
-    const resumer = engine;
-    setTimeout(() => resumer.startResuming(), 0);
-  }
+  if (resume)
+    setTimeout(
+      () => void resume().catch((err) => hostLog('warn', `could not resume runs: ${String(err)}`)),
+      0,
+    );
   await pi.runRpcMode(runtime);
 }
 

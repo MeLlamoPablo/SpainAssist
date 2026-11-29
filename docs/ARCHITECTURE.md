@@ -112,9 +112,9 @@ ends, the coordinator gets a short report and tells the user in a sentence or tw
 ### Runs
 An agent writes a module (`export async function main(api)`); main stores its memoized steps and
 the state of the interfaces it shows (per agent, shared by all its runs), the agent's host
-executes it and long-polls the user's events. The agent's turn ends while the user answers; the
-run continues by itself and its outcome reaches the agent as a message. After a restart, an
-interface stays on screen and the run resumes from the agent's state when the user acts on it. The
+executes it and long-polls the user's events. The agent's `codemode` call, and so its turn, stays
+open while the user answers. After a restart, an interface stays on screen and the app starts its
+agent, whose host runs the module again from the agent's state. The
 protocol is model-checked (`packages/agent/test/codemode-protocol.test.ts`). Details, decisions and
 measurements: [codemode.md](codemode.md).
 
@@ -133,7 +133,7 @@ appointment slots, document pickers), plus native prompts for confirmations, man
 credential requests and phone calls. All of them show above the procedure cards ("Para ti"), not
 tied to any procedure; what agents are doing shows in a meter apart from the cards
 ([codemode.md](codemode.md), "UI redesign"). Questions never block the chat. After a restart an
-interface comes back with what the user typed and its run resumes from its state; a pending
+interface comes back with what the user typed and its run runs again from its state; a pending
 native prompt is cancelled (its run hears it was interrupted).
 - **Map choices**: the run gives addresses, main geocodes them through the maps server, and
   the user picks one. Mapbox results are never stored or sent to the agent: only the chosen value

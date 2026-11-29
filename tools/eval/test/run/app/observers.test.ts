@@ -685,8 +685,6 @@ describe('the leak check', () => {
 });
 
 describe('runs', () => {
-  const agent: AgentIdentity = { ...procedure, agentKey: 'procedure-a_00000000000000bb' };
-
   it('makes an agent’s bridge calls tool starts named by their method', () => {
     r.observers.bridgeCall({
       method: 'browser.loginClave',
@@ -747,20 +745,6 @@ describe('runs', () => {
       });
     }
     expect(r.observed).toEqual([]);
-  });
-
-  it('makes a run result that reaches its agent that agent’s tool result', () => {
-    r.observers.agentMessage(agent, 'Sigue, por favor.');
-    r.observers.agentMessage(agent, '[Run run_1 succeeded]\nResult:\n{"ok":true}');
-    expect(r.observed).toMatchObject([
-      {
-        type: 'tool_end',
-        agent: 'procedure',
-        tool: 'codemode',
-        isError: false,
-        text: '[Run run_1 succeeded]\nResult:\n{"ok":true}',
-      },
-    ]);
   });
 
   it('announces an interface as a prompt and counts it', () => {

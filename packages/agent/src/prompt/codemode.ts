@@ -15,7 +15,7 @@ import {
 
 /** Marks the messages the app sends to the coordinator when an agent ends a run. */
 export const AGENT_REPORT_PREFIX = '[Report from agent';
-/** Marks a run's outcome the app delivers after the codemode call returned. */
+/** Marks the outcome of a run that outlived its codemode call (the app restarted while it waited). */
 export const RUN_RESULT_PREFIX = '[Run';
 
 export interface CodemodePromptOptions {
@@ -41,8 +41,6 @@ const runs = (l: ByLanguage) => `# Runs: how you act
 - The user should never wait for you: when you will surely need their input, present the interface right away, in parallel with the research it doesn't depend on, and let the run continue once they answer.
 - Never ask what research, the vault or the conversation can answer. A question research might settle waits for it: ask only if the result leaves it open. Read vague words the way people mean them: ${l('"el 29N"', '"the 29th"')} is the election research finds on that date, not a question back; say what you understood instead of asking to confirm it.
 - api.state and the interfaces' keys are yours, shared by all your runs and kept across them: wrap every step you don't want repeated in api.state.memo (searches, extractions, submissions); closed interfaces keep their answers. When a run fails, fix the module and run it again: what was done stays done. Never reuse a key for something else, not even in a run that goes on while another waits.
-- A run that waits for the user returns at once: its result comes to you later as a message starting with "${RUN_RESULT_PREFIX}". Don't wait or poll; end your turn.
-- The user may answer an open interface another way (in a message, by attaching a document). Never leave it up then: cancel its run (api.runs.cancel) and continue with that answer. Messages list the interfaces still open.
 - Errors are data: catch CodemodeError where a fallback exists; code "user_rejected" means the user said no: never retry that action. "conflict" means something changed: re-read and adapt.
 - Interfaces: native components only (see the Api), extremely concise everyday words, everything you need in one interface, answers kept with useDurableState.
 - Keep each procedure current (api.procedures): early (title, status, first steps) and after every meaningful change. What goes in it:

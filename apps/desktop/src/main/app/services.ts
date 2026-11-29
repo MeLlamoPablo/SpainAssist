@@ -267,7 +267,6 @@ export async function createMainServices(deps: MainDeps): Promise<MainServices> 
     clock,
     placeLookup: (address, signal) => places.place(address, signal),
     onEnd: (end) => {
-      codemodeCoordinator.onCodemodeEnd(end);
       // Development capture mode: a run's end saves the capture of its agent's browsing.
       if (capture)
         for (const id of directory.get(end.agentId)?.procedures ?? [])
@@ -292,7 +291,6 @@ export async function createMainServices(deps: MainDeps): Promise<MainServices> 
       }
       return rejected;
     },
-    onStale: (run) => codemodeCoordinator.onStale(run),
   });
   await directory.init();
   await runs.init();
@@ -565,6 +563,7 @@ export async function createMainServices(deps: MainDeps): Promise<MainServices> 
     ...(deps.onBridgeCall ? { onCall: deps.onBridgeCall } : {}),
   });
   await bridge.listen();
+  codemodeCoordinator.resumeWaiting();
 
   const chat = new ChatService({
     conversation,

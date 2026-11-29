@@ -640,17 +640,6 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
         );
         return undefined;
       },
-      'runs.cancel': async (a, signal) => {
-        await bridge.call(
-          'run.cancel',
-          {
-            runId: str(a.runId, 'runId', 64),
-            ...(typeof a.reason === 'string' ? { reason: a.reason } : {}),
-          },
-          { signal },
-        );
-        return undefined;
-      },
       search: async (a, signal) => {
         if (!deps.research)
           throw new HostOpError(
