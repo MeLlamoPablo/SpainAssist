@@ -1,4 +1,5 @@
 import type { UiNode } from '@sa/shared';
+import type { IntlFiles } from '../../src/codemode/intl';
 import {
   CodeRun,
   type DurableState,
@@ -65,6 +66,7 @@ export function startRun(
     call?: HostOp;
     procedures?: string[];
     limits?: ConstructorParameters<typeof CodeRun>[0]['limits'];
+    intl?: IntlFiles;
   } = {},
 ): StartedRun {
   const store = options.store ?? new MemoryStore();
@@ -80,6 +82,7 @@ export function startRun(
       return { echo: op, args };
     },
     ...(options.limits ? { limits: options.limits } : {}),
+    ...(options.intl ? { intl: options.intl } : {}),
   });
   void run.start();
   return { run, store, calls, done: run.done };

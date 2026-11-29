@@ -16,7 +16,8 @@
  *   `extraResources` copies to `<resources>/chromium/`: every build bundles the agent's browser,
  *   and the app never downloads one (the Microsoft Store forbids it, policy 10.2.2).
  * - The agent host (`packages/agent/dist/host.js`) goes into app.asar as `agent-host/host.js`,
- *   next to the node_modules that hold its external imports (`dependencies`).
+ *   next to the node_modules that hold its external imports (`dependencies`), with `intl/`, the
+ *   files its sandbox's Intl is made of.
  * - Signing only happens when its environment variables are set. Without them, macOS builds are
  *   ad-hoc signed (no notarization: Gatekeeper warns once) and Windows builds are unsigned.
  * - Updates: `publish` points the app at this repo's GitHub Releases (electron-updater).
@@ -81,8 +82,10 @@ async function beforePack(context: AfterPackContext): Promise<void> {
         `for this one (${process.platform}-${process.arch}) only.`,
     );
   const projectDir = context.packager.projectDir;
-  if (!existsSync(path.join(projectDir, AGENT_HOST_DIR, 'host.js')))
-    throw new Error('The agent host is not built: run "corepack pnpm --filter @sa/agent build".');
+  // The host, and what its sandbox's Intl is made of (intl/stamp.json is written last).
+  for (const file of ['host.js', 'intl/stamp.json'])
+    if (!existsSync(path.join(projectDir, AGENT_HOST_DIR, file)))
+      throw new Error('The agent host is not built: run "corepack pnpm --filter @sa/agent build".');
   // A missing extraResources source is only a warning: never ship without the notices.
   if (!existsSync(path.join(projectDir, NOTICES)))
     throw new Error(`${NOTICES} is missing: package with the package* scripts, which write it.`);
@@ -142,7 +145,7 @@ const config: Configuration = {
     {
       from: AGENT_HOST_DIR,
       to: 'agent-host',
-      filter: ['host.js', 'host.js.LEGAL.txt', 'package.json'],
+      filter: ['host.js', 'host.js.LEGAL.txt', 'package.json', 'intl/**'],
     },
   ],
   extraResources: [

@@ -8,7 +8,7 @@ import {
   type QuickJSHandle,
   type QuickJSRuntime,
 } from 'quickjs-emscripten-core';
-import { INTL_SHIM, intlHost } from './intl';
+import { INTL_SHIM, type IntlFiles, intlHost } from './intl';
 import { KERNEL } from './kernel';
 import { transformError, transformModule } from './transform';
 
@@ -74,6 +74,8 @@ export interface RunOptions {
   onLog?: (line: string) => void;
   /** Open interfaces changed (a run with open interfaces is waiting for the user). */
   onUiChange?: (open: string[]) => void;
+  /** What the module's `Intl` is made of. Without it the module has QuickJS's own: none. */
+  intl?: IntlFiles;
   limits?: Partial<RunLimits>;
 }
 
@@ -237,13 +239,17 @@ export class CodeRun {
    * failed malloc returns 0 and the copy would overwrite the start of the heap.
    */
   private newString(context: QuickJSContext, text: string): QuickJSHandle {
+    this.checkRoom(text);
+    return context.newString(text);
+  }
+
+  private checkRoom(text: string): void {
     const size = this.memory?.buffer.byteLength ?? 0;
     const bytes = utf8Length(text) + text.length * 2;
     if (Math.max(size * 1.05, size + bytes) + HEAP_SLACK_BYTES > this.maxHeapBytes)
       throw new RangeError(
         `Out of memory (limit ${Math.round(this.limits.memoryBytes / (1024 * 1024))} MB)`,
       );
-    return context.newString(text);
   }
 
   private runJobs(): void {
@@ -299,10 +305,21 @@ export class CodeRun {
     this.runtime = runtime;
     this.context = context;
 
-    const intl = intlHost();
+    const intl =
+      this.options.intl &&
+      intlHost(this.options.intl, (source, name) => {
+        // The engine copies the source into its heap, as it does a string (see newString).
+        this.checkRoom(source);
+        context.unwrapResult(context.evalCode(source, name)).dispose();
+      });
     const fns: Record<string, (...args: QuickJSHandle[]) => QuickJSHandle | undefined> = {
       __hostCall: (op, args) => this.hostCall(context.getString(op), context.getString(args)),
-      __hostIntl: (request) => this.newString(context, intl(context.getString(request))),
+      ...(intl && {
+        __hostIntl: (part, locales) => {
+          intl(context.getString(part), context.getString(locales));
+          return undefined;
+        },
+      }),
       __hostEmit: (kind, json) => {
         this.hostEmit(context.getString(kind), context.getString(json));
         return undefined;
@@ -327,7 +344,8 @@ export class CodeRun {
     );
     context.setProp(context.global, '__boot', bootJson);
     bootJson.dispose();
-    this.enter(() => context.unwrapResult(context.evalCode(INTL_SHIM, 'intl.js')).dispose());
+    if (intl)
+      this.enter(() => context.unwrapResult(context.evalCode(INTL_SHIM, 'intl.js')).dispose());
     this.enter(() => context.unwrapResult(context.evalCode(KERNEL, 'kernel.js')).dispose());
     this.dispatchFn = context.getProp(context.global, '__sa_dispatch');
     this.imagesFn = context.getProp(context.global, '__sa_images');

@@ -34,3 +34,6 @@ writeFileSync(join(dist, 'package.json'), `${JSON.stringify({ type: 'module' }, 
 
 const bytes = Object.values(result.metafile.outputs).find((o) => o.entryPoint)?.bytes ?? 0;
 console.log(`built dist/host.js (${Math.round(bytes / 1024)} KiB)`);
+
+// What the sandbox's Intl is made of: the host reads it from dist/intl.
+await import('./build-intl.mjs');

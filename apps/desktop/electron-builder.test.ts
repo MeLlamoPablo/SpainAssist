@@ -70,7 +70,10 @@ describe('electron-builder config', () => {
   it('ships the agent host with the packages it imports at runtime', async () => {
     const files = (await loadConfig()).files as (string | FileSet)[];
     expect(files).toContainEqual(
-      expect.objectContaining({ to: 'agent-host', filter: expect.arrayContaining(['host.js']) }),
+      expect.objectContaining({
+        to: 'agent-host',
+        filter: expect.arrayContaining(['host.js', 'intl/**']),
+      }),
     );
     // Externals of packages/agent/scripts/build-host.mjs: they resolve from app.asar/node_modules.
     const agent = packageJson('../../packages/agent').dependencies;

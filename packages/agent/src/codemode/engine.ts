@@ -2,6 +2,7 @@ import type { BridgeResults, UiEvent, UiNode } from '@sa/shared';
 import { BridgeError, type BridgeTransport } from '../bridge/client';
 import { hostLog } from '../host/log';
 import { createHostOps, type HostOpsDeps, type ImageStore } from './host-ops';
+import { intlFiles } from './intl-files';
 import { CodeRun, type DurableStore, type RunOutcome } from './run';
 
 /**
@@ -199,6 +200,7 @@ interface LiveRun {
 export class RunEngine {
   private readonly live = new Map<string, LiveRun>();
   private researchedHere = false;
+  private readonly intl = intlFiles();
 
   constructor(private readonly deps: EngineDeps) {}
 
@@ -322,6 +324,7 @@ export class RunEngine {
       },
       // Out of the state operation that opened it: dispatch runs module code.
       onUiChange: () => setTimeout(() => live.flushWaiting?.(), 0),
+      intl: this.intl,
     });
     const live: LiveRun = {
       run,

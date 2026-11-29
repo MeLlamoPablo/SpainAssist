@@ -60,8 +60,10 @@ flowchart TB
   per run, the same sandbox `run_script` used, with a CPU slice limit instead of a wall-clock
   limit (a run may wait hours for the user). Main is the source of truth: every durable change
   goes to it before the run continues, so a run is only an executor. Model-written code never
-  runs in main. QuickJS has no `Intl`: the sandbox's `Intl` and `toLocale…` methods ask the
-  host's `Intl` (`packages/agent/src/codemode/intl.ts`), so the default locale and time zone are
+  runs in main. QuickJS has no `Intl`: the sandbox's `Intl` and `toLocale…` methods are the
+  FormatJS polyfills (`packages/agent/src/codemode/intl.ts`). A run loads from `dist/intl` only
+  the parts and the locales its module uses: the first date it formats costs about 0.4 s, the
+  first text it compares about 0.3 s and 25 MB of its heap. The default locale and time zone are
   the host's.
 - **State belongs to the agent** (since 2026-11-20; before, to a model-named "workflow", and two
   agents on the same task picked the same name and silently inherited each other's answers).

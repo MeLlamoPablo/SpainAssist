@@ -38,7 +38,7 @@ const scenario: ScenarioInput = {
           codemode(`const vault = await api.vault.read({ keys: ['addressProvince'] });
 const province = vault.personal[0].value;
 const approved = await api.user.confirm({ title: 'Pedir cita', message: 'Pido cita en ' + province });
-return { province, approved };`),
+return { province, approved, fee: new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(12) };`),
         ],
       },
     },
@@ -217,6 +217,8 @@ describe('agent host over RPC (integration)', () => {
     // What the model saw: our key, exactly our tools, exactly our prompt, no bridge secrets.
     const requests = llm.requests().filter((r) => r.path.endsWith('/chat/completions'));
     expect(requests).toHaveLength(2);
+    // The module had Intl: the host found dist/intl beside itself.
+    expect(JSON.stringify(requests[1]?.body)).toMatch(/12,00\s€/);
     for (const request of requests) {
       expect(request.headers.authorization).toBe('Bearer llm-key-from-bridge');
       expect(JSON.stringify(request.body)).not.toContain(bridge.token);
