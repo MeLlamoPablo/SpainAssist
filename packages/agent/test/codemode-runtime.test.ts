@@ -708,6 +708,32 @@ describe('codemode runtime', () => {
     ]);
   });
 
+  it('sends a locator inside a locator (has, and, frames) as a chain of its own', async () => {
+    const started = startRun(
+      `export async function main(api) {
+        const page = await api.browser.currentPage();
+        const card = page.getByRole('listitem').filter({ has: page.getByRole('img', { name: 'Ciudadano' }) });
+        await card.and(page.getByText('Particular')).count();
+        await page.frameLocator('iframe').getByRole('button').count();
+        try { await page.getByRole('combobox').selectOption({ index: 2 }); } catch (e) { return e.message; }
+      }`,
+      { procedures: ['p_1'], call: async () => 1 },
+    );
+    const outcome = await started.done;
+    expect(outcome.status === 'succeeded' && outcome.value).toContain('by its label or its value');
+    expect(started.calls.map((c) => (c.args as { target: unknown }).target)).toEqual([
+      [
+        ['getByRole', 'listitem', null],
+        ['filter', { has: [['getByRole', 'img', { name: 'Ciudadano' }]] }],
+        ['and', [['getByText', 'Particular', null]]],
+      ],
+      [
+        ['frameLocator', 'iframe'],
+        ['getByRole', 'button', null],
+      ],
+    ]);
+  });
+
   it('sends page.evaluate functions as they were written, ?. and ?? included', async () => {
     const started = startRun(
       `export async function main(api) {

@@ -1,4 +1,5 @@
-import type { Frame, Locator, Page } from 'playwright-core';
+import { LOCATOR_STEP_OPTIONS } from '@sa/shared';
+import type { Frame, FrameLocator, Locator, Page } from 'playwright-core';
 import { BrowserError } from './errors';
 
 /**
@@ -19,8 +20,10 @@ export type LocatorStep =
       TextOptions | null,
     ]
   | ['getByTestId', string]
+  | ['frameLocator', string]
+  | ['contentFrame']
   | ['filter', FilterOptions]
-  | ['or', LocatorStep[]]
+  | ['or' | 'and', LocatorStep[]]
   | ['nth', number]
   | ['first']
   | ['last'];
@@ -34,6 +37,8 @@ interface SerializedRegExp {
 }
 type TextArg = string | SerializedRegExp;
 interface LocatorOptions {
+  has?: LocatorStep[];
+  hasNot?: LocatorStep[];
   hasText?: TextArg;
   hasNotText?: TextArg;
 }
@@ -42,6 +47,7 @@ interface TextOptions {
 }
 interface RoleOptions {
   name?: TextArg;
+  description?: TextArg;
   exact?: boolean;
   checked?: boolean;
   disabled?: boolean;
@@ -52,6 +58,8 @@ interface RoleOptions {
   selected?: boolean;
 }
 interface FilterOptions {
+  has?: LocatorStep[];
+  hasNot?: LocatorStep[];
   hasText?: TextArg;
   hasNotText?: TextArg;
   visible?: boolean;
@@ -105,10 +113,19 @@ function opts<T extends object>(value: unknown, allowed: readonly string[]): Par
 
 function textOptions(
   value: unknown,
-  what: string,
-): { hasText?: string | RegExp; hasNotText?: string | RegExp; visible?: boolean } {
-  const o = opts<FilterOptions>(value, ['hasText', 'hasNotText', 'visible']);
+  what: 'locator' | 'filter',
+  inner: (chain: unknown, what: string) => Locator,
+): {
+  has?: Locator;
+  hasNot?: Locator;
+  hasText?: string | RegExp;
+  hasNotText?: string | RegExp;
+  visible?: boolean;
+} {
+  const o = opts<FilterOptions>(value, LOCATOR_STEP_OPTIONS[what]);
   return {
+    ...(o.has !== undefined ? { has: inner(o.has, `${what} has`) } : {}),
+    ...(o.hasNot !== undefined ? { hasNot: inner(o.hasNot, `${what} hasNot`) } : {}),
     ...(o.hasText !== undefined ? { hasText: text(o.hasText, `${what} hasText`) } : {}),
     ...(o.hasNotText !== undefined ? { hasNotText: text(o.hasNotText, `${what} hasNotText`) } : {}),
     ...(o.visible !== undefined ? { visible: !!o.visible } : {}),
@@ -138,9 +155,18 @@ export function buildLocator(page: Page | Frame, chain: LocatorChain, depth = 0)
   if (chain.length > MAX_STEPS) bad(`A locator has at most ${MAX_STEPS} steps.`);
   let loc: Locator | undefined;
   const root = page;
+  // The frame the next step looks in, after frameLocator(...) or contentFrame().
+  let frame: FrameLocator | undefined;
+  // A locator inside another one (or, and, has, hasNot): a chain of its own, from the page.
+  const inner = (other: unknown, what: string): Locator => {
+    if (depth > 1) bad(`${what} nests at most twice.`);
+    if (!Array.isArray(other)) bad(`${what} needs a locator.`);
+    return buildLocator(page, other as LocatorChain, depth + 1);
+  };
   for (const [index, step] of chain.entries()) {
     if (!Array.isArray(step) || typeof step[0] !== 'string') bad('Invalid locator step.');
-    const base: Page | Frame | Locator = loc ?? root;
+    const base: Page | Frame | Locator | FrameLocator = frame ?? loc ?? root;
+    frame = undefined;
     const [name] = step;
     switch (name) {
       case 'ref': {
@@ -155,29 +181,22 @@ export function buildLocator(page: Page | Frame, chain: LocatorChain, depth = 0)
         const selector = step[1];
         if (typeof selector !== 'string' || !selector.trim() || selector.length > 1000)
           bad('locator(selector) needs a selector string.');
-        loc = base.locator(selector, textOptions(step[2], 'locator'));
+        loc = base.locator(selector, textOptions(step[2], 'locator', inner));
         break;
       }
       case 'getByRole': {
         const role = step[1];
         if (typeof role !== 'string' || !/^[a-z]{2,40}$/.test(role))
           bad('getByRole needs an ARIA role like "button".');
-        const o = opts<RoleOptions>(step[2], [
-          'name',
-          'exact',
-          'checked',
-          'disabled',
-          'expanded',
-          'includeHidden',
-          'level',
-          'pressed',
-          'selected',
-        ]);
+        const o = opts<RoleOptions>(step[2], LOCATOR_STEP_OPTIONS.getByRole);
         loc = base.getByRole(
           role as Parameters<Page['getByRole']>[0],
           {
             ...o,
             ...(o.name !== undefined ? { name: text(o.name, 'getByRole name') } : {}),
+            ...(o.description !== undefined
+              ? { description: text(o.description, 'getByRole description') }
+              : {}),
           } as Parameters<Page['getByRole']>[1],
         );
         break;
@@ -187,7 +206,7 @@ export function buildLocator(page: Page | Frame, chain: LocatorChain, depth = 0)
       case 'getByPlaceholder':
       case 'getByTitle':
       case 'getByAltText': {
-        const o = opts<TextOptions>(step[2], ['exact']);
+        const o = opts<TextOptions>(step[2], LOCATOR_STEP_OPTIONS[name]);
         loc = base[name](text(step[1], name), o.exact !== undefined ? { exact: !!o.exact } : {});
         break;
       }
@@ -196,17 +215,28 @@ export function buildLocator(page: Page | Frame, chain: LocatorChain, depth = 0)
         loc = base.getByTestId(step[1]);
         break;
       }
-      case 'filter':
-        if (!loc) bad('filter(...) needs a locator before it.');
-        loc = loc.filter(textOptions(step[1], 'filter'));
-        break;
-      case 'or': {
-        if (!loc) bad('or(...) needs a locator before it.');
-        if (depth > 1) bad('or(...) nests at most twice.');
-        if (!Array.isArray(step[1])) bad('or(other) needs a locator.');
-        loc = loc.or(buildLocator(page, step[1], depth + 1));
+      case 'frameLocator': {
+        const selector = step[1];
+        if (typeof selector !== 'string' || !selector.trim() || selector.length > 1000)
+          bad('frameLocator(selector) needs a selector string.');
+        frame = base.frameLocator(selector);
+        loc = undefined;
         break;
       }
+      case 'contentFrame':
+        if (!loc) bad('contentFrame() needs a locator before it.');
+        frame = loc.contentFrame();
+        loc = undefined;
+        break;
+      case 'filter':
+        if (!loc) bad('filter(...) needs a locator before it.');
+        loc = loc.filter(textOptions(step[1], 'filter', inner));
+        break;
+      case 'or':
+      case 'and':
+        if (!loc) bad(`${name}(...) needs a locator before it.`);
+        loc = loc[name](inner(step[1], `${name}(other)`));
+        break;
       case 'nth': {
         if (!loc) bad('nth(...) needs a locator before it.');
         const n = step[1];
@@ -227,7 +257,8 @@ export function buildLocator(page: Page | Frame, chain: LocatorChain, depth = 0)
         bad(`Unknown locator step "${String(name)}".`);
     }
   }
-  return loc as Locator;
+  if (!loc) bad('A frame is not an element: continue with a locator inside it.');
+  return loc;
 }
 
 /** "getByRole('button', { name: 'Enviar' })…": a chain as the model wrote it, for messages. */
@@ -235,7 +266,8 @@ export function describeChain(chain: LocatorChain): string {
   return chain
     .map(([name, ...args]) => {
       if (name === 'ref') return `ref(${JSON.stringify(args[0])})`;
-      if (name === 'or') return `or(${describeChain(args[0] as LocatorChain)})`;
+      if (name === 'or' || name === 'and')
+        return `${name}(${describeChain(args[0] as LocatorChain)})`;
       const shown = args
         .filter((a) => a !== null && a !== undefined)
         .map((a) => JSON.stringify(a))

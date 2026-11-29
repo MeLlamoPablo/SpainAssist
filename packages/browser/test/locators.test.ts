@@ -21,6 +21,8 @@ const OFFICES = page(
      <tr><td>13/11 10:30</td><td>Libre</td></tr>
    </table>
    <button>Enviar</button><button>Enviar más tarde</button>
+   <label>Tasa <input value="12,30" readonly></label><p id=aviso hidden>Oculto</p>
+   <iframe title="Pago" srcdoc="<button>Pagar</button>"></iframe>
    <form action="/hecho"><label>Contraseña <input type=password name=clave></label><button>Entrar</button></form>`,
   'Cita previa',
 );
@@ -99,6 +101,62 @@ describe('locator chains', () => {
       ['or', [['getByRole', 'button', { name: 'Enviar más tarde' }]]],
     ]);
     expect(await t.service.query(id, either, 'textContent')).toBe('Enviar más tarde');
+  });
+
+  it('match what both of two locators match with and()', async () => {
+    const both = target([
+      ['getByRole', 'button', null],
+      ['and', [['getByText', 'más tarde', null]]],
+    ]);
+    expect(await t.service.query(id, both, 'textContent')).toBe('Enviar más tarde');
+  });
+
+  it('filter by a locator inside the element with has and hasNot', async () => {
+    const libre = [['getByText', 'Libre', { exact: true }]] satisfies LocatorChain;
+    const rows = (options: object) =>
+      target([
+        ['locator', 'table.citas tr', null],
+        ['filter', options],
+      ]);
+    expect(await t.service.query(id, rows({ has: libre }), 'count')).toBe(2);
+    expect(await t.service.query(id, rows({ hasNot: libre }), 'allInnerTexts')).toEqual([
+      '12/11 09:40\tOcupada',
+    ]);
+    expect(
+      await t.service.query(id, target([['locator', 'table.citas tr', { has: libre }]]), 'count'),
+    ).toBe(2);
+  });
+
+  it('reach into a frame with frameLocator() and contentFrame()', async () => {
+    const pagar = ['getByRole', 'button', { name: 'Pagar' }] satisfies LocatorChain[number];
+    expect(
+      await t.service.query(id, target([['frameLocator', 'iframe[title=Pago]'], pagar]), 'count'),
+    ).toBe(1);
+    expect(
+      await t.service.query(
+        id,
+        target([['locator', 'iframe', null], ['contentFrame'], pagar]),
+        'textContent',
+      ),
+    ).toBe('Pagar');
+    await expect(
+      t.service.query(id, target([['frameLocator', 'iframe']]), 'count'),
+    ).rejects.toThrow(/A frame is not an element/);
+  });
+
+  it('read the state and the HTML of an element as Playwright does', async () => {
+    const tasa = target([['getByLabel', 'Tasa', null]]);
+    expect(await t.service.query(id, tasa, 'isEditable')).toBe(false);
+    expect(await t.service.query(id, tasa, 'isDisabled')).toBe(false);
+    expect(await t.service.query(id, target([['locator', '#aviso', null]]), 'isHidden')).toBe(true);
+    expect(await t.service.query(id, target([['locator', '#aviso', null]]), 'innerHTML')).toBe(
+      'Oculto',
+    );
+    await t.service.query(id, tasa, 'focus');
+    await t.service.query(id, tasa, 'blur');
+    expect(
+      await t.service.query(id, '', 'evaluate', { fn: '() => document.activeElement.tagName' }),
+    ).toBe('BODY');
   });
 
   it('refuse unknown steps and say what matched nothing', async () => {

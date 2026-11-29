@@ -696,7 +696,8 @@ export class PlaywrightBrowserService implements BrowserService {
         op === 'allTextContents' ||
         op === 'allInnerTexts' ||
         op === 'waitFor' ||
-        op === 'isVisible'
+        op === 'isVisible' ||
+        op === 'isHidden'
           ? buildLocator(page, parseTarget(target))
           : await this.resolveLocatorOrRef(page, target);
       try {
@@ -705,8 +706,14 @@ export class PlaywrightBrowserService implements BrowserService {
             return await loc.count();
           case 'isVisible':
             return await loc.first().isVisible();
+          case 'isHidden':
+            return await loc.first().isHidden();
           case 'isEnabled':
             return await loc.isEnabled({ timeout });
+          case 'isDisabled':
+            return await loc.isDisabled({ timeout });
+          case 'isEditable':
+            return await loc.isEditable({ timeout });
           case 'isChecked':
             return await loc.isChecked({ timeout });
           case 'textContent':
@@ -714,6 +721,8 @@ export class PlaywrightBrowserService implements BrowserService {
           case 'innerText':
             // biome-ignore lint/performance/useDomNodeTextContent: Playwright's Locator.innerText, not the DOM's
             return mask(await loc.innerText({ timeout }));
+          case 'innerHTML':
+            return mask(capJson(await loc.innerHTML({ timeout })));
           case 'inputValue': {
             const field = await fieldState(loc);
             if (field.password || field.marked)
@@ -752,6 +761,9 @@ export class PlaywrightBrowserService implements BrowserService {
             return null;
           case 'focus':
             await loc.focus({ timeout });
+            return null;
+          case 'blur':
+            await loc.blur({ timeout });
             return null;
           case 'dblclick':
             await loc.dblclick({ timeout });
@@ -2483,6 +2495,7 @@ export class PlaywrightBrowserService implements BrowserService {
 const MUTATING_QUERIES: ReadonlySet<BrowserQueryOp> = new Set([
   'hover',
   'focus',
+  'blur',
   'dblclick',
   'press',
   'evaluate',

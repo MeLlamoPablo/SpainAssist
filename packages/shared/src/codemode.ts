@@ -367,6 +367,33 @@ export interface RunInfo {
   error?: string;
 }
 
+/**
+ * The options of Playwright that each step of a codemode locator may carry: the app's replay
+ * (@sa/browser, locator.ts) accepts these and no others.
+ */
+const TEXT_STEP_OPTIONS = ['exact'] as const;
+export const LOCATOR_STEP_OPTIONS = {
+  locator: ['has', 'hasNot', 'hasText', 'hasNotText', 'visible'],
+  filter: ['has', 'hasNot', 'hasText', 'hasNotText', 'visible'],
+  getByRole: [
+    'name',
+    'description',
+    'exact',
+    'checked',
+    'disabled',
+    'expanded',
+    'includeHidden',
+    'level',
+    'pressed',
+    'selected',
+  ],
+  getByText: TEXT_STEP_OPTIONS,
+  getByLabel: TEXT_STEP_OPTIONS,
+  getByPlaceholder: TEXT_STEP_OPTIONS,
+  getByTitle: TEXT_STEP_OPTIONS,
+  getByAltText: TEXT_STEP_OPTIONS,
+} as const satisfies Record<string, readonly string[]>;
+
 export const CodemodeAgentKind = z.enum(['orchestrator', 'agent']);
 export type CodemodeAgentKind = z.infer<typeof CodemodeAgentKind>;
 

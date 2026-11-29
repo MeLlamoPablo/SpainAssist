@@ -550,9 +550,10 @@ export const KERNEL = String.raw`
     return String(fn);
   }
 
-  /** RegExps cross the sandbox boundary as {$re, flags}. */
+  /** RegExps cross the sandbox boundary as {$re, flags}, locators (has, hasNot) as their chain. */
   function ser(value) {
     if (value instanceof RegExp) return { $re: value.source, flags: value.flags };
+    if (value instanceof Locator) return value._chain;
     if (Array.isArray(value)) return value.map(ser);
     if (value && typeof value === 'object') {
       var out = {};
@@ -590,6 +591,15 @@ export const KERNEL = String.raw`
     constructor(page, chain) { this._page = page; this._chain = chain; return strict(this, 'locator'); }
     _with(step) { return new Locator(this._page, this._chain.concat([ser(step)])); }
     _op(op, extra) { return this._page._op(op, Object.assign({ target: this._chain }, extra || {})); }
+    /** A read or a light action; options: Playwright's timeout. */
+    _query(op, options, extra) { return this._op(op, Object.assign({ options: options || null }, extra || {})); }
+    _other(other, what) {
+      if (!(other instanceof Locator)) throw new TypeError('locator.' + what + '(other) needs a locator of the same page.');
+      return this._with([what, other._chain]);
+    }
+    page() { return this._page; }
+    /** Playwright's description is for its traces; the locator stays the same. */
+    describe() { return this; }
     locator(selector, options) { return this._with(['locator', selector, options || null]); }
     getByRole(role, options) { return this._with(['getByRole', role, options || null]); }
     getByText(text, options) { return this._with(['getByText', text, options || null]); }
@@ -598,45 +608,57 @@ export const KERNEL = String.raw`
     getByTitle(text, options) { return this._with(['getByTitle', text, options || null]); }
     getByAltText(text, options) { return this._with(['getByAltText', text, options || null]); }
     getByTestId(id) { return this._with(['getByTestId', id]); }
+    frameLocator(selector) { return this._with(['frameLocator', selector]); }
+    contentFrame() { return this._with(['contentFrame']); }
     filter(options) { return this._with(['filter', options || {}]); }
-    /** Matches this locator or other (Playwright's or). */
-    or(other) {
-      if (!(other instanceof Locator)) throw new TypeError('locator.or(other) needs a locator of the same page.');
-      return this._with(['or', other._chain]);
-    }
+    visible(options) { return this.filter({ visible: !(options && options.visible === false) }); }
+    or(other) { return this._other(other, 'or'); }
+    and(other) { return this._other(other, 'and'); }
     nth(index) { return this._with(['nth', index]); }
     first() { return this._with(['first']); }
     last() { return this._with(['last']); }
     click(options) { return this._op('click', { options: options || null }); }
-    dblclick() { return this._op('dblclick'); }
-    hover() { return this._op('hover'); }
-    focus() { return this._op('focus'); }
+    dblclick(options) { return this._query('dblclick', options); }
+    hover(options) { return this._query('hover', options); }
+    focus(options) { return this._query('focus', options); }
+    blur(options) { return this._query('blur', options); }
+    clear() { return this.fill(''); }
     fill(value, options) { return this._op('fill', { value: String(value), submit: !!(options && options.submit) }); }
     press(key) { return this._op('press', { key: key }); }
     /** Playwright's key-by-key typing; fill types key by key itself where a field needs it. */
     pressSequentially(text) { return this.fill(text); }
     /** Actions scroll to their element themselves; this only waits until it is there. */
-    scrollIntoViewIfNeeded() { return this.waitFor({ state: 'attached' }); }
+    scrollIntoViewIfNeeded(options) { return this.waitFor({ state: 'attached', timeout: options && options.timeout }); }
     type(text) { return this.fill(text); }
     check() { return this._op('check', { checked: true }); }
     uncheck() { return this._op('check', { checked: false }); }
     setChecked(checked) { return this._op('check', { checked: !!checked }); }
-    selectOption(values) { return this._op('selectOption', { values: [].concat(values).map(function (v) { return typeof v === 'object' && v ? (v.label || v.value) : String(v); }) }); }
+    selectOption(values) {
+      return this._op('selectOption', { values: [].concat(values).map(function (v) {
+        if (typeof v !== 'object' || !v) return String(v);
+        if (typeof v.label !== 'string' && typeof v.value !== 'string') throw new TypeError('locator.selectOption chooses an option by its label or its value.');
+        return typeof v.label === 'string' ? v.label : v.value;
+      }) });
+    }
     /** Uploads saved documents (names from api.vault.read) into a file field. */
     setInputFiles(names) { return this._op('setInputFiles', { documents: [].concat(names) }); }
-    textContent() { return this._op('textContent'); }
-    innerText() { return this._op('innerText'); }
-    inputValue() { return this._op('inputValue'); }
-    getAttribute(name) { return this._op('getAttribute', { name: name }); }
+    textContent(options) { return this._query('textContent', options); }
+    innerText(options) { return this._query('innerText', options); }
+    innerHTML(options) { return this._query('innerHTML', options); }
+    inputValue(options) { return this._query('inputValue', options); }
+    getAttribute(name, options) { return this._query('getAttribute', options, { name: name }); }
     isVisible() { return this._op('isVisible'); }
-    isEnabled() { return this._op('isEnabled'); }
-    isChecked() { return this._op('isChecked'); }
+    isHidden() { return this._op('isHidden'); }
+    isEnabled(options) { return this._query('isEnabled', options); }
+    isDisabled(options) { return this._query('isDisabled', options); }
+    isEditable(options) { return this._query('isEditable', options); }
+    isChecked(options) { return this._query('isChecked', options); }
     count() { return this._op('count'); }
     allTextContents() { return this._op('allTextContents'); }
     allInnerTexts() { return this._op('allInnerTexts'); }
     ariaSnapshot() { return noAriaSnapshot(); }
     waitFor(options) { return this._op('waitFor', { options: options || null }); }
-    evaluate(fn, arg) { return this._op('evaluate', { fn: fnSource(fn, 'locator.evaluate'), arg: arg === undefined ? null : arg }); }
+    evaluate(fn, arg, options) { return this._query('evaluate', options, { fn: fnSource(fn, 'locator.evaluate'), arg: arg === undefined ? null : arg }); }
     evaluateAll(fn, arg) { return this._op('evaluateAll', { fn: fnSource(fn, 'locator.evaluateAll'), arg: arg === undefined ? null : arg }); }
     all() {
       var self = this;
@@ -661,8 +683,10 @@ export const KERNEL = String.raw`
     getByTitle(text, options) { return this._loc(['getByTitle', text, options || null]); }
     getByAltText(text, options) { return this._loc(['getByAltText', text, options || null]); }
     getByTestId(id) { return this._loc(['getByTestId', id]); }
+    frameLocator(selector) { return this._loc(['frameLocator', selector]); }
     /** An element by its ref from page.snapshot() ("e12"). */
     ref(ref) { return this._loc(['ref', ref]); }
+    getByRef(ref) { return this.ref(ref); }
     goto(url, options) { return this._op('goto', { url: url, newTab: !!(options && options.newTab) }); }
     goBack() { return this._op('goBack'); }
     reload() { return this._op('reload'); }
