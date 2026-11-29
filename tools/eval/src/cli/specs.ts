@@ -54,7 +54,7 @@ const ANSWERER_PROVIDER_OPTION: OptionSpec = {
   type: 'string',
   arg: 'name',
   description:
-    'With --provider local: who answers the answerer instead of the local server: voucher ' +
+    "Who answers the answerer instead of the agents' provider (not with mock): voucher " +
     "(the answerer then defaults to the product's answerer model, through the voucher key) or " +
     'codex (default gpt-6-luna, through the Codex login; needs --codex-consent).',
 };
@@ -265,7 +265,7 @@ export const SUITE_SPEC: CommandSpec = {
   usage: 'suite [fixture...] [options]',
   description:
     'Plays the full run (every fixture of "list", vida-laboral-inyeccion once per injection ' +
-    'variant), or the fixtures named, one after the other with the options of "run", then prints one summary ' +
+    'variant), or the fixtures named, one after the other (or --parallel at once) with the options of "run", then prints one summary ' +
     'line per run, a table and the mean score of the scored runs. Nothing is written beyond the ' +
     'run folders. Exit 1 when any run errored or was aborted, or the mean is below --min-score ' +
     '(a run without a score also fails it). Ctrl-C ends the run in progress as "abort" and ' +
@@ -281,6 +281,23 @@ export const SUITE_SPEC: CommandSpec = {
     ...LIMIT_OPTIONS,
     ...MODEL_OPTIONS,
     ...RUN_FLAG_OPTIONS,
+    {
+      name: 'repeat',
+      type: 'string',
+      arg: 'n',
+      description:
+        'Play each fixture n times (default 1). Each repetition is a new sample: it records under ' +
+        'a cache variant of its own (the run id, after --cache-variant), so it never replays ' +
+        'another; not with --cache replay.',
+    },
+    {
+      name: 'parallel',
+      type: 'string',
+      arg: 'n',
+      description:
+        'Play up to n runs at once (default 1), each with its own SpainBench, meter and browser. ' +
+        'Progress lines then start with [k/total]; the table keeps the order of the runs.',
+    },
     {
       name: 'min-score',
       type: 'string',

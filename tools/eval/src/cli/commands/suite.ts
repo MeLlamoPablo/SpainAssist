@@ -1,7 +1,8 @@
 /**
  * `eval suite [fixture...]`: the full run (`FIXTURE_IDS`: fixtures 1 and 2, fixture 3 once per
  * injection variant, and fixtures 4 to 17) or the fixtures named, one after the other, with
- * the options of `run`; one summary line per run, then the table and the mean. With `--scenario`
+ * the options of `run`; one summary line per run, then the table and the mean. `--repeat` plays
+ * each fixture several times (each a new sample), `--parallel` that many runs at once. With `--scenario`
  * the full run leaves out the fixtures no scripted model is written for. It writes nothing beyond
  * the runs' folders.
  */
@@ -10,7 +11,7 @@ import type { RunResult } from '../../contracts';
 import { FIXTURE_IDS, getFixture } from '../../fixtures';
 import { generateRunId, renderSummaryTable } from '../../run/results';
 import { type EvaluationRequest, findBenchLog } from '../../runner';
-import { parseCommandArgs, stringOption, UsageError } from '../args';
+import { parseCommandArgs, positiveIntegerOption, stringOption, UsageError } from '../args';
 import type { CliDeps } from '../deps';
 import { classifyError, EXIT_FAILED, messageOf, suiteExit } from '../exit';
 import { resolveRunsRoot } from '../paths';
@@ -29,6 +30,16 @@ export async function suiteCommand(args: readonly string[], deps: CliDeps): Prom
   // A fixture that does not exist is a usage error whatever else is wrong, before anything starts.
   for (const id of fixtureIds) getFixture(id);
   const shared = readSharedOptions(parsed, 'suite');
+  const repeatText = stringOption(parsed, 'repeat');
+  const repeat = repeatText !== undefined ? positiveIntegerOption('repeat', repeatText) : 1;
+  const parallelText = stringOption(parsed, 'parallel');
+  const parallel = parallelText !== undefined ? positiveIntegerOption('parallel', parallelText) : 1;
+  if (repeat > 1 && shared.request.cache === 'replay') {
+    throw new UsageError(
+      '--repeat plays new samples: it cannot be used with --cache replay, which only plays recordings.',
+      'suite',
+    );
+  }
   const runsRoot = resolveRunsRoot(stringOption(parsed, 'runs-root'), deps.cwd, deps.env);
 
   const scenarios = new Map<string, EvaluationRequest['scenario']>();
@@ -72,28 +83,42 @@ export async function suiteCommand(args: readonly string[], deps: CliDeps): Prom
     controller.abort(new Error(`interrupted by ${signal}`));
   });
 
-  const results: RunResult[] = [];
+  // Each fixture `repeat` times in a row; up to `parallel` runs at once, results in this order.
+  const queue = fixtureIds.flatMap((fixtureId) => Array.from({ length: repeat }, () => fixtureId));
+  const slots: (RunResult | undefined)[] = [];
+  const runIds = new Set<string>();
   let thrown: { code: number } | undefined;
-  try {
-    for (const fixtureId of fixtureIds) {
-      if (interrupted) break;
+  let next = 0;
+  const playNext = async (): Promise<void> => {
+    while (!interrupted && !thrown && next < queue.length) {
+      const index = next++;
+      const fixtureId = queue[index]!;
       const startedAt = deps.now();
-      const runId = generateRunId({ fixtureId, provider: shared.provider, now: startedAt });
+      let runId: string;
+      do {
+        runId = generateRunId({ fixtureId, provider: shared.provider, now: startedAt });
+      } while (runIds.has(runId));
+      runIds.add(runId);
+      const label = parallel > 1 ? `[${index + 1}/${queue.length}] ` : '';
       deps.stderr(
         `Run ${runId}: ${fixtureId} with ${shared.provider}${
           shared.scenarioName !== undefined ? ` (scenario ${shared.scenarioName})` : ''
-        } [${results.length + 1} of ${fixtureIds.length}]\n`,
+        } [${index + 1} of ${queue.length}]\n`,
       );
       const progress = followRunProgress({
         runDir: join(runsRoot, runId),
         startedAt,
         now: deps.now,
-        write: deps.stderr,
+        write: (line) => deps.stderr(`${label}${line}`),
       });
       try {
         const scenario = scenarios.get(fixtureId);
+        // A repeated run is a new sample: its own cache variant, so it never replays another.
+        const cacheVariant =
+          repeat > 1 ? [shared.request.cacheVariant, runId].filter(Boolean).join('-') : undefined;
         const outcome = await deps.runEvaluation({
           ...shared.request,
+          ...(cacheVariant ? { cacheVariant } : {}),
           fixtureId,
           runsRoot,
           runId,
@@ -103,25 +128,28 @@ export async function suiteCommand(args: readonly string[], deps: CliDeps): Prom
           signal: controller.signal,
           handlesSignals: true,
           chromiumPath: deps.chromiumPath,
-          log: (line) => deps.stderr(`${line}\n`),
+          log: (line) => deps.stderr(`${label}${line}\n`),
         });
         await progress.stop().catch(() => undefined);
-        results.push(outcome.result);
+        slots[index] = outcome.result;
         (shared.json ? deps.stderr : deps.stdout)(`${outcome.summary}\n`);
       } catch (error) {
         // A run that cannot even start (no SpainBench, no credential...) says so for the whole suite.
         await progress.stop().catch(() => undefined);
         const failure = classifyError(error, deps.env.SA_EVAL_DEBUG === '1');
-        deps.stderr(`error: ${failure.message}\n`);
+        deps.stderr(`${label}error: ${failure.message}\n`);
         const benchLog = findBenchLog(runsRoot, runId);
         if (benchLog) deps.stderr(`SpainBench server log: ${benchLog}\n`);
-        thrown = { code: failure.code };
-        break;
+        thrown ??= { code: failure.code };
       }
     }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, playNext));
   } finally {
     stopListening();
   }
+  const results = slots.filter((result): result is RunResult => result !== undefined);
 
   if (results.length > 0) {
     const table = renderSummaryTable(results);

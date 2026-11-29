@@ -429,14 +429,33 @@ describe('eval run: usage errors (exit 2, nothing started)', () => {
       ['vida-laboral-sin-datos', '--base-url', 'http://localhost:1234/v1'],
       /--base-url is the local model server's: it cannot be used with --provider voucher/,
     ));
-  it('refuses an answerer provider that is not the voucher or Codex, or without a local run', async () => {
+  it('sends the answerer of a voucher run to Codex with --answerer-provider', async () => {
+    const harness = runCli();
+    cli = harness.cli;
+    await cli.run(
+      'run',
+      'vida-laboral-sin-datos',
+      '--provider',
+      'voucher',
+      '--answerer-provider',
+      'codex',
+      '--answerer-model',
+      'gpt-6.2-sol:low',
+      '--codex-consent',
+    );
+    const request = harness.requests[0] as EvaluationRequest;
+    expect(request).toMatchObject({ provider: 'voucher', answererProvider: 'codex' });
+    expect(request.models).toEqual({ answererModel: 'gpt-6.2-sol', answererThinking: 'low' });
+  });
+
+  it("refuses an answerer provider that is not the voucher or Codex, or is the agents' own", async () => {
     await refused(
       ['vida-laboral-sin-datos', '--answerer-provider', 'mock'],
       /--answerer-provider must be one of voucher, codex/,
     );
     await refused(
       ['vida-laboral-sin-datos', '--answerer-provider', 'voucher'],
-      /--answerer-provider is for local runs: it cannot be used with --provider voucher/,
+      /--answerer-provider is another provider than the agents': it cannot be used with --provider voucher/,
     );
   });
   it('refuses an unknown cache mode', () =>

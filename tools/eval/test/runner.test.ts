@@ -190,7 +190,7 @@ describe('prepareEvaluation refuses before anything starts', () => {
       prepareEvaluation(request({ localBaseUrl: 'http://localhost:1234/v1' })),
     ).rejects.toThrow(/does not apply to the mock provider/);
     await expect(prepareEvaluation(request({ answererProvider: 'voucher' }))).rejects.toThrow(
-      /An answerer provider is for local runs: it does not apply to the mock provider/,
+      /An answerer provider is another provider than the agents': it does not apply to the mock provider/,
     );
     none();
   });

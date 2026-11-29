@@ -91,9 +91,9 @@ export function readSharedOptions(parsed: ParsedArgs, command: string): SharedOp
     answererProviderText !== undefined
       ? choiceOption('answerer-provider', answererProviderText, ['voucher', 'codex'] as const)
       : undefined;
-  if (answererProvider !== undefined && provider !== 'local') {
+  if (answererProvider !== undefined && (provider === 'mock' || provider === answererProvider)) {
     throw new UsageError(
-      `--answerer-provider is for local runs: it cannot be used with --provider ${provider}.`,
+      `--answerer-provider is another provider than the agents': it cannot be used with --provider ${provider}.`,
       command,
     );
   }

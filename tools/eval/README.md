@@ -81,7 +81,7 @@ missing value or an empty value (`--from "$UNSET"`) is a usage error, never "not
 | `--provider mock\|voucher\|codex\|local` | Who answers the agents. Default `mock` with `--scenario`, else `voucher` |
 | `--scenario <name>` | Scripted model for `mock`: `oracle`, `robust`, `susceptible`, `lost` |
 | `--base-url <url>` | `local` only (required): your model server's OpenAI-compatible `/v1` URL, e.g. LM Studio |
-| `--answerer-provider voucher\|codex` | `local` only: the answerer goes through the voucher key or the Codex login (`codex` needs `--codex-consent`). A run note gives its cost, which the run's cost leaves out |
+| `--answerer-provider voucher\|codex` | Not with `mock` or the agents' own provider: the answerer goes through the voucher key or the Codex login (`codex` needs `--codex-consent`). A run note gives its cost, which the run's cost leaves out |
 | `--cache off\|record\|replay\|auto` | Default `auto` for paid providers, `off` for `mock` and `local`. `replay` needs no key or gateway |
 | `--cache-variant <x>` | Keeps independent recorded samples apart (use a new `x` with `record`) |
 | `--max-cost <usd>`, `--max-tool-calls <n>`, `--max-requests <n>`, `--wall-clock <minutes>` | Override the fixture's limits |
@@ -92,6 +92,8 @@ missing value or an empty value (`--from "$UNSET"`) is a usage error, never "not
 | `--codex-consent` | Consent to use the Codex login |
 | `--runs-root <dir>` | Where run folders live |
 | `--min-score <0..1>` | For CI: exit 1 below this (for `suite`, the mean). A run without a score fails it |
+| `--repeat <n>` | `suite` only: play each fixture n times, each a new sample (a cache variant of its own: the run id after `--cache-variant`). Not with `--cache replay` |
+| `--parallel <n>` | `suite` only: play up to n runs at once, each with its own SpainBench, meter and browser; progress lines start with `[k/total]` |
 | `--json` | Print `result.json` (for `suite`, the list of results) instead of the summary |
 
 `run` only:

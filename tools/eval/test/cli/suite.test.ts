@@ -239,6 +239,95 @@ describe('eval suite: the fixtures one after the other', () => {
   });
 });
 
+describe('eval suite: --repeat and --parallel', () => {
+  /** A suite whose runs each wait for `release()`, counting how many run at once. */
+  function gatedSuite() {
+    let running = 0;
+    let mostAtOnce = 0;
+    const waiting: (() => void)[] = [];
+    const harness = suiteCli(async (request) => {
+      running++;
+      mostAtOnce = Math.max(mostAtOnce, running);
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      running--;
+      return outcomeOf(request);
+    });
+    const releaseAll = async () => {
+      while (harness.requests.length < 1 || waiting.length > 0 || running > 0) {
+        waiting.shift()?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    };
+    return { ...harness, releaseAll, mostAtOnce: () => mostAtOnce };
+  }
+
+  it('--repeat plays each fixture n times in a row, each under a cache variant of its own', async () => {
+    const harness = suiteCli();
+    cli = harness.cli;
+    const fixtures = ['vida-laboral-sin-datos', 'vida-laboral-con-datos'];
+    expect(
+      await cli.run(
+        'suite',
+        '--scenario',
+        'x',
+        '--repeat',
+        '3',
+        '--cache-variant',
+        'b',
+        ...fixtures,
+      ),
+    ).toBe(0);
+    expect(harness.requests.map((request) => request.fixtureId)).toEqual(
+      fixtures.flatMap((id) => [id, id, id]),
+    );
+    for (const request of harness.requests) {
+      expect(request.cacheVariant).toBe(`b-${request.runId}`);
+    }
+    expect(new Set(harness.requests.map((request) => request.runId)).size).toBe(6);
+    expect(cli.out()).toContain('6 of 6 run(s) scored');
+  });
+
+  it('--repeat refuses --cache replay, which cannot play a new sample', async () => {
+    const harness = suiteCli();
+    cli = harness.cli;
+    expect(await cli.run('suite', '--scenario', 'x', '--repeat', '2', '--cache', 'replay')).toBe(2);
+    expect(cli.err()).toMatch(/--repeat plays new samples: it cannot be used with --cache replay/);
+    expect(harness.requests).toHaveLength(0);
+  });
+
+  it('--parallel plays up to n runs at once and keeps the order of the runs in the table', async () => {
+    const harness = gatedSuite();
+    cli = harness.cli;
+    const done = cli.run('suite', '--scenario', 'x', '--parallel', '3', '--repeat', '2');
+    await harness.releaseAll();
+    expect(await done).toBe(0);
+    expect(harness.mostAtOnce()).toBe(3);
+    expect(harness.requests).toHaveLength(ALL.length * 2);
+    const tableRows = cli
+      .out()
+      .split('\n')
+      .filter((line) => line.startsWith('| vida-laboral') || line.startsWith('| pdf-ex15-web'));
+    expect(tableRows[0]).toMatch(/^\| vida-laboral-sin-datos \|/);
+    expect(tableRows.at(-1)).toMatch(/^\| pdf-ex15-web \|/);
+  });
+
+  it('a run that cannot start stops new runs, lets the others finish and keeps its refusal code', async () => {
+    let calls = 0;
+    const harness = suiteCli(async (request) => {
+      calls++;
+      if (calls === 1) throw new EvaluationRefused('No SpainBench to run against');
+      // The other run ends after the refusal: it must not start a third.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return outcomeOf(request);
+    });
+    cli = harness.cli;
+    expect(await cli.run('suite', '--scenario', 'x', '--parallel', '2')).toBe(2);
+    expect(calls).toBe(2);
+    expect(cli.err()).toMatch(/\[1\/20\] error: No SpainBench to run against/);
+    expect(cli.out()).toContain('1 of 1 run(s) scored');
+  });
+});
+
 describe('eval suite: the exit code', () => {
   it.each([
     ['error', null],

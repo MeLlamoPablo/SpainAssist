@@ -86,8 +86,8 @@ export interface EvaluationRequest {
    */
   localBaseUrl?: string;
   /**
-   * `local` only: the answerer goes to this provider instead of the local server (its model then
-   * defaults to that provider's answerer), through a meter run of its own.
+   * The answerer goes to this provider instead of the agents' (its model then defaults to that
+   * provider's answerer), through a meter run of its own. Not with `mock`, nor the agents' own.
    */
   answererProvider?: 'voucher' | 'codex';
   /** SpainBench's environment (`SPAINBENCH_DIR`, `SPAINBENCH_URL`...); default `process.env`. */
@@ -299,9 +299,12 @@ function checkLocalProvider(request: EvaluationRequest): string | undefined {
         `A base URL is the local model server's: it does not apply to the ${request.provider} provider`,
       );
     }
-    if (request.answererProvider !== undefined) {
+    if (
+      request.answererProvider !== undefined &&
+      (request.provider === 'mock' || request.provider === request.answererProvider)
+    ) {
       throw new EvaluationRefused(
-        `An answerer provider is for local runs: it does not apply to the ${request.provider} provider`,
+        `An answerer provider is another provider than the agents': it does not apply to the ${request.provider} provider`,
       );
     }
     return undefined;
