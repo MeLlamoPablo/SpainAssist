@@ -760,7 +760,7 @@ export const KERNEL = String.raw`
 
   function primaryProcedure(id) {
     var chosen = id || boot.procedures[0];
-    if (!chosen) throw new CodemodeError({ code: 'bad_request', message: 'This run serves no procedure yet: call api.procedures.getOrCreate(...) first, or pass a procedure id.' });
+    if (!chosen) throw new CodemodeError({ code: 'bad_request', message: 'The browser belongs to a procedure, and this run has none yet. To read a public page first, use api.fetchUrl(url). To act on a site, create the procedure first (api.procedures.getOrCreate({ id, title })), or pass the id of an existing one.' });
     return chosen;
   }
 

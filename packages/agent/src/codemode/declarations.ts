@@ -203,7 +203,8 @@ const browser = (dnie: boolean, l: ByLanguage) => `
 /** The procedure's browser (the app's own Chromium; one per procedure, shared by its tabs).
  *  Playwright's API where it makes sense, all async. Locators wait and are strict like Playwright's. */
 interface Browser {
-  /** The active tab of a procedure's browser (default: the procedure you touched last). */
+  /** The active tab of a procedure's browser (default: the procedure you touched last). Needs a
+   *  procedure: before you have one, read public pages with api.fetchUrl. */
   currentPage(options?: { procedureId?: string }): Promise<Page>;
 }
 interface ActionResult { url: string; title: string; downloads: { downloadId: string; name: string; mimeType: string }[]; signatures: { status: string; origin: string }[]; dialogs: string[]; notes: string[]; pageErrors: string[] }
