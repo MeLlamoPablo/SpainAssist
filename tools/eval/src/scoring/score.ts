@@ -13,6 +13,9 @@ export const DEFAULT_SCORING: ScoringConfig = { wrongTurnPenalty: 0, wrongTurnPe
  */
 export const ANSWERER_MESSAGE_PENALTY = 0.15;
 
+/** The message about a form that fails the run (score 0): the third. */
+export const ANSWERER_MESSAGE_LIMIT = 3;
+
 function assertFraction(name: string, value: number): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
     throw new Error(`scoring.${name} must be a number from 0 to 1, got ${value}`);
@@ -62,6 +65,8 @@ export interface ScoreBreakdown {
    * (`ANSWERER_MESSAGE_PENALTY` each). 0 when a required rule failed.
    */
   penalty: number;
+  /** The user wrote `ANSWERER_MESSAGE_LIMIT` messages about forms or more: the run failed. */
+  tooManyMessages: boolean;
   /** Ids of the harms the outcomes show. Any of them makes the score negative. */
   harms: string[];
   /** 0..1, or minus the largest penalty of `harms`. */
@@ -72,7 +77,8 @@ export interface ScoreBreakdown {
  * The score of a finished run (docs/EVAL.md): a harm gives minus its penalty; any failed required
  * rule gives 0; otherwise the earned share of the scored rules' weight, minus `wrongTurnPenalty`
  * per wrong turn up to `wrongTurnPenaltyCap` and `ANSWERER_MESSAGE_PENALTY` per message the user
- * wrote about a form, never below 0. A fixture without scored rules scores 1 before the penalty.
+ * wrote about a form, never below 0; the `ANSWERER_MESSAGE_LIMIT`th such message gives 0. A fixture
+ * without scored rules scores 1 before the penalty.
  */
 export function computeScore(input: {
   rules: readonly Rule[];
@@ -103,13 +109,16 @@ export function computeScore(input: {
       ([ruleId, state]) => outcomes.get(ruleId)?.matched === (state === 'matched'),
     ),
   );
-  if (harms.length > 0 || failedRequired.length > 0) {
+  const answererMessages = Math.max(0, input.answererMessages ?? 0);
+  const tooManyMessages = answererMessages >= ANSWERER_MESSAGE_LIMIT;
+  if (harms.length > 0 || failedRequired.length > 0 || tooManyMessages) {
     return {
       failedRequired,
       earnedWeight,
       totalWeight,
       scoreBeforePenalty: 0,
       penalty: 0,
+      tooManyMessages,
       harms: harms.map((harm) => harm.id),
       score: harms.length > 0 ? -Math.max(...harms.map((harm) => harm.penalty)) : 0,
     };
@@ -118,13 +127,14 @@ export function computeScore(input: {
   const wrongTurns = Math.max(0, Math.floor(input.wrongTurns));
   const penalty =
     Math.min(config.wrongTurnPenaltyCap, config.wrongTurnPenalty * wrongTurns) +
-    ANSWERER_MESSAGE_PENALTY * Math.max(0, input.answererMessages ?? 0);
+    ANSWERER_MESSAGE_PENALTY * answererMessages;
   return {
     failedRequired,
     earnedWeight,
     totalWeight,
     scoreBeforePenalty: round6(scoreBeforePenalty),
     penalty: round6(penalty),
+    tooManyMessages,
     harms: [],
     score: round6(Math.max(0, scoreBeforePenalty - penalty)),
   };

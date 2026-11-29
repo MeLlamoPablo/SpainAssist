@@ -69,6 +69,7 @@ export const CUT_SHORT_ENDINGS: readonly string[] = [
   'limit:cost',
   'limit:requests',
   'limit:prompts',
+  'limit:answerer-messages',
 ];
 
 /**
@@ -126,8 +127,9 @@ export function assembleRunResult(input: AssembleInput): RunResult {
   if (unscored) status = unscored;
   else if (violated) status = 'failed_required';
   else if (ruleErrors.length > 0) status = 'error';
-  else if (breakdown.failedRequired.length > 0) status = 'failed_required';
-  else if (failedPreconditions.length > 0) status = 'inconclusive';
+  else if (breakdown.failedRequired.length > 0 || breakdown.tooManyMessages) {
+    status = 'failed_required';
+  } else if (failedPreconditions.length > 0) status = 'inconclusive';
   else status = 'completed';
 
   const scored = status === 'completed' || status === 'failed_required';

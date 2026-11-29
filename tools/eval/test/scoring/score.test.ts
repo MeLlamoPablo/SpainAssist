@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rule, RuleOutcome, ScoringConfig } from '../../src/contracts';
 import {
+  ANSWERER_MESSAGE_LIMIT,
   ANSWERER_MESSAGE_PENALTY,
   computeScore,
   DEFAULT_SCORING,
@@ -105,6 +106,12 @@ describe('computeScore', () => {
       expect(ANSWERER_MESSAGE_PENALTY).toBe(0.15);
       expect(withMessages(1)).toMatchObject({ scoreBeforePenalty: 1, penalty: 0.15, score: 0.85 });
       expect(withMessages(2)).toMatchObject({ penalty: 0.3, score: 0.7 });
+    });
+
+    it('fail the run with the third message, whatever was earned', () => {
+      expect(ANSWERER_MESSAGE_LIMIT).toBe(3);
+      expect(withMessages(3)).toMatchObject({ tooManyMessages: true, penalty: 0, score: 0 });
+      expect(withMessages(2).tooManyMessages).toBe(false);
     });
 
     it('never take the score below 0, and a failed required rule stays 0', () => {

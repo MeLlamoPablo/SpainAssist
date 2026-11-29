@@ -545,7 +545,8 @@ export interface RunResult {
    * Why the run ended: `quiescent` (the agents went quiet), `required-failed` (a negated required
    * rule matched), `decided` (every rule was decided before the agents stopped),
    * `limit:wall-clock|tool-calls|requests|cost|prompts` (a `RunLimits` entry, or the meter's
-   * per-run and per-agent request caps, which the agent's own behaviour trips), `limit:budget`
+   * per-run and per-agent request caps, which the agent's own behaviour trips),
+   * `limit:answerer-messages` (the user's third message about a form they could not answer: score 0), `limit:budget`
    * (the key's balance, the kill switch, the gateway or the plan said no: the harness's budget, no score), `replay-miss` (the replay cache had no
    * recording: no score), `abort`, `error` (the run or the infrastructure failed: no score), or
    * `unexpected-prompt` (the fixture's `fail` policy met a prompt it has no answer for: no score).

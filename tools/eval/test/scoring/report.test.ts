@@ -122,7 +122,12 @@ describe('renderReport', () => {
       '- Score: **70.0%**, 100.0% before 3 wrong turn(s) and 1 message(s) about a form took 30.0%',
     );
     expect(withMessage).toContain('## Messages about a form: 1');
-    expect(withMessage).toContain('Each costs 15.0%.');
+    expect(withMessage).toContain('Each costs 15.0%; message 3 fails the run.');
+    const failed = renderReport(
+      { ...result, status: 'failed_required', score: 0, answererMessages: 3 },
+      { fixture },
+    );
+    expect(failed).toContain('- Score: **0.0%** (the user wrote 3 messages about forms)');
     expect(report).not.toContain('## Messages about a form');
   });
 

@@ -86,6 +86,10 @@ describe('assembleRunResult', () => {
       answererMessages: 2,
     });
     expect(assembleRunResult(input())).not.toHaveProperty('answererMessages');
+    expect(assembleRunResult(input({ answererMessages: 3 }))).toMatchObject({
+      status: 'failed_required',
+      score: 0,
+    });
   });
 
   it('earns partial credit', () => {
@@ -207,6 +211,7 @@ describe('assembleRunResult', () => {
       'limit:cost',
       'limit:requests',
       'limit:prompts',
+      'limit:answerer-messages',
     ];
 
     it('keeps its score but says which negated required rules were not tested to the end', () => {

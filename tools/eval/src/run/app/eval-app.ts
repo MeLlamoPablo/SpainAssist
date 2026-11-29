@@ -216,9 +216,12 @@ class EvalAppImpl implements EvalApp {
       onShown: (prompt) => observers.interfaceShown(prompt),
       onNote: (text) => spec.sink.push({ type: 'note', text }),
       onRender: (render) => spec.sink.push({ type: 'interface_render', ...render }),
-      // As the persona is told: what they are asked and don't know, they say they don't know.
+      // As the persona is told: what they are asked and don't know, they say they don't know. It
+      // is a message about a form, as the simulator's own (`src/run/simulator.ts`): it costs points.
       onUnknown: (labels) => {
-        this.send(`No lo sé: ${labels.map((l) => `«${l}»`).join(', ')}.`).catch((error) =>
+        const text = `No lo sé: ${labels.map((l) => `«${l}»`).join(', ')}.`;
+        spec.sink.push({ type: 'user_message', text, by: 'answerer' });
+        this.send(text).catch((error) =>
           spec.sink.push({
             type: 'note',
             text: `could not say what the user does not know: ${error}`,

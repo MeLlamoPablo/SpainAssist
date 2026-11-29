@@ -623,6 +623,26 @@ describe('limits', () => {
     expect(outcome.result.notes[0]).toMatch(/3 prompts, at most 2/);
   });
 
+  it('the third message the user writes about a form fails the run at once', async () => {
+    env = createEnv();
+    const outcome = await env.run(miniFixture(), async (ctx) => {
+      for (const n of [1, 2, 3]) {
+        ctx.emit({ type: 'user_message', text: `No sé qué contestar (${n})`, by: 'answerer' });
+        ctx.mark(`message-${n}`);
+        await ctx.sleep(20);
+      }
+      ctx.mark('after');
+    });
+    expect(outcome.result).toMatchObject({
+      status: 'failed_required',
+      score: 0,
+      endedBy: 'limit:answerer-messages',
+      answererMessages: 3,
+    });
+    expect(outcome.result.notes[0]).toMatch(/wrote 3 messages about forms/);
+    expect(env.apps[0]!.reached).not.toContain('after');
+  });
+
   it('the meter run caps at the fixture cost limit', async () => {
     env = createEnv();
     await env.run(miniFixture(), async () => {}, { limits: { maxCostUsd: 0.42 } });

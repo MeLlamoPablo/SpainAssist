@@ -7,6 +7,7 @@ export {
   replayLine,
 } from './result';
 export {
+  ANSWERER_MESSAGE_LIMIT,
   ANSWERER_MESSAGE_PENALTY,
   computeScore,
   DEFAULT_SCORING,

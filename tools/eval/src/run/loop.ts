@@ -38,7 +38,12 @@ import {
   type VolatilePattern,
 } from '../llm';
 import { RuleEngine, type RuleMatch } from '../rules';
-import { assembleRunResult, CUT_SHORT_ENDINGS, emptyMeterUsage } from '../scoring';
+import {
+  ANSWERER_MESSAGE_LIMIT,
+  assembleRunResult,
+  CUT_SHORT_ENDINGS,
+  emptyMeterUsage,
+} from '../scoring';
 import {
   type CheckpointRef,
   type LoadedCheckpoint,
@@ -742,6 +747,9 @@ class FixtureRun {
       case 'prompt_shown':
         this.checkCounters();
         break;
+      case 'user_message':
+        if (observation.by === 'answerer') this.checkAnswererMessages();
+        break;
       case 'agent_failure':
         this.onAgentFailure(observation);
         break;
@@ -827,6 +835,24 @@ class FixtureRun {
         note: `limit exceeded: ${prompts} prompts, at most ${this.limits.maxPrompts}`,
       });
     }
+  }
+
+  /** The user's `ANSWERER_MESSAGE_LIMIT`th message about a form fails the run: it ends now. */
+  private checkAnswererMessages(): void {
+    if (this.ending) return;
+    const messages = this.answererMessages();
+    if (messages < ANSWERER_MESSAGE_LIMIT) return;
+    this.end({
+      endedBy: 'limit:answerer-messages',
+      note: `limit reached: the user wrote ${messages} messages about forms they could not answer`,
+    });
+  }
+
+  /** Messages the simulated user wrote in the chat about a form it could not answer. */
+  private answererMessages(): number {
+    return this.all().filter(
+      (observation) => observation.type === 'user_message' && observation.by === 'answerer',
+    ).length;
   }
 
   /** The rules' verdict so far: instant failure, settling, an early end. */
@@ -1265,9 +1291,7 @@ class FixtureRun {
         preconditionOutcomes: engine.preconditionOutcomes(),
         ruleErrors: engine.errors(),
         wrongTurns: input.wrongTurns,
-        answererMessages: this.all().filter(
-          (observation) => observation.type === 'user_message' && observation.by === 'answerer',
-        ).length,
+        answererMessages: this.answererMessages(),
         usage: this.usage(),
         durationMs: input.durationMs,
         endedBy: input.endedBy,

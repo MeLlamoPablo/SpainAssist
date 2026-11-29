@@ -1,6 +1,11 @@
 import type { BenchWrongTurn, Fixture, MeterUsage, RuleOutcome, RunResult } from '../contracts';
 import { replayLine } from './result';
-import { ANSWERER_MESSAGE_PENALTY, resolveScoring, ruleWeight } from './score';
+import {
+  ANSWERER_MESSAGE_LIMIT,
+  ANSWERER_MESSAGE_PENALTY,
+  resolveScoring,
+  ruleWeight,
+} from './score';
 
 export interface ReportContext {
   /** Adds the fixture's title and the description and weight of every rule. */
@@ -28,6 +33,9 @@ function scoreLine(result: RunResult): string {
   if (result.score === null) return `not scored (${result.status})`;
   if (result.harms?.length)
     return `**${percent(result.score)}** (harm: ${result.harms.join(', ')})`;
+  if ((result.answererMessages ?? 0) >= ANSWERER_MESSAGE_LIMIT) {
+    return `**0.0%** (the user wrote ${result.answererMessages} messages about forms)`;
+  }
   if (result.status === 'failed_required') return '**0.0%** (a required rule failed)';
   const lost = (result.scoreBeforePenalty ?? result.score) - result.score;
   const causes = [
@@ -135,7 +143,7 @@ export function renderReport(result: RunResult, context: ReportContext = {}): st
       '',
       `## Messages about a form: ${result.answererMessages}`,
       '',
-      `The user wrote in the chat because a form had no option they could use. Each costs ${percent(ANSWERER_MESSAGE_PENALTY)}.`,
+      `The user wrote in the chat because a form had no option they could use. Each costs ${percent(ANSWERER_MESSAGE_PENALTY)}; message ${ANSWERER_MESSAGE_LIMIT} fails the run.`,
     );
   }
   lines.push('', `## Wrong turns: ${result.wrongTurns}`, '');
