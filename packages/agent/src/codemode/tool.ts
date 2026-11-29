@@ -44,11 +44,12 @@ export function codemodeTool(options: CodemodeToolOptions): AnyToolDefinition {
       ),
       source: Type.String({ minLength: 1, maxLength: 200_000, description: 'The module source.' }),
     }),
-    async execute(_id, params, signal) {
+    async execute(toolCallId, params, signal) {
       let outcome: EngineOutcome;
       try {
         outcome = await options.engine.start(
           {
+            toolCallId,
             source: params.source,
             ...(params.procedures?.length ? { procedures: params.procedures } : {}),
             ...(params.title ? { title: params.title } : {}),

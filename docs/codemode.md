@@ -89,17 +89,21 @@ flowchart TB
    output and the notes the user left on actions (a captcha's characters), which reach the agent
    even when the module's code drops them. A run that ends leaves no record; an interface it left
    open is withdrawn, keeping its durable values for the next run that presents its key. A
-   message from the coordinator to an agent whose run waits steers its turn and cancels that run
-   (the user may have answered in the chat): the agent reads the message at once and presents
-   the interface again if it still applies. An urgent message also cancels a run that works.
+   message from the coordinator is urgent when the coordinator says so, and always when the agent
+   waits for the user on an interface (the user probably answers or corrects it in the chat). An
+   urgent message steers the agent's turn and cancels its runs: the agent reads it at once and
+   presents the interface again if it still applies. Other messages wait for the turn to end.
 5. If the process goes away (crash, provider change, app restart), main keeps the record of a
    waiting run and its interface stays on screen. When the app starts, or when the user acts on
    it, main starts its agent, whose host runs it again (`run.resumable`, `run.begin` with its id:
    the module runs again from the agent's state, which reaches the open interface without
    repeating anything memoized; what is not memoized is fresh) and gets the queued events. A run
-   that fails on the way is an ordinary failed run: its interface goes. The `codemode` call that
-   started the run ended with its process (pi cannot continue a turn from it), so the agent reads
-   this outcome as a message (`[Run run_… (title) succeeded]`). A run that was running is
+   that fails on the way is an ordinary failed run: its interface goes. The run's record keeps
+   the id of the `codemode` call that started it, and the host gives the outcome to the model as
+   that call's result: the agent's turn goes on from where its process ended (pi starts runs only
+   from a prompt; `patches/` adds `AgentSession.startRunWith`, three lines). If a message reached
+   the agent first, the call is no longer the end of its session, and the agent reads the outcome
+   as a message (`[Run run_… (title) succeeded]`). A run that was running is
    `interrupted`: its agent hears it once, with its next message, and decides; the record goes
    with the note.
 

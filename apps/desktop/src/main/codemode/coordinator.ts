@@ -145,20 +145,19 @@ export class CodemodeCoordinator {
     this.deps.directory.setStopped(agentId, false);
     if (status) this.deps.directory.setStatus(agentId, status);
     const text = `${this.procedurePreface(agentId)}${this.interruptedNote(agentId)}[Message from the coordinator]\n${message}`;
-    // Its turn stays open while a run waits for the user, who may have answered in this message
-    // (or, urgent, while one works): it steers the turn, and those runs end so that it reads it now.
-    const stopped = this.deps.runs
+    // A message for an agent that waits for the user on an interface is urgent: the user probably
+    // answers or corrects it there. An urgent message steers the open turn, and the agent's runs
+    // end so that it reads the message now.
+    const runs = this.deps.runs
       .list()
-      .filter(
-        (r) =>
-          r.agentId === agentId &&
-          (r.status === 'waiting_user' || (urgent && r.status === 'running')),
-      );
-    const delivery = await this.send(agentId, text, {
-      cancelPrompts: urgent,
-      followUp: !urgent && !stopped.length,
-    });
-    for (const run of stopped) await this.deps.runs.cancel(run.id);
+      .filter((r) => r.agentId === agentId && r.status !== 'interrupted');
+    const now = urgent || runs.some((r) => r.status === 'waiting_user');
+    const delivery = await this.send(
+      agentId,
+      text,
+      now ? { cancelPrompts: true } : { followUp: true },
+    );
+    if (now) for (const run of runs) await this.deps.runs.cancel(run.id);
     return delivery;
   }
 

@@ -57,6 +57,7 @@ type UiRecord = z.infer<typeof UiRecord>;
 const RunRecord = z.object({
   id: z.string(),
   agentId: z.string(),
+  toolCallId: z.string().optional(),
   title: z.string().optional(),
   procedures: z.array(z.string()),
   source: z.string(),
@@ -345,7 +346,13 @@ export class RunService {
    */
   async begin(
     agentId: string,
-    input: { runId?: string; title?: string; procedures?: string[]; source: string },
+    input: {
+      runId?: string;
+      toolCallId?: string;
+      title?: string;
+      procedures?: string[];
+      source: string;
+    },
   ): Promise<Omit<BridgeResults['run.begin'], 'procedures'>> {
     const state = this.state(agentId);
     const now = this.now();
@@ -362,6 +369,7 @@ export class RunService {
       record = {
         id: newId('run'),
         agentId,
+        ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}),
         ...(input.title ? { title: input.title.slice(0, 120) } : {}),
         procedures: [...(input.procedures ?? [])],
         source: input.source,

@@ -19,3 +19,6 @@ allowBuilds:
 # Only install versions published at least a week ago (minutes), so a compromised release has
 # time to be caught before it reaches us. Setting it makes pnpm fail instead of falling back.
 minimumReleaseAge: 10080
+
+patchedDependencies:
+  '@earendil-works/pi-coding-agent@1.5.0': patches/@earendil-works__pi-coding-agent@1.5.0.patch

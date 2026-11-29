@@ -1,0 +1,27 @@
+diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
+index 2d847a8852537c78076b3b895c3b1a2a167bbd75..715db34852b83c60dba0612b82cf6b391d0b230b 100644
+--- a/dist/core/agent-session.d.ts
++++ b/dist/core/agent-session.d.ts
+@@ -555,6 +555,8 @@ export declare class AgentSession {
+      * @throws Error if streaming and no streamingBehavior specified
+      * @throws Error if no model selected or no API key available (when not streaming)
+      */
++    /** SpainAssist patch: starts a run from a message of any role (the result of a tool call whose process ended). Only while idle. */
++    startRunWith(message: AgentMessage): Promise<void>;
+     prompt(text: string, options?: PromptOptions): Promise<void>;
+     /**
+      * Try to execute an extension command. Returns true if command was found and executed.
+diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
+index ccbb5a96b093a95499f1caa4a30371c3ebd4102a..6b315c1eefe53a1ce480f5aa1119c306f5e6eb07 100644
+--- a/dist/core/agent-session.js
++++ b/dist/core/agent-session.js
+@@ -1646,6 +1646,9 @@ export class AgentSession {
+      * @throws Error if streaming and no streamingBehavior specified
+      * @throws Error if no model selected or no API key available (when not streaming)
+      */
++    async startRunWith(message) {
++        await this._startRun({ messageType: "custom", message });
++    }
+     async prompt(text, options) {
+         if (this._isEmittingAgentSettled) {
+             this._deferredSettledActions.push(async () => await this.prompt(text, options));

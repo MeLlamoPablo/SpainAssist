@@ -183,19 +183,36 @@ export async function runHost(
       onRunTrace: sessionRunTrace(() => sessionManager),
     });
     tools.push(codemodeTool({ engine, images, imagesSupported, language: config.language }));
-    // A run that waited for the user when this agent's process ended runs again. Its codemode
-    // call ended with that process, so the agent reads its outcome as a message.
-    const report = (outcome: EngineOutcome) => {
-      const [result] = renderOutcome(outcome, { engine, images, imagesSupported: false }).content;
+    // A run that waited for the user when this agent's process ended runs again. Its outcome
+    // is the result of the codemode call that started it, while that call still ends the
+    // session: the turn goes on from it. After a later message, the agent reads it as a message.
+    const report = (outcome: EngineOutcome, toolCallId?: string) => {
+      const { session } = runtime;
+      const result = renderOutcome(outcome, { engine, images, imagesSupported });
+      const last = session.messages.at(-1);
+      const open =
+        !session.isStreaming &&
+        last?.role === 'assistant' &&
+        last.content.some((part) => part.type === 'toolCall' && part.id === toolCallId);
+      const [first] = result.content;
       const title = outcome.title ? ` (${outcome.title})` : '';
-      runtime.session
-        .prompt(
-          `${RUN_RESULT_PREFIX} ${outcome.runId}${title} ${outcome.outcome.status}]\nThe app restarted while this run waited for the user, so its codemode call got no result. It ran again:\n${result?.type === 'text' ? result.text : ''}`,
-          { streamingBehavior: 'followUp' },
-        )
-        .catch((err: unknown) =>
-          hostLog('warn', `outcome of ${outcome.runId} not told: ${String(err)}`),
-        );
+      const told =
+        open && toolCallId
+          ? session.startRunWith({
+              role: 'toolResult',
+              toolCallId,
+              toolName: 'codemode',
+              content: result.content,
+              isError: result.isError === true,
+              timestamp: Date.now(),
+            })
+          : session.prompt(
+              `${RUN_RESULT_PREFIX} ${outcome.runId}${title} ${outcome.outcome.status}]\nThe app restarted while this run waited for the user, so its codemode call got no result. It ran again:\n${first?.type === 'text' ? first.text : ''}`,
+              { streamingBehavior: 'followUp' },
+            );
+      told.catch((err: unknown) =>
+        hostLog('warn', `outcome of ${outcome.runId} not told: ${String(err)}`),
+      );
     };
     resume = () => engine.resume(report);
   }

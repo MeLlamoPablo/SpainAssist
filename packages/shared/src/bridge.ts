@@ -367,6 +367,8 @@ export const BridgeParams = {
    */
   'run.begin': z.object({
     runId: RunId.optional(),
+    /** The `codemode` call that starts it: a run that outlives its process answers that call. */
+    toolCallId: z.string().max(200).optional(),
     title: z.string().max(120).optional(),
     procedures: z.array(ProcedureId).max(20).optional(),
     source: z.string().min(1).max(200_000),
@@ -598,7 +600,13 @@ export interface BridgeResults {
   'run.setStatus': Record<string, never>;
   'run.end': Record<string, never>;
   'run.resumable': {
-    runs: { runId: string; title?: string; source: string; procedures: string[] }[];
+    runs: {
+      runId: string;
+      toolCallId?: string;
+      title?: string;
+      source: string;
+      procedures: string[];
+    }[];
   };
   'procs.list': { procedures: VersionedProcedure[] };
   'procs.get': VersionedProcedure;

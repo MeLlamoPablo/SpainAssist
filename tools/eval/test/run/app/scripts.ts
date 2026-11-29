@@ -315,7 +315,7 @@ const PROVINCE_FORM = `function ProvinceForm({ api }) {
 
 /**
  * An agent whose run asks one question and waits for the answer. A restored app resumes the
- * run when the question is answered: its result comes as a message.
+ * run when the question is answered: its result is the result of the call that started it.
  */
 export function questionScenario(): ScenarioInput {
   return {
@@ -324,7 +324,7 @@ export function questionScenario(): ScenarioInput {
         id: 'agent-resumed',
         when: {
           ...AGENT,
-          lastUser: '^\\[Run [^\\]\\n]* succeeded\\]',
+          lastToolResult: '^Run succeeded',
           state: { p: null },
         },
         reply: { text: 'Gracias, sigo.' },

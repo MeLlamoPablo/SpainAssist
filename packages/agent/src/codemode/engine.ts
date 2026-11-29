@@ -17,6 +17,8 @@ export interface StartInput {
   title?: string;
   /** Resume this run of the agent's (it waits for the user) instead of starting a new one. */
   runId?: string;
+  /** The `codemode` call that starts it. */
+  toolCallId?: string;
 }
 
 export interface EngineOutcome {
@@ -225,6 +227,7 @@ export class RunEngine {
       {
         source: input.source,
         ...(input.runId ? { runId: input.runId } : {}),
+        ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}),
         ...(input.title ? { title: input.title } : {}),
         ...(input.procedures?.length ? { procedures: input.procedures } : {}),
       },
@@ -436,11 +439,12 @@ export class RunEngine {
    * Runs again this agent's runs that waited for the user when its process ended. Their `codemode`
    * calls are gone with that process: `report` gets each outcome when its run ends.
    */
-  async resume(report: (outcome: EngineOutcome) => void): Promise<void> {
+  async resume(report: (outcome: EngineOutcome, toolCallId?: string) => void): Promise<void> {
     const { runs } = await this.deps.bridge.call('run.resumable', {});
     for (const r of runs)
-      this.start(r).then(report, (err) =>
-        hostLog('warn', `could not resume ${r.runId}: ${String(err)}`),
+      this.start(r).then(
+        (outcome) => report(outcome, r.toolCallId),
+        (err) => hostLog('warn', `could not resume ${r.runId}: ${String(err)}`),
       );
   }
 

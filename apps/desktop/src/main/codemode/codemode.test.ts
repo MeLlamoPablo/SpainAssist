@@ -769,7 +769,7 @@ describe('resuming', () => {
     const userData = join(root, 'persist');
     const first = await open({ userData });
     const { agentId, token } = await anAgent(first.app, first.agentLib);
-    const a = await call(first.app, token, 'run.begin', { source: 's' });
+    const a = await call(first.app, token, 'run.begin', { source: 's', toolCallId: 'call_1' });
     await call(first.app, token, 'run.ui', {
       runId: a.result.runId,
       action: 'open',
@@ -789,6 +789,14 @@ describe('resuming', () => {
     expect(second.app.services.codemode?.runs.get(b.result.runId)?.status).toBe('interrupted');
     // The agent's process starts with the app: its host runs the waiting run again.
     await vi.waitFor(() => expect(clientOf(second.agentLib, agentId)?.started).toBe(true));
+    // With the call that started it, which its outcome answers.
+    const resumable = await call(
+      second.app,
+      second.app.services.tokens.issue(agentId),
+      'run.resumable',
+      {},
+    );
+    expect(resumable.result.runs).toMatchObject([{ runId: a.result.runId, toolCallId: 'call_1' }]);
     // Its agent hears about the interrupted one with its next message.
     await call(second.app, second.app.services.tokens.issue(ASSISTANT_AGENT_ID), 'agents.message', {
       agentId,

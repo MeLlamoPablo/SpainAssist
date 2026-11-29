@@ -115,6 +115,7 @@ export function createCodemodeHandlers(deps: CodemodeHandlerDeps): CodemodeHandl
     'run.resumable': async (_params, ctx) => ({
       runs: runs.resumable(ctx.agentId).map((r) => ({
         runId: r.id,
+        ...(r.toolCallId ? { toolCallId: r.toolCallId } : {}),
         ...(r.title ? { title: r.title } : {}),
         source: r.source,
         procedures: r.procedures.filter((id) => procedures.has(id)),
