@@ -29,6 +29,48 @@ describe('codemode runtime', () => {
     if (outcome.status === 'failed') expect(outcome.error).toMatch(/SyntaxError/);
   });
 
+  it('accepts TypeScript syntax and strips it: models copy `main(api: Api)` from the declarations', async () => {
+    const outcome = await startRun(`
+      import { Button } from '@spainassist/ui';
+      interface Row { n: number }
+      type Label = string;
+      function Ok({ label }: { label: Label }) {
+        return <Button type="primary">{label}</Button>;
+      }
+      export async function main(api: Api): Promise<Row> {
+        const n: number = 2;
+        const row = { n } as Row;
+        const id = <T,>(v: T): T => v;
+        return id<Row>(row);
+      }
+    `).done;
+    expect(outcome.status === 'succeeded' && JSON.parse(outcome.value ?? '')).toEqual({ n: 2 });
+  });
+
+  it('keeps the source line numbers in errors when it strips TypeScript', async () => {
+    const outcome = await startRun(
+      [
+        'interface Row {',
+        '  n: number;',
+        '}',
+        'export async function main(api: Api) {',
+        '  const n: number = 1;',
+        "  throw new Error('boom ' + (n as number));",
+        '}',
+      ].join('\n'),
+    ).done;
+    expect(outcome.status).toBe('failed');
+    if (outcome.status === 'failed') expect(outcome.error).toMatch(/module\.js:6/);
+    const syntax = await startRun(
+      'type A = number;\nexport async function main(api: Api) {\n  return (\n}',
+    ).done;
+    expect(syntax).toMatchObject({
+      status: 'failed',
+      code: 'syntax',
+      error: expect.stringMatching(/\(4:\d+\)/),
+    });
+  });
+
   it('passes host errors to the module as CodemodeError with code and effect', async () => {
     const outcome = await startRun(
       `export async function main(api) {

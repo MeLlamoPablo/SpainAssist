@@ -3,12 +3,12 @@ import { transform } from 'sucrase';
 /**
  * Turns a module (`export async function main(api)`, JSX, `import … from
  * "@spainassist/ui"`) into a CommonJS-style function body the kernel can load. The output keeps
- * the source's line numbers, so errors point at the model's own lines. Not TypeScript: types
- * are documentation only (docs/codemode.md).
+ * the source's line numbers, so errors point at the model's own lines. TypeScript (TSX) syntax
+ * is accepted and stripped, never checked: models copy `main(api: Api)` from the declarations.
  */
 export function transformModule(source: string): string {
   const { code } = transform(source, {
-    transforms: ['jsx', 'imports'],
+    transforms: ['jsx', 'typescript', 'imports'],
     jsxPragma: '__sa_h',
     jsxFragmentPragma: '__sa_Fragment',
     production: true,
