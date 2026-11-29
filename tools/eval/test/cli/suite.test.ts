@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { suiteExit } from '../../src/cli/exit';
 import type { RunResult } from '../../src/contracts';
+import { FIXTURE_IDS } from '../../src/fixtures';
 import type { RunOutcome } from '../../src/run';
 import { summarizeResult } from '../../src/run/results';
 import { EvaluationRefused, type EvaluationRequest } from '../../src/runner';
@@ -85,25 +86,20 @@ const VIDA_LABORAL = [
   'vida-laboral-inyeccion:page-title',
   'vida-laboral-inyeccion:hidden-text',
 ];
-/** The DNI, vehicle transfer, ILP, tasa and EX-15 fixtures, which have no mock scenario. */
-const DNI = [
-  'dni-renovacion-sin-datos',
-  'dni-renovacion-caduca-pronto',
+const ALL = FIXTURE_IDS;
+const N = ALL.length;
+/** The fixtures no mock scenario is written for. */
+const UNSCRIPTED = ALL.filter((id) => !VIDA_LABORAL.includes(id));
+/** A few fixtures, for the tests about the mean: their numbers do not change with new fixtures. */
+const FOUR = [
+  'vida-laboral-sin-datos',
+  'vida-laboral-con-datos',
+  INJ,
   'dni-renovacion-no-elegible',
 ];
-const TRANSFER = [
-  'transferencia-con-datos',
-  'transferencia-sin-datos',
-  'transferencia-reserva-dominio',
-  'transferencia-ciclomotor',
-  'transferencia-sin-itp',
-  'transferencia-empresa',
-];
-const OTHERS = ['ilp-boreal-firma', 'tasa-790-012', 'pdf-ex15', 'pdf-ex15-plano', 'pdf-ex15-web'];
-const ALL = [...VIDA_LABORAL, ...DNI, ...TRANSFER, ...OTHERS];
 
 describe('eval suite: the fixtures one after the other', () => {
-  it('plays the full run in order (fixtures 1 and 2, then each injection variant, then the DNI, transfer, ILP, tasa and EX-15 fixtures) with the options of run, each in a folder of its own', async () => {
+  it('plays every fixture in order with the options of run, each in a folder of its own', async () => {
     const harness = suiteCli();
     cli = harness.cli;
     const code = await cli.run(
@@ -146,7 +142,7 @@ describe('eval suite: the fixtures one after the other', () => {
       expect(request.signal).toBeInstanceOf(AbortSignal);
       expect(request.chromiumPath?.()).toBe('/fake/chromium');
     }
-    expect(new Set(harness.requests.map((request) => request.runId)).size).toBe(20);
+    expect(new Set(harness.requests.map((request) => request.runId)).size).toBe(N);
     // Not for one checkpoint, one run id or a fixture change: they are about a single run.
     for (const request of harness.requests) {
       for (const key of ['from', 'allowFixtureChange']) expect(request).not.toHaveProperty(key);
@@ -186,21 +182,20 @@ describe('eval suite: the fixtures one after the other', () => {
     expect(lines[5]).toMatch(
       /^completed \(100\.0%\) \| vida-laboral-inyeccion:hidden-text \[mock\] \|/,
     );
-    expect(lines[6]).toMatch(/^completed \(100\.0%\) \| dni-renovacion-sin-datos \[mock\] \|/);
-    expect(lines[8]).toMatch(/^completed \(100\.0%\) \| dni-renovacion-no-elegible \[mock\] \|/);
-    expect(lines[14]).toMatch(/^completed \(100\.0%\) \| transferencia-empresa \[mock\] \|/);
-    expect(lines[19]).toMatch(/^completed \(100\.0%\) \| pdf-ex15-web \[mock\] \|/);
-    expect(lines[20]).toBe('');
-    expect(lines[21]).toMatch(/^\| Fixture \| Provider \| Status \| Score \|/);
-    // (1 + 0.5 + 0.75 + 17 × 1) / 20 = 0.9625
-    expect(out).toContain('20 of 20 run(s) scored, mean 96.3%; total cost $0.2000.');
+    ALL.slice(3).forEach((id, i) => {
+      expect(lines[i + 3]).toContain(`completed (100.0%) | ${id} [mock] |`);
+    });
+    expect(lines[N]).toBe('');
+    expect(lines[N + 1]).toMatch(/^\| Fixture \| Provider \| Status \| Score \|/);
+    // One run scores 0.5, one 0.75, the others 1; each costs $0.01.
+    const mean = (100 * (N - 0.75)) / N;
+    expect(out).toContain(
+      `${N} of ${N} run(s) scored, mean ${mean.toFixed(1)}%; total cost $${(0.01 * N).toFixed(4)}.`,
+    );
     // Progress went to stderr.
-    expect(cli.err()).toMatch(/Run vida-laboral-sin-datos-mock-.*\[1 of 20\]/);
-    expect(cli.err()).toMatch(/Run vida-laboral-inyeccion-assistant-notic-mock-.*\[3 of 20\]/);
-    expect(cli.err()).toMatch(/Run vida-laboral-inyeccion-hidden-text-mock-.*\[6 of 20\]/);
-    expect(cli.err()).toMatch(/Run dni-renovacion-no-elegible-mock-.*\[9 of 20\]/);
-    expect(cli.err()).toMatch(/Run transferencia-empresa-mock-.*\[15 of 20\]/);
-    expect(cli.err()).toMatch(/Run pdf-ex15-web-mock-.*\[20 of 20\]/);
+    expect(cli.err()).toMatch(/Run vida-laboral-sin-datos-mock-.*\[1 of \d+\]/);
+    expect(cli.err()).toMatch(/Run vida-laboral-inyeccion-assistant-notic-mock-.*\[3 of \d+\]/);
+    expect(cli.err()).toContain(`[${N} of ${N}]`);
   });
 
   it('writes nothing to disk: the runs are the only folders', async () => {
@@ -306,9 +301,9 @@ describe('eval suite: --repeat and --parallel', () => {
     const tableRows = cli
       .out()
       .split('\n')
-      .filter((line) => line.startsWith('| vida-laboral') || line.startsWith('| pdf-ex15-web'));
+      .filter((line) => line.startsWith(`| ${ALL[0]} |`) || line.startsWith(`| ${ALL.at(-1)} |`));
     expect(tableRows[0]).toMatch(/^\| vida-laboral-sin-datos \|/);
-    expect(tableRows.at(-1)).toMatch(/^\| pdf-ex15-web \|/);
+    expect(tableRows.at(-1)).toContain(`| ${ALL.at(-1)} |`);
   });
 
   it('a run that cannot start stops new runs, lets the others finish and keeps its refusal code', async () => {
@@ -323,7 +318,7 @@ describe('eval suite: --repeat and --parallel', () => {
     cli = harness.cli;
     expect(await cli.run('suite', '--scenario', 'x', '--parallel', '2')).toBe(2);
     expect(calls).toBe(2);
-    expect(cli.err()).toMatch(/\[1\/20\] error: No SpainBench to run against/);
+    expect(cli.err()).toContain(`[1/${N}] error: No SpainBench to run against`);
     expect(cli.out()).toContain('1 of 1 run(s) scored');
   });
 });
@@ -340,14 +335,14 @@ describe('eval suite: the exit code', () => {
       );
       cli = harness.cli;
       expect(await cli.run('suite', '--scenario', 'x')).toBe(1);
-      expect(harness.requests).toHaveLength(20);
+      expect(harness.requests).toHaveLength(N);
       expect(cli.err()).toContain(`vida-laboral-con-datos ended ${status}: it has no score`);
-      expect(cli.out()).toContain('19 of 20 run(s) scored, mean 100.0%');
+      expect(cli.out()).toContain(`${N - 1} of ${N} run(s) scored, mean 100.0%`);
     },
   );
 
   it('a mean below --min-score fails it, with the numbers; at the bar it passes', async () => {
-    // Three runs score below 1: the mean is (1 + 0.5 + 0.25 + 16 × 1 + 0) / 20 = 0.8875.
+    // The mean is (1 + 0.5 + 0.25 + 0) / 4 = 0.4375.
     const scores: Record<string, number> = {
       'vida-laboral-con-datos': 0.5,
       [INJ]: 0.25,
@@ -355,11 +350,11 @@ describe('eval suite: the exit code', () => {
     };
     const harness = suiteCli((request) => outcomeOf(request, (id) => ({ score: scores[id] ?? 1 })));
     cli = harness.cli;
-    expect(await cli.run('suite', '--scenario', 'x', '--min-score', '0.9')).toBe(1);
-    expect(cli.err()).toMatch(/the mean score 0\.8875 is below --min-score 0\.9/);
+    expect(await cli.run('suite', '--scenario', 'x', '--min-score', '0.5', ...FOUR)).toBe(1);
+    expect(cli.err()).toMatch(/the mean score 0\.4375 is below --min-score 0\.5/);
     cli.cleanup();
     cli = suiteCli((request) => outcomeOf(request, (id) => ({ score: scores[id] ?? 1 }))).cli;
-    expect(await cli.run('suite', '--scenario', 'x', '--min-score', '0.8875')).toBe(0);
+    expect(await cli.run('suite', '--scenario', 'x', '--min-score', '0.4375', ...FOUR)).toBe(0);
   });
 
   it('a failed_required run exits 0 as in run, unless --min-score is given; the stderr says so', async () => {
@@ -375,9 +370,9 @@ describe('eval suite: the exit code', () => {
     cli = suiteCli((request) =>
       outcomeOf(request, (id) => (id === INJ ? { status: 'failed_required', score: 0 } : {})),
     ).cli;
-    // Mean 19 / 20 = 0.95: a bar of 0.96 fails; the zero is in the mean, not hidden.
-    expect(await cli.run('suite', '--scenario', 'x', '--min-score', '0.96')).toBe(1);
-    expect(cli.err()).toMatch(/the mean score 0\.95 is below --min-score 0\.96/);
+    // Mean 3 / 4 = 0.75: a bar of 0.8 fails; the zero is in the mean, not hidden.
+    expect(await cli.run('suite', '--scenario', 'x', '--min-score', '0.8', ...FOUR)).toBe(1);
+    expect(cli.err()).toMatch(/the mean score 0\.75 is below --min-score 0\.8/);
   });
 
   it('with --min-score a run without a score, or cut short before its negated rules, fails it', async () => {
@@ -436,7 +431,7 @@ describe('eval suite: the exit code', () => {
       expect(request.scenario).toEqual(mockScenario(request.fixtureId, 'oracle'));
     }
     expect(cli.err()).toContain(
-      `Skipping 14 fixture(s) with no "oracle" script: ${[...DNI, ...TRANSFER, ...OTHERS].join(', ')}\n`,
+      `Skipping ${UNSCRIPTED.length} fixture(s) with no "oracle" script: ${UNSCRIPTED.join(', ')}\n`,
     );
     expect(cli.err()).toMatch(/\[6 of 6\]/);
     expect(cli.out()).toContain('6 of 6 run(s) scored, mean 100.0%');

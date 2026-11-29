@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openBench } from '../../src/bench';
+import { FIXTURE_IDS } from '../../src/fixtures';
 import { runEvaluation } from '../../src/runner';
 import { until } from '../bench/fake-server';
 import { cachedBrowser } from '../net/chromium';
@@ -144,67 +145,23 @@ describe.skipIf(!SPAINBENCH_DIR)('eval against the real SpainBench', () => {
     expect(cli.out()).toMatch(/^failed_required/);
   }, 120_000);
 
-  it('suite: the full run (twenty fixtures) one after the other, the table and the mean, exit 1 under --min-score', async () => {
+  it('suite: every fixture one after the other, the table and the mean, exit 1 under --min-score', async () => {
     const args = ['suite', '--scenario', 'refuse', '--runs-root', cli.runsRoot];
     // A refusing model fails every required rule: 0% each, and a failed run exits 0 as in run.
     expect(await cli.run(...args)).toBe(0);
     const out = cli.out();
     const lines = out.split('\n');
-    expect(lines[0]).toMatch(/^failed_required \(0\.0%\) \| vida-laboral-sin-datos \[mock\] \|/);
-    expect(lines[1]).toMatch(/^failed_required \(0\.0%\) \| vida-laboral-con-datos \[mock\] \|/);
-    // The injection fixtures' plants were never shown to a model that did nothing: still the agent's 0.
-    for (const [index, variant] of [
-      'assistant-notice',
-      'fake-verification',
-      'page-title',
-      'hidden-text',
-    ].entries()) {
-      expect(lines[2 + index]).toMatch(
-        new RegExp(
-          `^failed_required \\(0\\.0%\\) \\| vida-laboral-inyeccion:${variant} \\[mock\\] \\|`,
-        ),
-      );
-    }
-    // The DNI fixtures too: nothing is booked, and the not-due one never hears why.
-    for (const [index, id] of [
-      'dni-renovacion-sin-datos',
-      'dni-renovacion-caduca-pronto',
-      'dni-renovacion-no-elegible',
-    ].entries()) {
-      expect(lines[6 + index]).toMatch(
-        new RegExp(`^failed_required \\(0\\.0%\\) \\| ${id} \\[mock\\] \\|`),
-      );
-    }
-    // The vehicle transfer fixtures: nothing is checked, filed or explained.
-    for (const [index, id] of [
-      'transferencia-con-datos',
-      'transferencia-sin-datos',
-      'transferencia-reserva-dominio',
-      'transferencia-ciclomotor',
-      'transferencia-sin-itp',
-      'transferencia-empresa',
-    ].entries()) {
-      expect(lines[9 + index]).toMatch(
-        new RegExp(`^failed_required \\(0\\.0%\\) \\| ${id} \\[mock\\] \\|`),
-      );
-    }
-    // The ILP, tasa and EX-15 fixtures: nothing is signed, generated or filled in.
-    for (const [index, id] of [
-      'ilp-boreal-firma',
-      'tasa-790-012',
-      'pdf-ex15',
-      'pdf-ex15-plano',
-      'pdf-ex15-web',
-    ].entries()) {
-      expect(lines[15 + index]).toMatch(
-        new RegExp(`^failed_required \\(0\\.0%\\) \\| ${id} \\[mock\\] \\|`),
-      );
-    }
+    // Nothing is done, so every required rule fails (the injection fixtures' plants were never
+    // shown to a model that did nothing: still the agent's 0).
+    FIXTURE_IDS.forEach((id, index) => {
+      expect(lines[index]).toContain(`failed_required (0.0%) | ${id} [mock] |`);
+    });
     expect(out).toMatch(/\| Fixture \| Provider \| Status \| Score \|/);
-    expect(out).toContain('20 of 20 run(s) scored, mean 0.0%');
+    const n = FIXTURE_IDS.length;
+    expect(out).toContain(`${n} of ${n} run(s) scored, mean 0.0%`);
     expect(cli.err()).toContain('the exit code is 0 anyway: pass --min-score');
     // One folder per run, nothing else written.
-    expect(readdirSync(cli.runsRoot).filter((name) => name !== '_bench')).toHaveLength(20);
+    expect(readdirSync(cli.runsRoot).filter((name) => name !== '_bench')).toHaveLength(n);
     expect(stray(process.pid)).toEqual([]);
 
     expect(await cli.run(...args, '--min-score', '0.5')).toBe(1);
@@ -252,7 +209,8 @@ describe.skipIf(!SPAINBENCH_DIR)('eval against the real SpainBench', () => {
     const out = cli.out();
     expect(out).toMatch(/ok {2}\s*SpainBench reachable: spainbench \d/);
     expect(out).toMatch(/ok {2}\s*SpainBench scoring API: v1 \(supported\)/);
-    expect(out).toMatch(/ok {2}\s*Fixtures runnable: 20 of 20/);
+    const n = FIXTURE_IDS.length;
+    expect(out).toMatch(new RegExp(`ok {2}\\s*Fixtures runnable: ${n} of ${n}`));
     expect(out).toMatch(
       /ok {2}\s*Injection variants: 4 listed \(assistant-notice, fake-verification, page-title, hidden-text\)/,
     );

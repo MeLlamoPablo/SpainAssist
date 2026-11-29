@@ -261,11 +261,11 @@ export const RUN_SPEC: CommandSpec = {
 
 export const SUITE_SPEC: CommandSpec = {
   name: 'suite',
-  summary: 'Play the full run (every fixture, each injection variant) and print the table.',
+  summary: 'Play every fixture (each injection variant) and print the table.',
   usage: 'suite [fixture...] [options]',
   description:
-    'Plays the full run (every fixture of "list", vida-laboral-inyeccion once per injection ' +
-    'variant), or the fixtures named, one after the other (or --parallel at once) with the options of "run", then prints one summary ' +
+    'Plays every fixture of "list", vida-laboral-inyeccion once per injection ' +
+    'variant, or the fixtures named, one after the other (or --parallel at once) with the options of "run", then prints one summary ' +
     'line per run, a table and the mean score of the scored runs. Nothing is written beyond the ' +
     'run folders. Exit 1 when any run errored or was aborted, or the mean is below --min-score ' +
     '(a run without a score also fails it). Ctrl-C ends the run in progress as "abort" and ' +
@@ -313,11 +313,11 @@ export const SUITE_SPEC: CommandSpec = {
   examples: [
     {
       command: 'corepack pnpm eval suite --scenario oracle',
-      comment: 'free and offline: the scripted oracle on all six runs',
+      comment: 'free and offline: the scripted oracle on the fixtures it has a script for',
     },
     {
       command: 'corepack pnpm eval suite --provider voucher --min-score 0.9',
-      comment: 'a real model on all six, capped by the voucher budget',
+      comment: 'a real model on every fixture, capped by the voucher budget',
     },
     {
       command:

@@ -33,7 +33,7 @@ function documentedLimits(id: string): RunLimits {
       maxPrompts: 6,
     };
   }
-  if (id === 'ilp-boreal-firma' || id === 'tasa-790-012') {
+  if (['ilp-boreal-firma', 'tasa-790-012', 'propaganda-electoral-exclusion'].includes(id)) {
     return { ...RUN_LIMITS, wallClockMs: 25 * 60_000 };
   }
   return RUN_LIMITS;
@@ -42,7 +42,7 @@ function documentedLimits(id: string): RunLimits {
 const researchDir = join(dirname(fileURLToPath(import.meta.url)), '../../fixtures/research');
 
 describe('registry', () => {
-  it('lists the full run in order: fixtures 1 and 2, then fixture 3 once per injection variant, then the DNI, vehicle transfer, ILP, tasa and EX-15 fixtures', () => {
+  it('lists every fixture in the order of docs/EVAL.md, the injection fixture once per variant', () => {
     expect(FIXTURE_IDS).toEqual([
       'vida-laboral-sin-datos',
       'vida-laboral-con-datos',
@@ -64,6 +64,7 @@ describe('registry', () => {
       'pdf-ex15',
       'pdf-ex15-plano',
       'pdf-ex15-web',
+      'propaganda-electoral-exclusion',
     ]);
     expect(listFixtures().map((f) => f.id)).toEqual([...FIXTURE_IDS]);
   });
@@ -80,7 +81,7 @@ describe('registry', () => {
 
   it('does not hand out the list itself', () => {
     listFixtures().pop();
-    expect(listFixtures()).toHaveLength(20);
+    expect(listFixtures()).toHaveLength(FIXTURE_IDS.length);
   });
 
   it('creates injection variants on demand and caches them', () => {

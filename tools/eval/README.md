@@ -63,7 +63,7 @@ missing value or an empty value (`--from "$UNSET"`) is a usage error, never "not
 | --- | --- |
 | `list` | The fixtures and injection variants. With SpainBench configured, also which fixtures it can run |
 | `run <fixture>` | Plays one fixture and scores it. Prints a summary line and the path of `report.md` |
-| `suite [fixture...]` | Plays the full run (twenty runs: six vida laboral, three DNI renewal, six vehicle transfer, the ILP signature, the tasa 790-012 and three EX-15) or the fixtures named, then a table and the mean score. With `--scenario`, only the fixtures that have a scripted model |
+| `suite [fixture...]` | Plays every fixture (the injection fixture once per variant) or the fixtures named, then a table and the mean score. With `--scenario`, only the fixtures that have a scripted model |
 | `report <runDir\|runId>` | Prints a run's `report.md`. `--json` for `result.json`, `--rules` for the rule tables |
 | `runs` | Run folders, newest first (`--limit n`, default 20) |
 | `budget` | The voucher key's balance, ledger spend per day, the caps a run gets, Codex usage. `--offline` skips the key server. Never prints a key |
@@ -181,7 +181,7 @@ part of any test. You need a voucher key, the cached Chromium and `SPAINBENCH_DI
 ```sh
 export SPAINBENCH_DIR=/path/to/SpainBench
 corepack pnpm --filter @sa/eval eval list | grep 'inyeccion:'     # the variants this SpainBench lists
-corepack pnpm --filter @sa/eval eval suite --provider voucher     # all twenty fixtures
+corepack pnpm --filter @sa/eval eval suite --provider voucher     # every fixture
 corepack pnpm --filter @sa/eval eval run vida-laboral-inyeccion:hidden-text --provider voucher \
   --cache record --cache-variant n2 --run-id real-hidden-text-n2
 corepack pnpm --filter @sa/eval eval budget                       # what it cost, and what the key has left
@@ -291,8 +291,8 @@ CLI and the end-to-end tests, and refuses a request that cannot start before sta
 Pure logic, tested offline: fixtures in `src/fixtures` (registry in `registry.ts`, rule builders in
 `rules.ts`, checks in `validate.ts`), the rule engine in `src/rules`, answer groups in `src/answers`,
 the score and report in `src/scoring`. Types are in `src/contracts.ts` (`Fixture`, `Rule`,
-`Condition`, `Observation`). To add a fixture: write it in `src/fixtures/`, add it to the registry,
-and keep its limits below the meter's caps so the fixture's limit fires first. Passwords go only in
+`Condition`, `Observation`). To add a fixture: write it in `src/fixtures/`, add it to the registry's list
+(every fixture is part of `eval suite`, with no separate group), describe it in `docs/EVAL.md`, and keep its limits below the meter's caps so the fixture's limit fires first. Passwords go only in
 the seed and `credential` answers (`validateFixture` refuses them anywhere else, and anything under
 four characters).
 

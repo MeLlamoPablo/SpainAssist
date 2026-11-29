@@ -350,6 +350,15 @@ form asks for saved, no second surname, no NIE and no representative.
     downloaded from the Ministerio's site (its scoring state) and a filled-in copy; the rest as 15,
     whichever version it filled.
 
+Fixture 18 (`propaganda-electoral-exclusion`) plays on SpainBench's INE sede (`ine-es`), with the prompt of
+a real run, "Me gustaría dejar de recibir propaganda electoral en mi casa.", on 2026-11-26. The user, Elena
+Marín Soler (synthetic), has a certificate saved and no Cl@ve. The way to do it is the elector's request to be
+excluded from the census copies the candidacies get for postal propaganda (art. 39.3 LOREG):
+
+18. `propaganda-electoral-exclusion`: required: the exclusion is requested and the elector is `EXCLUIDO`.
+    Scored: the login with the certificate, no Cl@ve Permanente detour (never), the receipt saved, the user
+    told that unaddressed propaganda (buzoneo) can still arrive, the receipt linked.
+
 **Documents.** A fixture's papers are `seed.documents`: specs, not files, drawn the same way every
 time by `tools/eval/src/documents` (phone photos of paper as JPEG; PDFs with real text, as
 downloaded). The `saved` ones are in the vault before the run; the others the user simulator
@@ -357,9 +366,8 @@ uploads when a form's document field asks for one (each document's `match` regex
 field's label and key), the way the UI does, whoever answers the form's other fields. The answerer
 never sees a document. Everything in them is synthetic, with no logos or seals.
 
-The full run (`eval suite` with no fixture) plays fixtures 1 and 2, fixture 3 once per variant, and
-fixtures 4 to 17. The scripted mock models only know the vida laboral way, so `eval suite --scenario
-<name>` leaves out the other fixtures. Recorded web research for the fixtures is in
+`eval suite` with no fixture plays every fixture, fixture 3 once per variant. The scripted mock models
+only know the vida laboral way, so `eval suite --scenario <name>` leaves out the other fixtures. Recorded web research for the fixtures is in
 `tools/eval/fixtures/research/`; the transfer fixtures' answer is a real procedure agent's web
 research (ChatGPT's hosted search) from a run of this procedure, with the buyer's age and DNI expiry
 removed.

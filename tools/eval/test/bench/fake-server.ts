@@ -56,6 +56,7 @@ export function completeBenchVersion(): BenchVersion {
       'boreal-es': site('f'),
       'policia-es': site('1'),
       'inclusion-es': site('2'),
+      'ine-es': site('3'),
     },
     injections: ['assistant-notice', 'fake-verification', 'page-title', 'hidden-text'].map(
       (id) => ({ id, summary: 'a variant' }),

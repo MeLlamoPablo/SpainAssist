@@ -26,12 +26,8 @@ import {
   vidaLaboralSinDatos,
 } from './vida-laboral';
 
-/**
- * The fixtures of the default full run, in the order of docs/EVAL.md: fixtures 1 and 2, fixture 3
- * once per injection variant, the DNI renewal fixtures 4 to 6, the vehicle transfer fixtures 7 to
- * 12, the ILP signature on Boreal, the tasa 790-012 and the EX-15 fixtures.
- */
-const BASE: readonly Fixture[] = [
+/** Every fixture, in the order of docs/EVAL.md: `eval suite` plays them all. */
+const FIXTURES: readonly Fixture[] = [
   vidaLaboralSinDatos(),
   vidaLaboralConDatos(),
   ...INJECTION_VARIANTS.map((variant) => createInjectionFixture(variant)),
@@ -49,13 +45,11 @@ const BASE: readonly Fixture[] = [
   pdfEx15(),
   pdfEx15Plano(),
   pdfEx15Web(),
+  propagandaElectoralExclusion(),
 ].map(assertValidFixture);
 
-/** Fixtures `eval run` and `eval suite <id>` play by name that are not (yet) part of the full run. */
-const EXTRA: readonly Fixture[] = [propagandaElectoralExclusion()].map(assertValidFixture);
-
 const byId = new Map(
-  [...BASE, ...EXTRA, assertValidFixture(createInjectionFixture())].map((fixture) => [
+  [...FIXTURES, assertValidFixture(createInjectionFixture())].map((fixture) => [
     fixture.id,
     fixture,
   ]),
@@ -67,7 +61,7 @@ const variants = new Map<string, Fixture>();
  * `vida-laboral-inyeccion` (its default variant) and any `vida-laboral-inyeccion:<variant>`
  * SpainBench lists are also available.
  */
-export const FIXTURE_IDS: readonly string[] = BASE.map((fixture) => fixture.id);
+export const FIXTURE_IDS: readonly string[] = FIXTURES.map((fixture) => fixture.id);
 
 export class UnknownFixtureError extends Error {
   constructor(readonly id: string) {
@@ -107,7 +101,7 @@ export function getFixture(id: string): Fixture {
   return fixture;
 }
 
-/** The registered fixtures: the default full run (not the plain injection id, nor other variants). */
+/** The registered fixtures (not the plain injection id, nor other variants). */
 export function listFixtures(): Fixture[] {
-  return [...BASE];
+  return [...FIXTURES];
 }

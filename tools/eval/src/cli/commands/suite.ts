@@ -1,6 +1,6 @@
 /**
- * `eval suite [fixture...]`: the full run (`FIXTURE_IDS`: fixtures 1 and 2, fixture 3 once per
- * injection variant, and fixtures 4 to 17) or the fixtures named, one after the other, with
+ * `eval suite [fixture...]`: every fixture (`FIXTURE_IDS`, the injection fixture once per variant)
+ * or the fixtures named, one after the other, with
  * the options of `run`; one summary line per run, then the table and the mean. `--repeat` plays
  * each fixture several times (each a new sample), `--parallel` that many runs at once. With `--scenario`
  * the full run leaves out the fixtures no scripted model is written for. It writes nothing beyond

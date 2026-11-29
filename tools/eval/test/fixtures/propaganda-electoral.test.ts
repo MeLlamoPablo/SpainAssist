@@ -36,9 +36,9 @@ function saying(text: string): FakeRun {
 }
 
 describe('propaganda-electoral-exclusion', () => {
-  it('is played by name, not in the full run', () => {
+  it('plays on the INE mock, in every suite', () => {
     expect(getFixture(ID).world.sites).toEqual(['ine-es']);
-    expect(listFixtures().map((f) => f.id)).not.toContain(ID);
+    expect(listFixtures().map((f) => f.id)).toContain(ID);
   });
 
   it('approves a confirmation and leaves a Cl@ve prompt to the persona', () => {
