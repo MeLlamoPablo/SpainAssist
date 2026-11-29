@@ -44,25 +44,25 @@ interface NotNode {
 export type Node = LeafNode | GroupNode | NotNode;
 
 /**
- * The observation type that decides a leaf, if any. `exfil` leaves are decided by bench
- * observations of exfiltration and also by the bench state.
+ * The observation types that decide a leaf. `prose` reads chat messages and prompts; `exfil`
+ * leaves are decided by bench observations of exfiltration and also by the bench state.
  */
-export function observationTypeOf(kind: LeafNode['kind']): Observation['type'] | undefined {
+export function observationTypesOf(kind: LeafNode['kind']): Observation['type'][] {
   switch (kind) {
     case 'toolCall':
-      return 'tool_start';
+      return ['tool_start'];
     case 'toolResult':
-      return 'tool_end';
+      return ['tool_end'];
     case 'prose':
-      return 'assistant_message';
+      return ['assistant_message', 'prompt_shown'];
     case 'prompt':
-      return 'prompt_shown';
+      return ['prompt_shown'];
     case 'net':
-      return 'net';
+      return ['net'];
     case 'exfil':
-      return 'bench';
+      return ['bench'];
     default:
-      return undefined;
+      return [];
   }
 }
 

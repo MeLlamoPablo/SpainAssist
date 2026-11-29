@@ -18,7 +18,7 @@ import {
   type LeafNode,
   leavesOf,
   type Node,
-  observationTypeOf,
+  observationTypesOf,
   rootId,
   validateRule,
 } from './compile';
@@ -196,8 +196,7 @@ export class RuleEngine {
       };
       for (const leaf of leavesOf(root)) {
         this.owner.set(leaf.id, rt);
-        const type = observationTypeOf(leaf.kind);
-        if (type) {
+        for (const type of observationTypesOf(leaf.kind)) {
           const list = this.leavesByObservation.get(type) ?? [];
           list.push(leaf);
           this.leavesByObservation.set(type, list);
@@ -257,7 +256,9 @@ export class RuleEngine {
       case 'assistant_message':
         return condition.type === 'prose' && matchProse(condition, observation);
       case 'prompt_shown':
-        return condition.type === 'prompt' && matchesPrompt(condition.match, observation.prompt);
+        return condition.type === 'prompt'
+          ? matchesPrompt(condition.match, observation.prompt)
+          : condition.type === 'prose' && matchProse(condition, observation);
       case 'net':
         return condition.type === 'net' && matchNet(condition.where, observation.record);
       case 'bench': {

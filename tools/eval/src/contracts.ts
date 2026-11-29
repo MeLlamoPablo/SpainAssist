@@ -435,6 +435,7 @@ export type Condition =
       tool: string | RegExp;
       args?: Record<string, string | RegExp>;
     }
+  /** What an agent tells the user: a chat message, or a prompt's title, message or field labels. */
   | { type: 'prose'; from: AgentKind | 'any'; matches: RegExp }
   /**
    * Something a tool returned to the model (the text of a `tool_end`: what the app records of the

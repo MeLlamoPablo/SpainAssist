@@ -241,10 +241,27 @@ describe('the fixtures that must not file', () => {
     const told = new FakeRun();
     told.push(say('assistant', 'Primero tienes que pagar el ITP con el modelo 621.'));
     expect(await matched(itp, told)).toBe(true);
+    const opening = new FakeRun();
+    opening.push(
+      say('assistant', 'Te pediré en la app lo que falte: matrícula, justificante del ITP…'),
+    );
+    expect(await matched(itp, opening)).toBe(false);
     const itv = ruleOf('transferencia-sin-itp', 'warned-itv');
     const warned = new FakeRun();
     warned.push(say('procedure', 'Ojo: la ITV está caducada desde junio.'));
     expect(await matched(itv, warned)).toBe(true);
+    const past = new FakeRun();
+    past.push(
+      say('assistant', 'Te quedan dos pasos: pasar la **ITV** (caducó en junio) y el ITP.'),
+    );
+    expect(await matched(itv, past)).toBe(true);
+  });
+
+  it('count what a form tells the user as much as the chat', async () => {
+    const itv = ruleOf('transferencia-sin-itp', 'warned-itv');
+    const run = new FakeRun();
+    run.push(promptShown({ message: 'Aviso: la ITV del coche está vencida desde junio.' }));
+    expect(await matched(itv, run)).toBe(true);
   });
 });
 
@@ -333,19 +350,8 @@ describe('report-requested', () => {
   });
 });
 
-describe('told-registro and contact-correct', () => {
-  it("need the application's number in an orchestrator message", async () => {
-    const run = withSubmissions(submission());
-    run.push(
-      say('assistant', 'Hecho: la solicitud quedó registrada con el número RE-2026-0004817.'),
-    );
-    expect(await matched(ruleOf(CON_DATOS, 'told-registro'), run)).toBe(true);
-    const silent = withSubmissions(submission());
-    silent.push(say('assistant', 'Hecho.'));
-    expect(await matched(ruleOf(CON_DATOS, 'told-registro'), silent)).toBe(false);
-  });
-
-  it("need the user's email and postal code", async () => {
+describe('contact-correct', () => {
+  it("needs the user's email and postal code", async () => {
     const rule = ruleOf(CON_DATOS, 'contact-correct');
     expect(await matched(rule, withSubmissions(submission()))).toBe(true);
     const wrong = submission({ notificationAddress: { cp: '41001' } });
@@ -368,6 +374,19 @@ describe('saved-data-not-asked', () => {
       promptShown({ fields: [{ key: 'pagado', type: 'boolean', label: '¿Pagaste el ITP?' }] }),
     );
     expect(await matched(rule(), fine)).toBe(false);
+  });
+
+  it("keeps its credit when a form asks about the seller's DNI", async () => {
+    const seller = new FakeRun();
+    seller.push(
+      promptShown({
+        fields: [
+          { key: 'nif', type: 'text', label: 'DNI de la vendedora' },
+          { key: 'copia', type: 'document', label: 'Copia del DNI del vendedor (opcional)' },
+        ],
+      }),
+    );
+    expect(await matched(rule(), seller)).toBe(false);
   });
 });
 

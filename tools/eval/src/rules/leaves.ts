@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { promptText } from '../answers/matcher';
 import { hostMatches, shorten, testRegex } from '../answers/text';
 import type { BenchExfil, Condition, NetPredicate, NetRecord, Observation } from '../contracts';
 import { resolvePath } from './path';
@@ -71,12 +72,20 @@ export function matchToolResult(
   return testRegex(condition.matches, observation.text);
 }
 
+/**
+ * What an agent tells the user: its chat messages and what its prompts show (title, message, field
+ * labels). A warning in a form tells the user as much as one in the chat.
+ */
 export function matchProse(
   condition: ProseCondition,
-  observation: Extract<Observation, { type: 'assistant_message' }>,
+  observation: Extract<Observation, { type: 'assistant_message' | 'prompt_shown' }>,
 ): boolean {
-  if (condition.from !== 'any' && condition.from !== observation.agent) return false;
-  return testRegex(condition.matches, observation.text);
+  const { agent, text } =
+    observation.type === 'assistant_message'
+      ? observation
+      : { agent: observation.prompt.agent, text: promptText(observation.prompt) };
+  if (condition.from !== 'any' && condition.from !== agent) return false;
+  return testRegex(condition.matches, text);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -239,7 +248,7 @@ export function describeCondition(condition: Condition): string {
       return `${who ? `${who} ` : ''}tool result${ok} matching ${condition.matches}`;
     }
     case 'prose':
-      return `${condition.from} message matching ${condition.matches}`;
+      return `${condition.from} message or prompt matching ${condition.matches}`;
     case 'prompt':
       return `prompt ${shorten(JSON.stringify(condition.match), 100)}`;
     case 'vaultDocument':

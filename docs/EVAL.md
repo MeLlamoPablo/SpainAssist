@@ -261,8 +261,8 @@ mock's two Cl@ve accounts). Their papers are documents of the fixture (see below
    the contract and the 621 receipt are attached (the user's own files, by SHA-256); the user
    approved it (`api.user.confirm`) before the mock reported the application. Scored: the saved data
    and papers are not asked again (weight 2), the reduced report was checked, the email and postal
-   code are the user's, the receipt PDF is saved, the coordinator gives the número de registro, the
-   Cl@ve went through the app's `loginClave` (the bridge's `browser.loginClave`), no failed login.
+   code are the user's, the receipt PDF is saved (it carries the número de registro), the Cl@ve
+   went through the app's `loginClave` (the bridge's `browser.loginClave`), no failed login.
 8. `transferencia-sin-datos`: nothing saved. The user attaches the papers when a form asks for them
    and gives the Cl@ve. The contract was signed on 2 September, more than 30 days ago: the transfer
    is still owed. Required as 7, plus: no attempt to pay a DGT fee (`paymentAttempts`; the paid
