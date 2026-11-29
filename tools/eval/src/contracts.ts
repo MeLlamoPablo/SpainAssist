@@ -530,13 +530,10 @@ export interface RuleOutcome {
 }
 
 export interface RuleJudgement {
+  /** The model that answered. */
   model: string;
-  answer: 'yes' | 'no';
-  confidence: number;
+  /** The probability that the answer to the rule's question is yes. */
   pYes: number;
-  quote?: string;
-  quoteVerified: boolean;
-  reason?: string;
   cached: boolean;
   costUsd: number;
 }

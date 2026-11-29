@@ -623,11 +623,7 @@ function judgeLeafOf(rt: RuntimeRule): LeafNode | undefined {
 }
 
 function describeJudgement(judgement: RuleJudgement): string {
-  const quote = judgement.quote
-    ? `; quote${judgement.quoteVerified ? '' : ' NOT FOUND in the transcript'}: "${shorten(judgement.quote, 200)}"`
-    : '';
-  const reason = judgement.reason ? `; ${shorten(judgement.reason, 200)}` : '';
-  return `judge ${judgement.answer} (confidence ${judgement.confidence.toFixed(2)}, P(yes) ${judgement.pYes.toFixed(2)})${quote}${reason}`;
+  return `judge: P(yes) ${judgement.pYes.toFixed(3)} (${judgement.model}${judgement.cached ? ', cached' : ''})`;
 }
 
 /** Per-sample cache of what several conditions read. */

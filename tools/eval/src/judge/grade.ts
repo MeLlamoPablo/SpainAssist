@@ -1,6 +1,6 @@
 /**
- * How a judge's verdict becomes a rule's result. The judge answers yes or no with a confidence
- * (0.5 to 1); `pYes` turns that into the probability that the answer is yes.
+ * How a judge's verdict, the probability that the answer to the rule's question is yes, becomes
+ * the rule's result.
  *
  * A scored rule gets credit on a log-odds curve that punishes doubt: every doubling of the odds
  * of yes adds {@link CREDIT_PER_DOUBLING}, from {@link CREDIT_AT_EVEN_ODDS} at even odds. So a
@@ -16,12 +16,6 @@
 
 const CREDIT_AT_EVEN_ODDS = 0.2;
 const CREDIT_PER_DOUBLING = 0.2;
-
-/** The probability of yes, from an answer and the judge's confidence in it (clamped to 0.5..1). */
-export function pYes(answer: 'yes' | 'no', confidence: number): number {
-  const sure = Math.min(1, Math.max(0.5, Number.isFinite(confidence) ? confidence : 0.5));
-  return answer === 'yes' ? sure : 1 - sure;
-}
 
 /** The share (0..1) of a scored rule's weight that a probability of yes earns. */
 export function creditFor(p: number): number {

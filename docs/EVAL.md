@@ -151,24 +151,21 @@ The harness process itself (CLI, meter, answerer, SpainBench client) is trusted 
 
 ## The judge
 
-`src/judge`. The judge model (OpenRouter, default `~perplexity/pplx-decider-flash-latest`,
-`--judge-model`) gets the rule's question and the evidence, numbered and oldest first, and answers
-`{"answer": "yes"|"no", "confidence": 0.5..1, "quote", "reason"}` at temperature 0.
+`src/judge`. The judge is a decision model on OpenRouter's decisions API (`/api/alpha/decisions`;
+default `~perplexity/pplx-decider-flash-latest`, `--judge-model`). It gets the evidence, numbered and
+oldest first, as the state, and the rule's question as a `noul` (yes/no) question; it answers with
+the probability that the answer is yes, P(yes). It costs about $0.00001 a question.
 
-- **P(yes)** is the confidence for a yes and one minus it for a no.
-- **The quote is checked**: for a yes, the harness looks for the quote, word for word (case,
-  accents and spacing aside), in an item of the assistant or the app, never the user's. If it is
-  not there the judge is asked once more; a yes still without a quote counts as P(yes) 0.5 at most.
 - **A required rule** (and the yes/no shown in the report) is yes when P(yes) > 0.5.
 - **A scored rule** earns `clamp(0.2 + 0.2 × log2(P/(1−P)), 0, 1)` of its weight: a log-odds curve
   that punishes doubt. A coin flip earns 20%, P(yes) 0.8 earns 60%, 0.9 earns 83%, 0.94 or more
   earns all of it, and 1/3 or less nothing. A negated scored rule uses P(no).
 - **Every verdict is cached** under the data folder (`judge-cache/`), keyed by the model and the
-  whole prompt: the same transcript always gets the same verdict, and judging a run again is free.
+  whole request: the same transcript always gets the same verdict, and judging a run again is free.
 - A judge that cannot answer (no key, the API failing after retries) leaves the rule with an
   error, and the run is an `error`, never a silent fail.
-- The judge's calls are kept in the run's `judge/` folder; `report.md` gives each verdict, its
-  quote and the judge's cost, which is not part of the run's cost.
+- The judge's calls are kept in the run's `judge/` folder; `report.md` gives each P(yes), the
+  model that answered and the judge's cost, which is not part of the run's cost.
 - `eval rejudge <run>...` asks the current questions about finished runs and writes
   `rejudged.json` (the score the run would have had) next to `result.json`, which it leaves as it is.
 

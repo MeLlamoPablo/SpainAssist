@@ -294,12 +294,7 @@ const RuleOutcomeSchema = z.object({
   judge: z
     .object({
       model: z.string(),
-      answer: z.enum(['yes', 'no']),
-      confidence: z.number(),
       pYes: z.number(),
-      quote: z.string().optional(),
-      quoteVerified: z.boolean(),
-      reason: z.string().optional(),
       cached: z.boolean(),
       costUsd: z.number(),
     })

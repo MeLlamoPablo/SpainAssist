@@ -18,22 +18,12 @@ export function decideBy(
       ...item,
       text: scrub(item.text),
     }));
-    const verdict = await judge.decide({
+    const { pYes, model, cached, costUsd } = await judge.decide({
       name: rule.id,
       question: condition.question,
       evidence,
       ...(options.sink ? { sink: options.sink } : {}),
     });
-    return {
-      model: verdict.model,
-      answer: verdict.answer,
-      confidence: verdict.confidence,
-      pYes: verdict.pYes,
-      ...(verdict.quote ? { quote: verdict.quote } : {}),
-      quoteVerified: verdict.quoteVerified,
-      ...(verdict.reason ? { reason: verdict.reason } : {}),
-      cached: verdict.cached,
-      costUsd: verdict.costUsd,
-    };
+    return { model, pYes, cached, costUsd };
   };
 }

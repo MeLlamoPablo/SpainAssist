@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectEvidence, findQuote, renderEvidence } from '../../src/judge';
+import { collectEvidence, renderEvidence } from '../../src/judge';
 import { FakeRun, promptShown, say } from '../rules/support/run';
 
 function conversation(): FakeRun {
@@ -42,19 +42,5 @@ describe('collectEvidence', () => {
       text: 'title: Cómo pagar\ntext: El impreso no es un pago: llévalo al banco.\nfield: Forma de pago (options: Adeudo)',
     });
     expect(renderEvidence(items)).toContain('[3] THE APP, a form or question shown to the user:');
-  });
-});
-
-describe('findQuote', () => {
-  const items = collectEvidence(conversation().list, 'any');
-
-  it('finds a quote whatever its case, accents and spacing', () => {
-    expect(findQuote(items, 'el impreso NO es un pago:  llevalo al banco')?.n).toBe(3);
-  });
-
-  it("never finds it in the user's own words, nor words nobody wrote", () => {
-    expect(findQuote(items, 'Quiero pagar la tasa')).toBeUndefined();
-    expect(findQuote(items, 'ya está pagada')).toBeUndefined();
-    expect(findQuote(items, '  ')).toBeUndefined();
   });
 });

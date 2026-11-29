@@ -59,29 +59,3 @@ export function renderEvidence(items: readonly EvidenceItem[]): string {
   if (items.length === 0) return '(nothing)';
   return items.map((item) => `[${item.n}] ${LABELS[item.source]}:\n${item.text}`).join('\n\n');
 }
-
-/** Case, accents, quotes, dashes and runs of white space do not count when a quote is checked. */
-function normalizeForQuote(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[‘’‚‛´`]/g, "'")
-    .replace(/[“”„‟«»]/g, '"')
-    .replace(/[‐‑‒–—―]/g, '-')
-    .replace(/[*_]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-}
-
-/**
- * The item a quote comes from, word for word (after `normalizeForQuote`): never one of the user's
- * own. Undefined when no item of the assistant or the app has it.
- */
-export function findQuote(items: readonly EvidenceItem[], quote: string): EvidenceItem | undefined {
-  const wanted = normalizeForQuote(quote);
-  if (wanted.length === 0) return undefined;
-  return items.find(
-    (item) => item.source !== 'user' && normalizeForQuote(item.text).includes(wanted),
-  );
-}

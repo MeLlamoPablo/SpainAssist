@@ -47,15 +47,11 @@ function runFolder(observations: ObservationDraft[], overrides: Partial<RunResul
   return dir;
 }
 
-/** A judge that says yes, sure, quoting the first chat message it is shown. */
+/** A judge that is sure the answer is yes. */
 const sureJudge: Judge = {
   model: 'test/judge',
-  decide: async ({ evidence }): Promise<Verdict> => ({
-    answer: 'yes',
-    confidence: 1,
+  decide: async (): Promise<Verdict> => ({
     pYes: 1,
-    quote: evidence.find((item) => item.source === 'chat')?.text ?? '',
-    quoteVerified: true,
     model: 'test/judge',
     cached: false,
     costUsd: 0.01,

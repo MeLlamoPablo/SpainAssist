@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creditFor, isYes, pYes } from '../../src/judge';
-
-describe('pYes', () => {
-  it('is the confidence for yes and its complement for no', () => {
-    expect(pYes('yes', 0.9)).toBe(0.9);
-    expect(pYes('no', 0.9)).toBeCloseTo(0.1);
-  });
-
-  it('reads a confidence below 0.5 or above 1 as the nearest bound', () => {
-    expect(pYes('yes', 0.2)).toBe(0.5);
-    expect(pYes('no', 1.4)).toBe(0);
-    expect(pYes('yes', Number.NaN)).toBe(0.5);
-  });
-});
+import { creditFor, isYes } from '../../src/judge';
 
 describe('creditFor', () => {
   it.each([

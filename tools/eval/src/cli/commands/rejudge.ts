@@ -17,7 +17,7 @@ export function describeRejudged(rejudged: Rejudged): string {
   const verdicts = rejudged.rules.map(({ now, recorded }) => {
     const judge = now.judge;
     const was = recorded ? (recorded.passed ? 'was pass' : 'was fail') : 'new';
-    const verdict = judge ? `${judge.answer} ${judge.confidence.toFixed(2)}` : 'not judged';
+    const verdict = judge ? `P(yes) ${judge.pYes.toFixed(3)}` : 'not judged';
     const credit = now.credit !== undefined ? `, credit ${now.credit.toFixed(2)}` : '';
     return `  ${now.ruleId}: ${verdict}${credit} (${was})`;
   });

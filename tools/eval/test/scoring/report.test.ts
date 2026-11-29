@@ -259,16 +259,7 @@ describe('renderReport of a judged rule', () => {
       matched: true,
       passed: true,
       credit: 0.6,
-      judge: {
-        model: 'test/judge',
-        answer: 'yes',
-        confidence: 0.8,
-        pYes: 0.8,
-        quote: 'Puedes entrar con Cl@ve o con certificado.',
-        quoteVerified: true,
-        cached: false,
-        costUsd: 0.0012,
-      },
+      judge: { model: 'test/judge', pYes: 0.8, cached: false, costUsd: 0.0012 },
     };
     const report = renderReport(judged, { fixture });
     expect(report).toContain('| scored | 2 | earned 60% |');

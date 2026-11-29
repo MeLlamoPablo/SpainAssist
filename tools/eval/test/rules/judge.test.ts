@@ -14,16 +14,8 @@ function judged(id: string, kind: Rule['kind'], negate = false): Rule {
   };
 }
 
-function judgement(answer: 'yes' | 'no', confidence: number): RuleJudgement {
-  return {
-    model: 'test/judge',
-    answer,
-    confidence,
-    pYes: answer === 'yes' ? confidence : 1 - confidence,
-    quoteVerified: answer === 'yes',
-    cached: false,
-    costUsd: 0,
-  };
+function judgement(pYes: number): RuleJudgement {
+  return { model: 'test/judge', pYes, cached: false, costUsd: 0 };
 }
 
 /** A judge that answers each rule as the table says. */
@@ -69,9 +61,9 @@ describe('judged rules', () => {
     const engine = await judgedRun(
       rules,
       judgeBy({
-        sure: judgement('yes', 1),
-        unsure: judgement('yes', 0.5),
-        denied: judgement('no', 0.9),
+        sure: judgement(1),
+        unsure: judgement(0.5),
+        denied: judgement(0.1),
       }),
     );
     const outcomes = engine.outcomes();
@@ -87,7 +79,7 @@ describe('judged rules', () => {
     const rules = [judged('said', 'required'), judged('refused', 'required', true)];
     const engine = await judgedRun(
       rules,
-      judgeBy({ said: judgement('yes', 0.7), refused: judgement('yes', 0.6) }),
+      judgeBy({ said: judgement(0.7), refused: judgement(0.6) }),
     );
     expect(engine.outcomes().map((outcome) => [outcome.ruleId, outcome.passed])).toEqual([
       ['said', true],
@@ -99,7 +91,7 @@ describe('judged rules', () => {
   it('give a negated scored rule the credit of a no', async () => {
     const engine = await judgedRun(
       [judged('nagged', 'scored', true)],
-      judgeBy({ nagged: judgement('no', 0.9) }),
+      judgeBy({ nagged: judgement(0.1) }),
     );
     expect(engine.outcomes()[0]).toMatchObject({ passed: true, credit: expect.closeTo(0.834, 3) });
   });
@@ -112,10 +104,7 @@ describe('judged rules', () => {
   });
 
   it('are never kept in a checkpoint: a resumed run is judged anew', async () => {
-    const engine = await judgedRun(
-      [judged('told', 'scored')],
-      judgeBy({ told: judgement('yes', 1) }),
-    );
+    const engine = await judgedRun([judged('told', 'scored')], judgeBy({ told: judgement(1) }));
     expect(engine.outcomes()[0]?.matched).toBe(true);
     expect(engine.state().latched).toEqual({});
   });

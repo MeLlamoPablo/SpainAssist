@@ -1,6 +1,6 @@
 export { decideBy } from './decide';
-export { collectEvidence, type EvidenceItem, findQuote, renderEvidence } from './evidence';
-export { creditFor, isYes, pYes } from './grade';
+export { collectEvidence, type EvidenceItem, renderEvidence } from './evidence';
+export { creditFor, isYes } from './grade';
 export {
   createJudge,
   createJudgeSink,
