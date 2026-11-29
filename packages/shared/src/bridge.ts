@@ -147,9 +147,8 @@ export const ASSISTANT_AGENT_ID = 'assistant';
 const ProcedureId = z.string().min(1).max(64);
 const RunId = z.string().min(1).max(64);
 const AgentId = z.string().min(1).max(64);
-const StateKey = z
-  .string()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$/, 'Letters, digits and _.:- (max 100).');
+/** A codemode key as the kernel stores it: any string of up to 2000 characters, maybe with a "~" before. */
+export const StateKey = z.string().min(1).max(2001);
 
 /** A procedure's private working context: for agents, never shown to the user. */
 export const WorkingContext = z.object({

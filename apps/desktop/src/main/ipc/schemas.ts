@@ -16,6 +16,7 @@ import {
   type SaArgs,
   type SaMethod,
   SettingsPatch,
+  StateKey,
   UiEvent,
 } from '@sa/shared';
 import { z } from 'zod';
@@ -146,17 +147,17 @@ export const SA_ARG_SCHEMAS: { [M in SaMethod]: z.ZodType<SaArgs<M>> } = {
   ]),
   'companion.skipUpdate': z.tuple([id]),
   'codemode.state': none,
-  'codemode.uiEvent': z.tuple([z.string().min(1).max(64), z.string().min(1).max(100), UiEvent]),
+  'codemode.uiEvent': z.tuple([z.string().min(1).max(64), StateKey, UiEvent]),
   'codemode.pins': z.tuple([
     z.string().min(1).max(64),
-    z.string().min(1).max(100),
+    StateKey,
     z.array(z.string().max(500)).max(50),
   ]),
   'codemode.agentLog': z.tuple([id]),
   'codemode.stopAgent': z.tuple([id]),
   'codemode.uiFailed': z.tuple([
     z.string().min(1).max(64),
-    z.string().min(1).max(100),
+    StateKey,
     z.number().int().nonnegative(),
     z.string().max(2000),
   ]),

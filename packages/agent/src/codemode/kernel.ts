@@ -30,7 +30,7 @@ export const KERNEL = String.raw`
   var boot = JSON.parse(g.__boot);
   delete g.__hostCall; delete g.__hostEmit; delete g.__hostLog; delete g.__boot;
 
-  var KEY_RE = /^[A-Za-z0-9][A-Za-z0-9_.:\-]{0,99}$/;
+  var KEY_MAX = 2000;
 
   // ------------------------------------------------------------------------------------------
   // Errors and JSON
@@ -89,9 +89,19 @@ export const KERNEL = String.raw`
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   }
 
+  /**
+   * A key's stored form: the key itself, but "__proto__" (which a plain object can't hold) and
+   * keys that start with "~" get a "~" before them. Distinct keys stay distinct, and the keys of
+   * earlier versions (letters, digits and _.:-) are stored as they were.
+   */
   function checkKey(key, what) {
-    if (typeof key !== 'string' || !KEY_RE.test(key))
-      throw new TypeError(what + ' must be a string of letters, digits and _.:- (max 100), got ' + JSON.stringify(key) + '.');
+    if (typeof key !== 'string' || !key || key.length > KEY_MAX)
+      throw new TypeError(what + ' must be a non-empty string of at most ' + KEY_MAX + ' characters, got ' + (typeof key === 'string' ? 'one of ' + key.length : describe(key)) + '.');
+    return key === '__proto__' || key.charAt(0) === '~' ? '~' + key : key;
+  }
+
+  function ownKey(stored) {
+    return stored.charAt(0) === '~' ? stored.slice(1) : stored;
   }
 
   function call(op, args) {
@@ -141,43 +151,42 @@ export const KERNEL = String.raw`
 
   var state = {
     memo: function (key, fn) {
-      checkKey(key, 'state.memo key');
+      var k = checkKey(key, 'state.memo key');
       if (typeof fn !== 'function') throw new TypeError('state.memo("' + key + '", fn): fn must be a function.');
-      if (memo.has(key)) return Promise.resolve(clone(memo.get(key).value));
-      if (inflight.has(key)) return inflight.get(key);
+      if (memo.has(k)) return Promise.resolve(clone(memo.get(k).value));
+      if (inflight.has(k)) return inflight.get(k);
       var promise = Promise.resolve().then(fn).then(function (value) {
         var json = toJson(value, 'The value of state.memo("' + key + '")');
         var stored = JSON.parse(json);
-        return call('state.set', { key: key, value: stored }).then(function () {
-          memo.set(key, { value: stored });
+        return call('state.set', { key: k, value: stored }).then(function () {
+          memo.set(k, { value: stored });
           return clone(stored);
         });
       });
-      inflight.set(key, promise);
-      var clear = function () { inflight.delete(key); };
+      inflight.set(k, promise);
+      var clear = function () { inflight.delete(k); };
       promise.then(clear, clear);
       return promise;
     },
     get: function (key) {
-      checkKey(key, 'state.get key');
-      return memo.has(key) ? clone(memo.get(key).value) : undefined;
+      var k = checkKey(key, 'state.get key');
+      return memo.has(k) ? clone(memo.get(k).value) : undefined;
     },
     has: function (key) {
-      checkKey(key, 'state.has key');
-      return memo.has(key);
+      return memo.has(checkKey(key, 'state.has key'));
     },
     set: function (key, value) {
-      checkKey(key, 'state.set key');
+      var k = checkKey(key, 'state.set key');
       var stored = JSON.parse(toJson(value, 'The value of state.set("' + key + '")'));
-      return call('state.set', { key: key, value: stored }).then(function () {
-        memo.set(key, { value: stored });
+      return call('state.set', { key: k, value: stored }).then(function () {
+        memo.set(k, { value: stored });
       });
     },
     delete: function (key) {
-      checkKey(key, 'state.delete key');
-      return call('state.delete', { key: key }).then(function () { memo.delete(key); });
+      var k = checkKey(key, 'state.delete key');
+      return call('state.delete', { key: k }).then(function () { memo.delete(k); });
     },
-    keys: function () { return Array.from(memo.keys()); },
+    keys: function () { return Array.from(memo.keys()).map(ownKey); },
   };
 
   // ------------------------------------------------------------------------------------------
@@ -271,7 +280,7 @@ export const KERNEL = String.raw`
     ui.hooks.forEach(function (_, p) { if (!mounted.has(p)) ui.hooks.delete(p); });
     // An empty card would wait for an answer the user has no way to give.
     if (!children.some(function (c) { return typeof c !== 'string' || c.trim(); }))
-      throw new TypeError('ui.present("' + ui.key + '"): the render function showed nothing (it returned null or no components). Return what the user should see, e.g. () => <Form title="…">…</Form>.');
+      throw new TypeError('ui.present("' + ownKey(ui.key) + '"): the render function showed nothing (it returned null or no components). Return what the user should see, e.g. () => <Form title="…">…</Form>.');
     return { type: 'Root', props: {}, children: children };
   }
 
@@ -351,9 +360,9 @@ export const KERNEL = String.raw`
     return [cell.value, cell.set];
   }
 
-  function useDurableState(name, initial) {
+  function useDurableState(shown, initial) {
     var ctx = currentHook('useDurableState');
-    checkKey(name, 'useDurableState name');
+    var name = checkKey(shown, 'useDurableState name');
     var ui = ctx.ui;
     var has = Object.prototype.hasOwnProperty.call(ui.durable, name);
     var value = has ? clone(ui.durable[name]) : (typeof initial === 'function' ? initial() : initial);
@@ -362,7 +371,7 @@ export const KERNEL = String.raw`
       setter = function (next) {
         var current = Object.prototype.hasOwnProperty.call(ui.durable, name) ? clone(ui.durable[name]) : value;
         var v = typeof next === 'function' ? next(current) : next;
-        var stored = JSON.parse(toJson(v, 'useDurableState("' + name + '") value'));
+        var stored = JSON.parse(toJson(v, 'useDurableState("' + shown + '") value'));
         if (JSON.stringify(stored) === JSON.stringify(ui.durable[name])) return;
         ui.durable[name] = stored;
         emit('ui.durable', { key: ui.key, name: name, value: stored });
@@ -391,12 +400,12 @@ export const KERNEL = String.raw`
   function useCallback(fn, deps) { return useMemo(function () { return fn; }, deps); }
   function useRef(initial) { return slot('useRef', function () { return { current: initial }; }).cell; }
 
-  function present(key, render) {
-    checkKey(key, 'ui.present key');
-    if (typeof render !== 'function') throw new TypeError('ui.present("' + key + '", render): render must be a function returning a component, e.g. () => <MyForm api={api} />.');
+  function present(shown, render) {
+    var key = checkKey(shown, 'ui.present key');
+    if (typeof render !== 'function') throw new TypeError('ui.present("' + shown + '", render): render must be a function returning a component, e.g. () => <MyForm api={api} />.');
     var saved = uiIn[key];
     if (saved && saved.status === 'closed') return Promise.resolve(clone(saved.result));
-    if (openUis.has(key)) return Promise.reject(new Error('The interface "' + key + '" is already open.'));
+    if (openUis.has(key)) return Promise.reject(new Error('The interface "' + shown + '" is already open.'));
     return new Promise(function (resolve, reject) {
       var ui = {
         key: key, render: render, open: true, closing: false, scheduled: false,
@@ -408,7 +417,7 @@ export const KERNEL = String.raw`
         origin: new Error('').stack,
       };
       var tree;
-      try { tree = renderUi(ui); checkActions(tree, key); } catch (e) { reject(e); return; }
+      try { tree = renderUi(ui); checkActions(tree, shown); } catch (e) { reject(e); return; }
       ui.lastJson = JSON.stringify(tree);
       ui.rev++;
       openUis.set(key, ui);
@@ -419,8 +428,7 @@ export const KERNEL = String.raw`
   function close(result, key) {
     var ui;
     if (key !== undefined) {
-      checkKey(key, 'ui.close key');
-      ui = openUis.get(key);
+      ui = openUis.get(checkKey(key, 'ui.close key'));
       if (!ui) return Promise.reject(new Error('No open interface "' + key + '".'));
     } else if (activeUi) {
       ui = activeUi;
@@ -484,7 +492,7 @@ export const KERNEL = String.raw`
     useMemo: useMemo,
     useCallback: useCallback,
     useRef: useRef,
-    isOpen: function (key) { return openUis.has(key); },
+    isOpen: function (key) { return typeof key === 'string' && openUis.has(checkKey(key, 'ui.isOpen key')); },
   };
 
   // ------------------------------------------------------------------------------------------

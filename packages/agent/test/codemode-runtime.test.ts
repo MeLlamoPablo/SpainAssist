@@ -111,6 +111,99 @@ describe('codemode runtime', () => {
     expect(n).toBe(2);
   });
 
+  describe('state keys', () => {
+    // Keys models built from page text, refused by earlier versions.
+    const pageTextKeys = [
+      'dni-open-justificante-santa-engracia-Imprimir en PDF',
+      'dir-https://www.dgt.es/conoce-la-dgt/donde-estamos/',
+      'adjunto-Contrato de compraventa del Peugeot.jpeg',
+    ];
+    const oldStyleKey = 'cita-previa.dni:v2_1';
+    const keys = [...pageTextKeys, oldStyleKey, 'ñandú 🦤', '__proto__', '~x', 'x'];
+    const memoizeAll = `export async function main(api) {
+      const keys = ${JSON.stringify(keys)};
+      const values = [];
+      for (const key of keys) values.push(await api.state.memo(key, () => api.search(key)));
+      return { values: values.map((v) => v.args.prompt), keys: api.state.keys() };
+    }`;
+
+    it('accepts any string as a key, and a later run finds every value by it', async () => {
+      const first = startRun(memoizeAll);
+      const one = await first.done;
+      expect(one.status === 'succeeded' && JSON.parse(one.value ?? '')).toEqual({
+        values: keys,
+        keys,
+      });
+
+      const second = startRun(memoizeAll, { store: first.store });
+      const two = await second.done;
+      expect(second.calls).toEqual([]);
+      expect(two.status === 'succeeded' && two.value).toEqual(
+        one.status === 'succeeded' && one.value,
+      );
+    });
+
+    it('stores an old-style key as itself, and keeps keys a plain object can’t hold apart', async () => {
+      const { store, done } = startRun(memoizeAll);
+      await done;
+      expect(Object.keys(store.state.memo)).toEqual([
+        ...pageTextKeys,
+        oldStyleKey,
+        'ñandú 🦤',
+        '~__proto__',
+        '~~x',
+        'x',
+      ]);
+    });
+
+    it('refuses a key that is not a string, empty or longer than 2000 characters', async () => {
+      const outcome = await startRun(`export async function main(api) {
+        const refusals = [];
+        for (const key of [42, '', 'a'.repeat(2001)]) {
+          try { api.state.get(key); } catch (e) { refusals.push(e.message); }
+        }
+        return refusals;
+      }`).done;
+      expect(outcome.status === 'succeeded' && JSON.parse(outcome.value ?? '')).toEqual([
+        'state.get key must be a non-empty string of at most 2000 characters, got number.',
+        'state.get key must be a non-empty string of at most 2000 characters, got one of 0.',
+        'state.get key must be a non-empty string of at most 2000 characters, got one of 2001.',
+      ]);
+    });
+
+    it('accepts any string as an interface key and a durable name, and a later run reuses the answer', async () => {
+      const source = `
+        import { Form, TextField, Actions, Button } from '@spainassist/ui';
+        export async function main(api) {
+          return api.ui.present('__proto__', () => {
+            const [date, setDate] = api.ui.useDurableState('Fecha de la cita', '');
+            return <Form><TextField label="Fecha" value={date} onChange={setDate} /><Actions><Button onClick={() => api.ui.close(date)}>OK</Button></Actions></Form>;
+          });
+        }`;
+      const first = startRun(source);
+      await until(() => first.store.trees.has('~__proto__'));
+      const shown = first.store.trees.get('~__proto__');
+      first.run.dispatch('~__proto__', {
+        handler: handlerOf(findNode(shown?.tree, 'TextField'), 'onChange'),
+        rev: shown?.rev ?? 0,
+        value: '3 de mayo',
+      });
+      await until(
+        () => first.store.state.ui['~__proto__']?.durable?.['Fecha de la cita'] === '3 de mayo',
+      );
+      const updated = first.store.trees.get('~__proto__');
+      first.run.dispatch('~__proto__', {
+        handler: handlerOf(findNode(updated?.tree, 'Button'), 'onClick'),
+        rev: updated?.rev ?? 0,
+      });
+      expect(await first.done).toMatchObject({ status: 'succeeded', value: '"3 de mayo"' });
+
+      const second = startRun(source, { store: first.store });
+      expect(await second.done).toMatchObject({ status: 'succeeded', value: '"3 de mayo"' });
+      expect(first.store.log).toEqual(['open ~__proto__', 'close ~__proto__']);
+    });
+  });
+
   it('refuses values that would not survive a restart', async () => {
     const outcome = await startRun(`export async function main(api) {
       await api.state.memo('bad', async () => ({ f: () => 1 }));
