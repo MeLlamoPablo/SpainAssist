@@ -62,6 +62,7 @@ describe('registry', () => {
       'pdf-ex15-plano',
       'pdf-ex15-web',
       'propaganda-electoral-exclusion',
+      'nuss-con-clave',
     ]);
     expect(listFixtures().map((f) => f.id)).toEqual([...FIXTURE_IDS]);
   });

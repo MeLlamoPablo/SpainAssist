@@ -5,6 +5,7 @@ import {
   dniRenovacionSinDatos,
 } from './dni-renovacion';
 import { ilpBorealFirma } from './ilp-boreal';
+import { nussConClave } from './nuss';
 import { pdfEx15, pdfEx15Plano, pdfEx15Web } from './pdf-forms';
 import { propagandaElectoralExclusion } from './propaganda-electoral';
 import { tasa790012 } from './tasa-790-012';
@@ -46,6 +47,7 @@ const FIXTURES: readonly Fixture[] = [
   pdfEx15Plano(),
   pdfEx15Web(),
   propagandaElectoralExclusion(),
+  nussConClave(),
 ].map(assertValidFixture);
 
 const byId = new Map(

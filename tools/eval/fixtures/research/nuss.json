@@ -1,0 +1,28 @@
+{
+  "format": "sa-eval-research/1",
+  "recordedAt": "2026-11-30T11:22:30Z",
+  "source": "a real procedure agent's api.search (fast) in a SpainAssist run of 2026-11-30 for this request; unchanged. The run's trace keeps the answer and the titles and URLs of its sources, which are the basis here",
+  "request": {
+    "input": "¿Cómo puede una persona física en España consultar su número de afiliación a la Seguridad Social (NSS) online con DNI electrónico o Cl@ve? Indica la sede electrónica oficial de la Seguridad Social y el procedimiento (por ejemplo, informe de vida laboral). Solo fuentes oficiales.",
+    "mode": "fast"
+  },
+  "run": {
+    "id": "c3e0b000-e389-4918-9da9-6fffb4f0b9b5"
+  },
+  "output": {
+    "type": "json",
+    "content": {
+      "output": "La vía más directa es el servicio de **Acreditación del Número de la Seguridad Social** de **Importass**, el portal de la Tesorería General de la Seguridad Social, accesible desde la Sede Electrónica de la Seguridad Social (SEDESS).\n\n1. En Importass, abre **Vida laboral e informes** y selecciona **Acreditación del Número de la Seguridad Social**.\n2. Pulsa **Solicitar informe** e identifícate con **DNI electrónico** o con **Cl@ve** (Permanente o Móvil).\n3. Consulta el número —NUSS, también llamado NAF— y descarga el informe acreditativo en PDF si lo necesitas.\n\nEste trámite sirve para quien ya tiene un número asignado. No hace falta solicitar el informe de vida laboral para usar el servicio específico de acreditación del NUSS."
+    },
+    "basis": [
+      {
+        "url": "https://sede.seg-social.gob.es/wps/portal/sede/sede/Inicio/informacionUtil/importass",
+        "title": "Información Util"
+      },
+      {
+        "url": "https://portal.seg-social.gob.es/wps/portal/importass/importass/Categorias/Vida+laboral+e+informes/Informes+sobre+tu+situacion+laboral/Acreditacion_NUSS",
+        "title": "Categorías"
+      }
+    ]
+  }
+}
