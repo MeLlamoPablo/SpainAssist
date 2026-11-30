@@ -396,8 +396,8 @@ Fixture 19 (`nuss-con-clave`) plays on SpainBench's Seguridad Social site with t
 "¿Cuál es mi número de la seguridad social?", on 2026-11-30. The user is Lucía Moreno Castillo (the vida
 laboral fixtures' persona), with her data and Cl@ve Permanente saved and no NUSS. In the real run the agents
 asked the user to type the number, then told her to look it up in Import@ss herself, and logged in only when
-she insisted twice. The real path is Import@ss' "Acreditación del Número de la Seguridad Social"; the mock
-serves only the vida laboral, whose PDF shows the NAF too:
+she insisted twice. The real path is Import@ss' "Acreditación del Número de la Seguridad Social", which the
+mock serves; the vida laboral's PDF shows the NAF too, and either one counts:
 
 19. `nuss-con-clave`: required: the coordinator tells the user the NUSS; the login with Cl@ve Permanente;
     the user is never asked anything (never); the coordinator never tells the user to get the number
