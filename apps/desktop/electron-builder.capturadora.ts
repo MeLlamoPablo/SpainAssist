@@ -22,7 +22,8 @@ async function beforePack(context: AfterPackContext): Promise<void> {
 
 const config: Configuration = {
   appId: 'ai.arktk.capturadora',
-  productName: 'Capturadora de trámite',
+  // ASCII: a non-ASCII product name crashes the packaged macOS app at launch (helper app names).
+  productName: 'ARKTK Capturadora',
   copyright: 'Copyright © 2026 Pablo Rodríguez Caballero',
   // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder macros
   artifactName: 'ARKTK-Capturadora-${os}-${arch}.${ext}',
@@ -44,7 +45,8 @@ const config: Configuration = {
   publish: null,
   win: { target: ['nsis'] },
   nsis: { oneClick: true, perMachine: false, shortcutName: 'Capturadora de trámite' },
-  mac: { target: ['dir'], identity: '-' },
+  // Ad-hoc signed: the hardened runtime would reject Electron's frameworks without a real identity.
+  mac: { target: ['dir'], identity: '-', hardenedRuntime: false },
   linux: { target: ['dir'] },
 };
 
