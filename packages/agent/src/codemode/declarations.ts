@@ -102,8 +102,8 @@ interface ProcedureFields {
   title: string; summary?: string;
   status: "researching"|"planned"|"in_progress"|"waiting_admin"|"done"|"blocked"|"cancelled";
   administration?: { level: "state"|"regional"|"local"|"eu"|"other"; name: string };
-  /** The plan, milestones as the user names them. owner "agent" for online steps. */
-  steps: { id: string; title: string; status: "pending"|"current"|"done"|"skipped"|"failed"; detail?: string; owner?: "agent"|"user"|"administration" }[];
+  /** The plan and your checklist: the user's milestones, and your checks as visibility "agents-only" (hidden from the user). owner "agent" for online steps. */
+  steps: { id: string; title: string; status: "pending"|"current"|"done"|"skipped"|"failed"; detail?: string; owner?: "agent"|"user"|"administration"; visibility?: "user-and-agents"|"agents-only" }[];
   /** What THIS user must have: documents, fees, credentials. Only what applies to them. */
   requirements: { id: string; label: string; detail?: string; status: "missing"|"have"|"not_needed" }[];
   /** 2–4 key facts: ${l('{label: "Coste", value: "Gratis"}', '{label: "Cost", value: "Free"}')}. */

@@ -26,6 +26,10 @@ export type Actor = z.infer<typeof Actor>;
 export const StepStatus = z.enum(['pending', 'current', 'done', 'skipped', 'failed']);
 export type StepStatus = z.infer<typeof StepStatus>;
 
+/** Who sees a step: agents-only steps are the agents' checks, hidden from the user. */
+export const StepVisibility = z.enum(['user-and-agents', 'agents-only']);
+export type StepVisibility = z.infer<typeof StepVisibility>;
+
 export const ProcedureStep = z.object({
   /** Stable id chosen by the agent (e.g. "cita-previa"). */
   id: z.string().min(1).max(64),
@@ -35,8 +39,15 @@ export const ProcedureStep = z.object({
   /** One or two plain-language sentences. */
   detail: z.string().max(1000).optional(),
   owner: Actor.optional(),
+  /** Absent: user-and-agents. */
+  visibility: StepVisibility.optional(),
 });
 export type ProcedureStep = z.infer<typeof ProcedureStep>;
+
+/** The steps the user sees. */
+export function userSteps(steps: ProcedureStep[]): ProcedureStep[] {
+  return steps.filter((s) => s.visibility !== 'agents-only');
+}
 
 export const RequirementStatus = z.enum(['missing', 'have', 'not_needed']);
 export type RequirementStatus = z.infer<typeof RequirementStatus>;

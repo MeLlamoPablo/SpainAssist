@@ -1,4 +1,4 @@
-import type { Procedure } from '@sa/shared';
+import { type Procedure, userSteps } from '@sa/shared';
 import { Type } from 'typebox';
 import type { BridgeTransport } from '../bridge/client';
 import { callBridge, clip, compact, defineSaTool, textResult } from './common';
@@ -207,9 +207,10 @@ function renderProcedure(procedure: Procedure): string {
     const appointment = procedure.nextAction.appointment;
     if (appointment) lines.push(`Appointment: ${appointment.startsAt} at ${appointment.address}`);
   }
-  if (procedure.steps.length > 0) {
+  const steps = userSteps(procedure.steps);
+  if (steps.length > 0) {
     lines.push(
-      `Steps: ${procedure.steps.map((s) => `${s.title} [${s.status}${s.owner ? `, ${s.owner}` : ''}]`).join('; ')}`,
+      `Steps: ${steps.map((s) => `${s.title} [${s.status}${s.owner ? `, ${s.owner}` : ''}]`).join('; ')}`,
     );
   }
   if (procedure.requirements.length > 0) {

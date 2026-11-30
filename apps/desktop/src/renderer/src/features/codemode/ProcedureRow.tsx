@@ -1,4 +1,4 @@
-import type { ProcedureListItem, Requirement } from '@sa/shared';
+import { type ProcedureListItem, type Requirement, userSteps } from '@sa/shared';
 import {
   ArrowRight,
   ChevronDown,
@@ -32,7 +32,7 @@ export const ProcedureRow = memo(function ProcedureRow({
     (s) => s.overview?.documents.some((d) => d.procedureId === p.id) ?? false,
   );
   const hasDetails = Boolean(
-    p.steps.length ||
+    userSteps(p.steps).length ||
       p.sources.length ||
       hasDocuments ||
       (p.summary && p.facts.length) ||
@@ -191,7 +191,7 @@ function ActionItems({ procedure: p }: { procedure: ProcedureListItem }) {
   const over = isOver(p);
   const missing = missingOf(p);
   const next = over ? undefined : p.nextAction;
-  const current = p.steps.find((s) => s.status === 'current');
+  const current = userSteps(p.steps).find((s) => s.status === 'current');
   const error = p.runtime.error && p.runtime.activity !== 'working' ? p.runtime.error : undefined;
   if (!error && !next && !missing.length) return null;
 

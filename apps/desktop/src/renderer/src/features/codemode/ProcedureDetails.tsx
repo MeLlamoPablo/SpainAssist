@@ -1,9 +1,10 @@
-import type {
-  DocumentMeta,
-  ProcedureListItem,
-  ProcedureStep,
-  Requirement,
-  RequirementStatus,
+import {
+  type DocumentMeta,
+  type ProcedureListItem,
+  type ProcedureStep,
+  type Requirement,
+  type RequirementStatus,
+  userSteps,
 } from '@sa/shared';
 import {
   Check,
@@ -53,9 +54,9 @@ export function ProcedureDetails({ procedure: p }: { procedure: ProcedureListIte
       ) : null}
       <div className="grid grid-cols-1 gap-x-8 gap-y-6 @min-[560px]:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-          {p.steps.length ? (
+          {userSteps(p.steps).length ? (
             <Section title={tr.row.plan}>
-              <Steps steps={p.steps} />
+              <Steps steps={userSteps(p.steps)} />
             </Section>
           ) : null}
         </div>
