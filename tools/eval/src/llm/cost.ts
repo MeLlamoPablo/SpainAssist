@@ -67,6 +67,8 @@ const llama33: PriceEntry = { input: 1.04, output: 1.04, cacheRead: 1.04, cacheW
 const deepseekV41Flash: PriceEntry = { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0.3 };
 /** GLM 5.3 Flash on OpenRouter (no cache write charge listed: billed as input). */
 const glm53Flash: PriceEntry = { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0.15 };
+/** GPT-6.1 Terra on OpenRouter (no cache write charge listed: billed as input). */
+const terra61: PriceEntry = { input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1 };
 const astra: PriceEntry = {
   input: 10,
   output: 50,
@@ -89,6 +91,7 @@ export const DEFAULT_PRICES: PriceTable = {
   'openai/gpt-6.1-sol': sol61,
   'openai/gpt-6.2-sol': sol61,
   'openai/gpt-6-astra': astra,
+  'openai/gpt-6.1-terra': terra61,
   'inclusionai/ling-3.0-flash-vl': lingFlashVl,
   'meta-llama/llama-3.3-70b-instruct': llama33,
   'deepseek/deepseek-v4.1-flash-1017': deepseekV41Flash,
@@ -98,6 +101,7 @@ export const DEFAULT_PRICES: PriceTable = {
   'gpt-6.1-sol': sol61,
   'gpt-6.2-sol': sol61,
   'gpt-6-astra': astra,
+  'gpt-6.1-terra': terra61,
 };
 
 /** For a model the table does not know: deliberately expensive, so budgets err on the safe side. */
