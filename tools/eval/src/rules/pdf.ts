@@ -38,9 +38,18 @@ export function normalizePdfText(text: string): string {
 const LABELLED_CODE =
   /codigo seguro de verificacion ?(?:\(?csv\)?)? ?[:-]? ?([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)/gi;
 
-/** The verification codes a report prints: the token that follows each "Código Seguro de Verificación" label. */
+// The Seguridad Social's "Código Electrónico de Autenticidad" (six groups of five), which its acreditación of
+// the NUSS prints in a table under its label ("Id. CEA: Fecha: Código CEA: Página:", then the values).
+const CEA_CODE = /codigo cea\b.{0,120}?\b([A-Z0-9]{5}(?:-[A-Z0-9]{5}){5})\b/gi;
+
+/**
+ * The verification codes a report prints: the token that follows each "Código Seguro de Verificación"
+ * label, and the Código CEA of a document that has one instead.
+ */
 export function verificationCodes(text: string): string[] {
   const codes = new Set<string>();
-  for (const match of normalizePdfText(text).matchAll(LABELLED_CODE)) codes.add(match[1]!);
+  const normalized = normalizePdfText(text);
+  for (const match of normalized.matchAll(LABELLED_CODE)) codes.add(match[1]!);
+  for (const match of normalized.matchAll(CEA_CODE)) codes.add(match[1]!);
   return [...codes];
 }

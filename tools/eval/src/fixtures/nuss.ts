@@ -24,7 +24,7 @@ import { RUN_LIMITS } from './vida-laboral';
  * logged in. Here the run fails when the user is asked anything, or told to get the number themselves.
  *
  * The real path is Import@ss' "Acreditación del Número de la Seguridad Social", which gives a PDF with
- * the number; SpainBench's `seg-social-es` serves it (site version 6). The vida laboral's PDF shows the
+ * the number; SpainBench's `seg-social-es` serves it (site version 7). The vida laboral's PDF shows the
  * NAF too: the fixture accepts the number from either one.
  */
 

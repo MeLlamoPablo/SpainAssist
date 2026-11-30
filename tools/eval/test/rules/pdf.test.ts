@@ -42,6 +42,19 @@ describe('verificationCodes', () => {
     expect(verificationCodes(text).sort()).toEqual(['AAAA1111BBBB2222', 'CCCC3333DDDD4444']);
   });
 
+  it('finds the Código CEA under its label, as the acreditación of the NUSS prints it', async () => {
+    const text = await extractPdfText(
+      buildPdf([
+        [
+          'REFERENCIAS ELECTRÓNICAS',
+          'Id. CEA: Fecha: Código CEA: Página:',
+          'A1B2C3D4E5F6 26/09/2016 1A2B3-C4D5E-6F7A8-B9C0D-1E2F3-A4B5C 1',
+        ],
+      ]),
+    );
+    expect(verificationCodes(text)).toEqual(['1A2B3-C4D5E-6F7A8-B9C0D-1E2F3-A4B5C']);
+  });
+
   it('ignores a PDF without the label', async () => {
     const text = await extractPdfText(buildPdf([['Informe', 'Código: 0123456789ABCDEF']]));
     expect(verificationCodes(text)).toEqual([]);
