@@ -8,5 +8,5 @@
       "@renderer/*": ["./src/renderer/src/*"]
     }
   },
-  "include": ["src/renderer/src", "src/renderer/env.d.ts"]
+  "include": ["src/renderer/src", "src/renderer/env.d.ts", "src/capturadora/renderer"]
 }

@@ -127,6 +127,21 @@ export interface BrowserServiceOptions {
    * for offline mock sites, with typed secrets scrubbed (capture.ts). Never in production.
    */
   capture?: CaptureOptions;
+  /**
+   * Capturadora de trámite (throwaway branch): every session uses one persistent Chromium
+   * profile in this folder (cookies, storage, IndexedDB, cache, settings and the open tabs stay
+   * between launches). Only for an app with a single procedure.
+   */
+  profileDir?: string;
+  /**
+   * Capturadora de trámite: where Chromium saves downloads by itself (the person's Downloads).
+   * With `profileDir` only; `onDownload` is then not called.
+   */
+  userDownloadsDir?: string;
+  /** Capturadora de trámite: Chromium finished a download into `userDownloadsDir`. */
+  onUserDownload?(file: string): void | Promise<void>;
+  /** Capturadora de trámite: a host asked for a client certificate and got none. */
+  onCertificateRequested?(procedureId: string, host: string): void;
 }
 
 /** Chromium's CRLSet component, unpacked: `dir` holds `crl-set` and `manifest.json`. */

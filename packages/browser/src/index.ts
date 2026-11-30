@@ -38,6 +38,7 @@ export {
   type LocatorChain,
   type LocatorStep,
 } from './locator';
+export { PlaywrightBrowserService } from './service';
 export { type RenderOptions, type RenderResult, renderSnapshot } from './snapshot';
 export type {
   BrowserQueryArgs,
@@ -55,6 +56,7 @@ export type {
   ScreencastFrame,
   TypeOptions,
 } from './types';
+export { readZip, writeZip, type ZipEntry } from './zip';
 
 export function createBrowserService(opts: BrowserServiceOptions): BrowserService {
   return new PlaywrightBrowserService(opts);

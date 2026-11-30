@@ -80,6 +80,7 @@ import type {
   ScreencastFrame,
   TypeOptions,
 } from './types';
+import { parseUserAction, USER_ACTION_BINDING, USER_ACTION_RECORDER } from './user-actions';
 import {
   collectPasswordValues,
   effectiveFrameUrl,
@@ -159,6 +160,41 @@ export const PROFILE_PREFIX = 'sa-agent-profile-';
  * never got going. After EARLY_EXITS_LIMIT of those in a row the service stops relaunching:
  * agents retry a closed browser, so one that dies at startup would relaunch on every tool call.
  */
+/** Capturadora: the open tabs, in the persistent profile (`saveTabs`). */
+const SAVED_TABS = 'sa-tabs.json';
+
+interface SavedTab {
+  url: string;
+  sessionStorage: Record<string, string>;
+}
+
+/**
+ * Capturadora: the file Chromium just saved for a download named `name`: that name, or the one
+ * Chromium made unique ("name (2).pdf"), most recently changed.
+ */
+async function newestDownload(dir: string, name: string): Promise<string | undefined> {
+  const ext = path.extname(name);
+  const base = path.basename(name, ext);
+  const literal = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${literal(base)}(?: \\(\\d+\\))?${literal(ext)}$`);
+  let best: { file: string; at: number } | undefined;
+  for (const entry of await fs.readdir(dir).catch(() => [] as string[])) {
+    if (!pattern.test(entry)) continue;
+    const file = path.join(dir, entry);
+    const at = (await fs.stat(file).catch(() => undefined))?.mtimeMs ?? 0;
+    if (!best || at > best.at) best = { file, at };
+  }
+  return best?.file;
+}
+
+/** Capturadora: puts a saved tab's sessionStorage back before its page's own scripts run. */
+function RESTORE_SESSION_STORAGE(arg: { origin: string; items: Record<string, string> }): void {
+  try {
+    if (location.origin !== arg.origin || sessionStorage.length) return;
+    for (const [key, value] of Object.entries(arg.items)) sessionStorage.setItem(key, value);
+  } catch {}
+}
+
 const EARLY_EXIT_MS = 10_000;
 const EARLY_EXITS_LIMIT = 2;
 const BROWSER_CLOSED = 'The browser window was closed or crashed. Try again: it will be reopened.';
@@ -229,6 +265,8 @@ interface Session {
   screencast?: Screencast;
   /** Capture mode: the recording of the current context. */
   capture?: CaptureRun;
+  /** Capturadora: the user actions being recorded, in order. */
+  userActions?: Promise<void>;
   closed: boolean;
   visible: boolean;
   windowQueue: Promise<void>;
@@ -1170,6 +1208,108 @@ export class PlaywrightBrowserService implements BrowserService {
   }
 
   /**
+   * Capturadora: opens the procedure's browser (the persistent profile brings back its tabs) and
+   * shows it. Opens `url` in a new tab only when no tab is open.
+   */
+  async start(procedureId: string, url: string): Promise<void> {
+    const target = validateUrl(url);
+    await this.run(
+      procedureId,
+      async (s) => {
+        const context = await this.ensureContext(s);
+        const open = context.pages().filter((p) => !p.isClosed());
+        const blank = open.every((p) => p.url() === 'about:blank');
+        if (blank) {
+          const saved = await this.savedTabs();
+          const tabs = saved.length ? saved : [{ url: target, sessionStorage: {} }];
+          for (const [i, tab] of tabs.entries()) {
+            const page = open[i] ?? (await context.newPage());
+            if (Object.keys(tab.sessionStorage).length)
+              await page
+                .addInitScript(RESTORE_SESSION_STORAGE, {
+                  origin: originOf(tab.url),
+                  items: tab.sessionStorage,
+                })
+                .catch(noop);
+            await page.goto(tab.url, { waitUntil: 'domcontentloaded' }).catch(noop);
+          }
+        }
+        s.visible = true;
+        const page = this.livePage(s) ?? open[0];
+        await page?.bringToFront().catch(noop);
+      },
+      { create: true },
+    );
+  }
+
+  /** Capturadora: the tabs `saveTabs` kept in the profile, oldest first. */
+  private async savedTabs(): Promise<SavedTab[]> {
+    const dir = this.opts.profileDir;
+    if (!dir) return [];
+    try {
+      const parsed = JSON.parse(await fs.readFile(path.join(dir, SAVED_TABS), 'utf8')) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (t): t is SavedTab =>
+          !!t &&
+          typeof t.url === 'string' &&
+          isHttpUrl(t.url) &&
+          !!t.sessionStorage &&
+          typeof t.sessionStorage === 'object',
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Capturadora: writes the open tabs (URL and sessionStorage) into the profile, for `start` to
+   * reopen after Chromium closes. Called with each `finishCapture`.
+   */
+  private async saveTabs(s: Session): Promise<void> {
+    const dir = this.opts.profileDir;
+    if (!dir || !s.context) return;
+    const tabs: SavedTab[] = [];
+    for (const page of s.pages) {
+      if (page.isClosed() || !isHttpUrl(page.url())) continue;
+      const sessionStorage = await withTimeout(
+        page
+          .evaluate(() => Object.fromEntries(Object.entries(window.sessionStorage)))
+          .catch(() => ({})),
+        2_000,
+        {},
+      );
+      tabs.push({ url: page.url(), sessionStorage: sessionStorage as Record<string, string> });
+    }
+    if (!tabs.length) return;
+    const file = path.join(dir, SAVED_TABS);
+    await fs.writeFile(`${file}.tmp`, JSON.stringify(tabs), { mode: 0o600 });
+    await fs.rename(`${file}.tmp`, file);
+  }
+
+  /** Capturadora: an action the user made by hand in a page (from the recorder's binding). */
+  private onUserAction(s: Session, context: BrowserContext, frame: Frame, payload: unknown): void {
+    if (s.context !== context || s.closed) return;
+    const action = parseUserAction(payload);
+    if (!action) return;
+    for (const secret of action.secrets ?? []) this.addSecret(s, secret);
+    if (!action.action) return;
+    let frameUrl: string | undefined;
+    try {
+      frameUrl = frame.url();
+    } catch {}
+    const step: CaptureStep = {
+      action: `user.${action.action}`,
+      args: { ...action.args, ...(frameUrl ? { frameUrl } : {}) },
+    };
+    const previous = s.userActions ?? Promise.resolve();
+    s.userActions = previous.then(() => this.recordStep(s, step));
+    try {
+      this.opts.capture?.onUserAction?.(s.id);
+    } catch {}
+  }
+
+  /**
    * Saves the session's run and records the next one on the same context: its trace chunk ends
    * here and a new one starts. The context, its pages and their state stay as they are, so a
    * captured procedure browses as an uncaptured one does (closing the context here made the next
@@ -1179,6 +1319,9 @@ export class PlaywrightBrowserService implements BrowserService {
     const scratch = this.captureScratch;
     if (!scratch || !this.sessions.get(procedureId)?.capture) return;
     await this.run(procedureId, async (s) => {
+      await this.saveTabs(s).catch((err) =>
+        this.log.warn('could not save the open tabs', { error: errorMessage(err) }),
+      );
       const run = s.capture;
       const context = s.context;
       if (!run || !context) return;
@@ -1203,12 +1346,9 @@ export class PlaywrightBrowserService implements BrowserService {
     return this.launching;
   }
 
-  private async launch(): Promise<Browser> {
-    if (this.earlyExits >= EARLY_EXITS_LIMIT)
-      throw new BrowserError('unavailable', BROWSER_UNAVAILABLE);
-    const started = Date.now();
+  private async launchOptions(): Promise<LaunchOptions> {
     const headless = !!this.opts.headless;
-    const options: LaunchOptions = {
+    return {
       headless,
       args: [
         ...(this.opts.startHidden ? ['--start-minimized'] : []),
@@ -1228,6 +1368,14 @@ export class PlaywrightBrowserService implements BrowserService {
         ? { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false }
         : {}),
     };
+  }
+
+  private async launch(): Promise<Browser> {
+    if (this.earlyExits >= EARLY_EXITS_LIMIT)
+      throw new BrowserError('unavailable', BROWSER_UNAVAILABLE);
+    const started = Date.now();
+    const headless = !!this.opts.headless;
+    const options = await this.launchOptions();
     const crlSet = await this.opts.crlSet?.().catch((err) => {
       this.log.warn('no CRLSet for the browser', { error: errorMessage(err) });
       return undefined;
@@ -1259,6 +1407,100 @@ export class PlaywrightBrowserService implements BrowserService {
       launchMs: launched.at - started,
     });
     return browser;
+  }
+
+  /**
+   * Capturadora: launches Chromium on the persistent profile (`profileDir`) and returns its one
+   * context, with `contextOptions` (the proxy, locale...). The CRLSet is seeded into the profile
+   * as `launchWithCrlSet` does. Chromium's own session restore doesn't run under Playwright, so
+   * `saveTabs` and `start` keep the tabs (and their sessionStorage) themselves.
+   */
+  private async launchProfile(contextOptions: BrowserContextOptions): Promise<BrowserContext> {
+    const profile = this.opts.profileDir;
+    if (!profile) throw new Error('No profile folder');
+    if (this.earlyExits >= EARLY_EXITS_LIMIT)
+      throw new BrowserError('unavailable', BROWSER_UNAVAILABLE);
+    await fs.mkdir(profile, { recursive: true, mode: 0o700 });
+    const options = await this.launchOptions();
+    const crlSet = await this.opts.crlSet?.().catch((err) => {
+      this.log.warn('no CRLSet for the browser', { error: errorMessage(err) });
+      return undefined;
+    });
+    if (crlSet)
+      await fs.cp(crlSet.dir, path.join(profile, 'CertificateRevocation', crlSet.version), {
+        recursive: true,
+        force: true,
+      });
+    const { storageState: _ignored, ...persistent } = contextOptions;
+    const context = await chromium.launchPersistentContext(profile, {
+      ...options,
+      ...persistent,
+      // Playwright's switches that make Chromium behave unlike the person's own browser: the
+      // automation bar, no popup blocker, no prompt before re-sending a form, no back-forward
+      // cache.
+      ignoreDefaultArgs: [
+        '--enable-automation',
+        '--disable-popup-blocking',
+        '--disable-prompt-on-repost',
+        '--disable-back-forward-cache',
+        ...(crlSet ? ['--disable-component-update'] : []),
+      ],
+      args: [...(options.args ?? []), ...(crlSet ? [NO_COMPONENT_UPDATES] : [])],
+    });
+    const browser = context.browser();
+    if (!browser) {
+      await context.close().catch(noop);
+      throw new Error('The persistent launch returned no browser');
+    }
+    const launched = { browser, at: Date.now(), loaded: false };
+    this.launched = launched;
+    browser.on('disconnected', () => this.onBrowserDisconnected(browser));
+    if (this.opts.certificates) {
+      try {
+        await answerProxyLogins(browser, this.opts.certificates.credentials);
+      } catch (err) {
+        if (this.launched === launched) this.launched = undefined;
+        await context.close().catch(noop);
+        throw err;
+      }
+    }
+    this.browser = browser;
+    await this.nativeDownloads(browser).catch((err) =>
+      this.log.warn('downloads stay with Playwright', { error: errorMessage(err) }),
+    );
+    if (crlSet) await sleep(CRLSET_SETTLE_MS);
+    this.log.info('browser launched on the persistent profile', { version: browser.version() });
+    return context;
+  }
+
+  /**
+   * Capturadora: Chromium saves downloads as it does for anyone (its own names, its download
+   * bubble) into `userDownloadsDir`, instead of Playwright's temporary folder. Each finished one
+   * goes to `onUserDownload` too.
+   */
+  private async nativeDownloads(browser: Browser): Promise<void> {
+    const dir = this.opts.userDownloadsDir;
+    if (!dir) return;
+    const cdp = await browser.newBrowserCDPSession();
+    const names = new Map<string, string>();
+    cdp.on('Browser.downloadWillBegin', (e) => names.set(e.guid, e.suggestedFilename));
+    cdp.on('Browser.downloadProgress', (e) => {
+      if (e.state !== 'completed' && e.state !== 'canceled') return;
+      const name = names.get(e.guid);
+      names.delete(e.guid);
+      if (e.state !== 'completed' || !name) return;
+      void (async () => {
+        const file = await newestDownload(dir, name);
+        if (file) await this.opts.onUserDownload?.(file);
+      })().catch((err) =>
+        this.log.warn('a download was not reported', { error: errorMessage(err) }),
+      );
+    });
+    await cdp.send('Browser.setDownloadBehavior', {
+      behavior: 'allow',
+      downloadPath: dir,
+      eventsEnabled: true,
+    });
   }
 
   /**
@@ -1357,7 +1599,7 @@ export class PlaywrightBrowserService implements BrowserService {
     s.pendingState = undefined;
     const context = await this.newContext(s, state);
     this.adoptContext(s, context);
-    if (recovering) {
+    if (recovering && !this.opts.profileDir) {
       const url = s.lastUrl;
       if (isHttpUrl(url)) {
         const page = await context.newPage();
@@ -1372,10 +1614,11 @@ export class PlaywrightBrowserService implements BrowserService {
 
   /** Creates a context for the session without attaching it yet. */
   private async newContext(s: Session, storageState?: StorageState): Promise<BrowserContext> {
-    const browser = await this.ensureBrowser();
+    const browser = this.opts.profileDir ? undefined : await this.ensureBrowser();
+    // Capturadora: a person browses as in their own Chrome, with the system's language and time.
+    const human = !!this.opts.profileDir;
     const options: BrowserContextOptions = {
-      locale: 'es-ES',
-      timezoneId: 'Europe/Madrid',
+      ...(human ? {} : { locale: 'es-ES', timezoneId: 'Europe/Madrid' }),
       acceptDownloads: true,
       viewport:
         this.opts.viewport !== undefined
@@ -1406,7 +1649,13 @@ export class PlaywrightBrowserService implements BrowserService {
         },
       );
     }
-    const context = await browser.newContext(options);
+    const context = browser
+      ? await browser.newContext(options)
+      : await this.launchProfile(options).catch(async (err) => {
+          // The run never recorded anything: its scratch folder goes.
+          if (capture) await capture.discard().catch(noop);
+          throw err;
+        });
     if (capture) {
       try {
         await context.tracing.start({
@@ -1439,6 +1688,14 @@ export class PlaywrightBrowserService implements BrowserService {
         throw err;
       }
     }
+    if (capture && this.opts.capture?.recordUserActions) {
+      await context.exposeBinding(
+        USER_ACTION_BINDING,
+        (source: { frame: Frame }, payload: unknown) =>
+          this.onUserAction(s, context, source.frame, payload),
+      );
+      await context.addInitScript({ content: USER_ACTION_RECORDER });
+    }
     await this.installAfirma(s, context);
     await this.installFnmt(s, context);
     return context;
@@ -1455,6 +1712,7 @@ export class PlaywrightBrowserService implements BrowserService {
   private async disposeSession(s: Session): Promise<void> {
     s.closed = true;
     await settleAll(s.pending, 5_000);
+    await this.saveTabs(s).catch(noop);
     if (s.screencast) await this.stopScreencast(s, s.screencast);
     const context = s.context;
     s.context = undefined;
@@ -1493,9 +1751,13 @@ export class PlaywrightBrowserService implements BrowserService {
         this.followScreencast(s);
       }
     });
-    page.on('dialog', (dialog) => void this.onDialog(s, dialog));
+    // Capturadora: the person answers the page's dialogs in Chromium's own (a listener that
+    // doesn't answer keeps Playwright from dismissing them).
+    if (this.opts.profileDir) page.on('dialog', noop);
+    else page.on('dialog', (dialog) => void this.onDialog(s, dialog));
     page.on('pageerror', (error) => this.onPageError(s, page, error));
-    page.on('download', (download) => this.onDownload(s, download));
+    // Capturadora: Chromium saves downloads itself, into the person's Downloads (launchProfile).
+    if (!this.opts.profileDir) page.on('download', (download) => this.onDownload(s, download));
     page.on('response', (response) => this.onResponse(s, page, response));
     page.on('requestfailed', (request) => this.onRequestFailed(s, request));
     page.on('crash', () => {
@@ -2190,7 +2452,7 @@ export class PlaywrightBrowserService implements BrowserService {
     }
     const contentType = headers['content-type'] ?? '';
     if (/application\/(?:x-)?pdf/i.test(contentType)) {
-      this.captureInlinePdf(s, page, response, headers);
+      if (!this.opts.profileDir) this.captureInlinePdf(s, page, response, headers);
     } else if (headers['x-sa-certificate-requested'] === 'none') {
       // The site asked for a client certificate and the sidecar presented none (Chromium never
       // sees the request: it would open its own certificate picker).
@@ -2287,6 +2549,11 @@ export class PlaywrightBrowserService implements BrowserService {
   }
 
   private certificateRequested(s: Session, host: string): void {
+    try {
+      this.opts.onCertificateRequested?.(s.id, host);
+    } catch (err) {
+      this.log.warn('onCertificateRequested failed', { error: errorMessage(err) });
+    }
     s.notes.push(certificateRequestedNote(host));
     if (!s.certificateRequested.includes(host)) s.certificateRequested.push(host);
   }

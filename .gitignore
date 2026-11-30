@@ -33,3 +33,7 @@ apps/desktop/THIRD_PARTY_NOTICES.txt
 .claude/worktrees/
 # Scanner eval results hold personal data from the fixtures.
 tools/scan-eval/results/
+
+# Capturadora de trámite builds
+out-capturadora/
+dist-capturadora/

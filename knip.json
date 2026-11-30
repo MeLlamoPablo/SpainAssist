@@ -16,7 +16,12 @@
         "src/main/dev/*.ts",
         "packaging/render-icon.mjs",
         "scripts/*.{ts,mjs}",
-        "electron-builder.ts"
+        "electron-builder.ts",
+        "electron-builder.capturadora.ts",
+        "electron.vite.capturadora.config.ts",
+        "src/capturadora/main/index.ts",
+        "src/capturadora/preload/index.ts",
+        "src/capturadora/renderer/main.tsx"
       ],
       "ignoreDependencies": ["typebox"],
       "ignoreBinaries": ["plutil", "iconutil", "go", "reg.exe", "explorer.exe", "certutil.exe"]
@@ -54,6 +59,9 @@
     "services/relay-server": {
       "ignoreBinaries": ["openssl"],
       "ignoreUnresolved": ["./gradlew"]
+    },
+    "services/capturadora-collector": {
+      "entry": ["src/rebuild-trace.ts"]
     }
   }
 }

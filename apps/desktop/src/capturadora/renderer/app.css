@@ -1,0 +1,6 @@
+/* Spain Assist's design system (its components and tokens) with ARKTK's palette on top:
+ * arktk-colors.css is arktk-platform/desktop's design/colors.css, the same variables. */
+@import "../../renderer/src/styles.css";
+@import "./arktk-colors.css";
+@source "../../renderer/src/components/ui";
+@source "./";

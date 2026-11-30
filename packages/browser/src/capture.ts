@@ -41,6 +41,14 @@ export interface CaptureOptions {
    * values in the HAR, the pages and the trace; the TLS helper's password is redacted either way.
    */
   scrub?: boolean;
+  /**
+   * Capturadora de trámite: also record what a person does by hand in the pages (clicks, typing,
+   * selections, Enter, form submissions) as `user.*` steps, and scrub the values they type into
+   * password fields.
+   */
+  recordUserActions?: boolean;
+  /** Capturadora de trámite: the person did something by hand (a `user.*` step). */
+  onUserAction?(procedureId: string): void;
 }
 
 /** The agent tool call behind a browser action, for `actions.jsonl`. */
@@ -145,6 +153,11 @@ export class CaptureRun {
     const run = new CaptureRun(scratch, chain);
     await fs.mkdir(path.join(run.dir, 'pages'), { recursive: true, mode: 0o700 });
     return run;
+  }
+
+  /** Deletes the scratch copy of a run that never recorded anything. */
+  async discard(): Promise<void> {
+    await fs.rm(this.dir, { recursive: true, force: true });
   }
 
   /** The chain of the run that follows this one, once its trace chunk is written. */

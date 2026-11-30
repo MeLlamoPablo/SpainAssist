@@ -10,6 +10,10 @@
     "electron-builder.test.ts",
     "src/main",
     "src/preload",
-    "scripts/**/*.ts"
+    "scripts/**/*.ts",
+    "electron.vite.capturadora.config.ts",
+    "electron-builder.capturadora.ts",
+    "src/capturadora/main",
+    "src/capturadora/preload"
   ]
 }

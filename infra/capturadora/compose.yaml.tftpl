@@ -1,0 +1,43 @@
+# Written by infra/capturadora/main.tf; changes here are overwritten.
+name: sa-capturadora
+
+services:
+  collector:
+    image: node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
+    container_name: sa-capturadora
+    restart: unless-stopped
+    user: node
+    working_dir: /app
+    command: ["node", "src/main.ts"]
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "8796"
+      DATA_DIR: /data
+    volumes:
+      - ./package.json:/app/package.json:ro
+      - ./src:/app/src:ro
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 64
+    networks: [coolify]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8796/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.sa-capturas.rule: Host(`${host}`)
+      traefik.http.routers.sa-capturas.entrypoints: https
+      traefik.http.routers.sa-capturas.tls.certresolver: letsencrypt
+      traefik.http.services.sa-capturas.loadbalancer.server.port: "8796"
+
+networks:
+  coolify:
+    external: true

@@ -1,0 +1,35 @@
+# Capturadora de trámite (throwaway branch): builds the Windows installer of the capture app
+# (apps/desktop/src/capturadora, electron-builder.capturadora.ts) on every push to the
+# `capturadora` branch. Download it from the run's artifacts. Unsigned: SmartScreen warns once.
+name: Capturadora
+
+on:
+  push:
+    branches: [capturadora]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64 installer
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      # Git for Windows would check text files out with CRLF.
+      - name: Check out with LF line endings
+        shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: corepack pnpm --filter @sa/desktop run package:capturadora --win --x64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ARKTK-Capturadora-win-x64
+          path: apps/desktop/dist-capturadora/*.exe
+          if-no-files-found: error
+          retention-days: 30
