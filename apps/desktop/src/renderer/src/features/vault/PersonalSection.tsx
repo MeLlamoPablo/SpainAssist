@@ -73,6 +73,17 @@ function useRenew() {
   };
 }
 
+/** Copies a value to the clipboard, unless the click ended a text selection. */
+async function copyValue(value: string, copiedMessage: string) {
+  if (window.getSelection()?.toString()) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    toast.success(copiedMessage);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
 async function save(key: string, value: string, label?: string) {
   const overview = await api.invoke('vault.setPersonal', [{ key, value, label }]);
   useVaultStore.getState().set(overview);
@@ -300,10 +311,17 @@ function PersonalRow({
     >
       {displayPersonal(itemKey, item.value, lang)}
     </button>
+  ) : item ? (
+    <button
+      type="button"
+      onClick={() => void copyValue(displayPersonal(itemKey, item.value, lang), t.personal.copied)}
+      className="selectable col-span-2 col-start-1 row-start-2 min-w-0 justify-self-start break-words rounded-sm text-left text-[14px] font-medium text-fg transition-colors duration-150 hover:text-accent-text"
+      data-testid={`copy-${itemKey}`}
+    >
+      {displayPersonal(itemKey, item.value, lang)}
+    </button>
   ) : (
-    <span className="selectable col-span-2 col-start-1 row-start-2 min-w-0 break-words text-[14px] font-medium text-fg">
-      {item ? displayPersonal(itemKey, item.value, lang) : ''}
-    </span>
+    <span className="selectable col-span-2 col-start-1 row-start-2 min-w-0 break-words text-[14px] font-medium text-fg" />
   );
 
   return (

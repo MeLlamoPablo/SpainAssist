@@ -51,6 +51,7 @@ export const vaultDict = defineDict({
       deleteBody:
         'El asistente ya no podrá usarlo para rellenar formularios. Te lo preguntará si lo necesita.',
       updated: 'Dato guardado',
+      copied: 'Copiado',
       chooseOption: 'Elegir…',
       deleted: 'Dato borrado',
       expiresIn: (days: number) =>
@@ -246,6 +247,7 @@ export const vaultDict = defineDict({
       deleteBody:
         'The assistant won’t be able to use it to fill in forms. It will ask you if it needs it.',
       updated: 'Saved',
+      copied: 'Copied',
       chooseOption: 'Choose…',
       deleted: 'Deleted',
       expiresIn: (days: number) =>
