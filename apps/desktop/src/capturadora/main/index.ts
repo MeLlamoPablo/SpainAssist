@@ -25,7 +25,6 @@ import {
   ipcMain,
   net,
   type SaveDialogOptions,
-  safeStorage,
   shell,
   systemPreferences,
 } from 'electron';
@@ -61,7 +60,7 @@ const dirs = {
   captures: path.join(userData, 'captures'),
   scratch: path.join(userData, 'scratch'),
   downloads: path.join(userData, 'downloads-staging'),
-  vault: path.join(userData, 'vault'),
+  vault: path.join(userData, 'certificates'),
   tmp: path.join(userData, 'tmp'),
   logs: path.join(userData, 'logs'),
 };
@@ -423,7 +422,6 @@ async function main(): Promise<void> {
     vaultDir: dirs.vault,
     tmpDir: dirs.tmp,
     downloadsDir: app.getPath('downloads'),
-    safeStorage,
     ...(await openStore().then((store) => (store ? { store } : {}))),
     biometric,
     events,

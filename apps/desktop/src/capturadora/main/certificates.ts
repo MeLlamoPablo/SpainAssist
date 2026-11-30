@@ -1,14 +1,14 @@
 /**
  * Mis credenciales of the Capturadora: Spain Assist's own vault and certificate stack, so the
  * renderer can use its components (`window.sa`, the `vault.*` calls below). Certificates are
- * `.p12` files in an encrypted vault (`@sa/vault`, key in the OS's safeStorage) and the FNMT
+ * `.p12` files in a vault (`@sa/vault`, with its key in a plain file: no Keychain prompt) and the FNMT
  * certificates of the OS store (`withOsCertificates`), exactly as in the app.
  */
 import { X509Certificate } from 'node:crypto';
 import type { CredentialSummary, SigningKey } from '@sa/shared';
 import { type RemoteKey, SidecarError, type SidecarIdentity } from '@sa/sidecar';
 import { openP12 } from '@sa/signer';
-import { certificateInfo, Vault } from '@sa/vault';
+import { certificateInfo, type KeyProvider, Vault } from '@sa/vault';
 import type { EventBus } from '../../main/core/events';
 import type { Logger } from '../../main/core/logger';
 import { FNMT_AUTHORITIES } from '../../main/fnmt/authorities';
@@ -17,14 +17,12 @@ import type { OsKeyStore } from '../../main/os-certificates/store';
 import { withOsCertificates } from '../../main/os-certificates/vault';
 import type { Biometric, VaultPort } from '../../main/ports';
 import type { ChooseSavePath } from '../../main/vault/certificate-export';
-import { createSafeStorageKeyProvider, type SafeStorageLike } from '../../main/vault/keyProvider';
 import { VaultService } from '../../main/vault/service';
 
 export interface CertificatesOptions {
   vaultDir: string;
   tmpDir: string;
   downloadsDir: string;
-  safeStorage: SafeStorageLike;
   store?: OsKeyStore;
   biometric: Biometric;
   events: EventBus;
@@ -44,7 +42,12 @@ export class Certificates {
   ) {}
 
   static async open(o: CertificatesOptions): Promise<Certificates> {
-    const keys = await createSafeStorageKeyProvider(o.safeStorage, process.platform, o.logger);
+    const keys: KeyProvider = {
+      backend: 'file',
+      secure: false,
+      encrypt: async (plain) => plain,
+      decrypt: async (wrapped) => wrapped,
+    };
     const own: VaultPort = await Vault.open(o.vaultDir, keys);
     const os = o.store
       ? new OsCertificates({
