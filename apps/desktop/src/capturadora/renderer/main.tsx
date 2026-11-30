@@ -86,7 +86,7 @@ function Browser({ state }: { state: AppState }) {
   };
   return (
     <>
-      <div className="flex justify-center">
+      <div className="my-12 flex justify-center">
         <Button variant="primary" loading={opening} onClick={() => void open()}>
           Abrir Chrome
         </Button>
