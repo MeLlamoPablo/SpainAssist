@@ -48,7 +48,6 @@ const COLLECTOR_URL = 'https://capturas.spainassist.es';
 const COLLECTOR_KEY = 'capturadora-7f3c1e9a5b2d4086';
 /** The one procedure of this app. */
 const PID = 'tramite';
-const START_URL = 'https://www.google.es';
 /** A run is saved this long after the last action by hand, and at least this often. */
 const SAVE_AFTER_ACTION_MS = 15_000;
 const SAVE_EVERY_MS = 3 * 60_000;
@@ -358,12 +357,11 @@ async function createService(): Promise<PlaywrightBrowserService> {
   });
 }
 
-async function openChrome(url: string): Promise<void> {
+async function openChrome(): Promise<void> {
   if (!service) return;
-  const target = /^https?:\/\//.test(url.trim()) ? url.trim() : START_URL;
   say('Abriendo Chrome…');
   try {
-    await service.start(PID, target);
+    await service.start(PID);
     if (active) await applyCertificate();
     chromeOpen = true;
     event('chrome.opened');
@@ -374,26 +372,9 @@ async function openChrome(url: string): Promise<void> {
   }
 }
 
-async function reset(): Promise<void> {
-  const ok = await ask(
-    'Empezar de cero',
-    'Se cierra Chrome y se borra su perfil: sesiones, cookies, pestañas y datos de las webs. Lo grabado hasta ahora ya está guardado y no se borra.',
-    ['Borrar y empezar de cero', 'Cancelar'],
-  );
-  if (ok !== 0 || !service) return;
-  await service.close(PID).catch(() => {});
-  await fs.rm(dirs.profile, { recursive: true, force: true, maxRetries: 5 });
-  chromeOpen = false;
-  consented.clear();
-  event('profile.reset');
-  say('Perfil borrado. Pulsa «Abrir Chrome» para empezar de cero.');
-}
-
 function registerIpc(): void {
   ipcMain.handle('state', () => state());
-  ipcMain.handle('open-chrome', (_e, url: string) => openChrome(String(url ?? '')));
-  ipcMain.handle('reset', () => reset());
-  ipcMain.handle('open-folder', () => shell.openPath(dirs.captures));
+  ipcMain.handle('open-chrome', () => openChrome());
   // Spain Assist's bridge, for its Mis credenciales components.
   ipcMain.handle('sa:invoke', (_e, method: string, ...args: unknown[]) => {
     if (!certificates) throw new Error('Mis credenciales no está disponible');
@@ -479,8 +460,7 @@ async function main(): Promise<void> {
   registerIpc();
   createWindow();
   // Development only: opens Chrome at once (scripted checks of the app).
-  if (!app.isPackaged && process.env.CAPTURADORA_OPEN)
-    void openChrome(process.env.CAPTURADORA_OPEN);
+  if (!app.isPackaged && process.env.CAPTURADORA_OPEN) void openChrome();
   setInterval(() => {
     const open = service?.isOpen(PID) ?? false;
     if (chromeOpen && !open) {

@@ -7,7 +7,7 @@ SpainBench mock sites and evals from it. It lives on the `capturadora` branch on
 
 - **Abrir Chrome** opens the bundled Chrome for Testing on one persistent profile
   (`<userData>/profile`). Cookies, storage, IndexedDB, cache, settings and the open tabs (with
-  their sessionStorage) stay between launches. **Empezar de cero** deletes the profile.
+  their sessionStorage) stay between launches.
 - Chrome behaves as usual: downloads go to the Downloads folder under their own names, the page's
   dialogs are Chrome's own, PDFs open in Chrome's viewer, and there is no automation bar or other
   Playwright switch that changes behaviour (`launchProfile` in `@sa/browser`).
@@ -35,7 +35,7 @@ The collector keeps them under `/data/sa/capturadora/data/<client ip>/<install i
 ## Build and run
 
 - Development: `corepack pnpm --filter @sa/desktop dev:capturadora` (opens windows).
-- Windows installer: pushing the branch runs `.github/workflows/capturadora.yml`; download
+- Windows portable .exe: run `.github/workflows/capturadora.yml` by hand on this branch; download
   `ARKTK-Capturadora-win-x64` from the run's artifacts. It is unsigned: SmartScreen warns once.
 - Collector: `infra/capturadora/tf.sh init && infra/capturadora/tf.sh apply` (its own state, in
   `~/.config/spainassist-capturadora`).

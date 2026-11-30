@@ -30,7 +30,5 @@ contextBridge.exposeInMainWorld('capturadora', {
   onState: (listener: (state: unknown) => void) => {
     ipcRenderer.on('state', (_e, state) => listener(state));
   },
-  openChrome: (url: string) => ipcRenderer.invoke('open-chrome', url),
-  reset: () => ipcRenderer.invoke('reset'),
-  openFolder: () => ipcRenderer.invoke('open-folder'),
+  openChrome: () => ipcRenderer.invoke('open-chrome'),
 });

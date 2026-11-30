@@ -43,8 +43,8 @@ const config: Configuration = {
   electronLanguages: ['en', 'es'],
   beforePack,
   publish: null,
-  win: { target: ['nsis'] },
-  nsis: { oneClick: true, perMachine: false, shortcutName: 'Capturadora de trámite' },
+  // Portable: one .exe that runs without installing anything.
+  win: { target: ['portable'] },
   // Ad-hoc signed: the hardened runtime would reject Electron's frameworks without a real identity.
   mac: { target: ['dir'], identity: '-', hardenedRuntime: false },
   linux: { target: ['dir'] },

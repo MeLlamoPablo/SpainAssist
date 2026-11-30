@@ -1,11 +1,10 @@
-# Capturadora de trámite (throwaway branch): builds the Windows installer of the capture app
-# (apps/desktop/src/capturadora, electron-builder.capturadora.ts) on every push to the
-# `capturadora` branch. Download it from the run's artifacts. Unsigned: SmartScreen warns once.
+# Capturadora de trámite (throwaway branch): builds the portable Windows .exe of the capture app
+# (apps/desktop/src/capturadora, electron-builder.capturadora.ts), only when run by hand
+# (Actions > Capturadora > Run workflow, on the `capturadora` branch). Download it from the run's
+# artifacts. Unsigned: SmartScreen warns once.
 name: Capturadora
 
 on:
-  push:
-    branches: [capturadora]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +12,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows x64 installer
+    name: Windows x64 portable .exe
     runs-on: windows-2025
     timeout-minutes: 45
     steps:

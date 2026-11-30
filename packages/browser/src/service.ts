@@ -1209,10 +1209,10 @@ export class PlaywrightBrowserService implements BrowserService {
 
   /**
    * Capturadora: opens the procedure's browser (the persistent profile brings back its tabs) and
-   * shows it. Opens `url` in a new tab only when no tab is open.
+   * shows it. With no tabs to bring back, it opens `url`, or an empty tab without one.
    */
-  async start(procedureId: string, url: string): Promise<void> {
-    const target = validateUrl(url);
+  async start(procedureId: string, url?: string): Promise<void> {
+    const target = url === undefined ? undefined : validateUrl(url);
     await this.run(
       procedureId,
       async (s) => {
@@ -1221,7 +1221,8 @@ export class PlaywrightBrowserService implements BrowserService {
         const blank = open.every((p) => p.url() === 'about:blank');
         if (blank) {
           const saved = await this.savedTabs();
-          const tabs = saved.length ? saved : [{ url: target, sessionStorage: {} }];
+          const tabs = saved.length ? saved : target ? [{ url: target, sessionStorage: {} }] : [];
+          if (!tabs.length && !open.length) await context.newPage();
           for (const [i, tab] of tabs.entries()) {
             const page = open[i] ?? (await context.newPage());
             if (Object.keys(tab.sessionStorage).length)
