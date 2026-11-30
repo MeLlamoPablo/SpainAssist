@@ -491,13 +491,20 @@ async function main(): Promise<void> {
       push();
       void uploader?.scan();
     }
+    // A tab that opens after the last one closed: Chrome never closed.
+    if (!chromeOpen && open) {
+      chromeOpen = true;
+      event('chrome.opened');
+      push();
+    }
     if (open && Date.now() - lastSave > SAVE_EVERY_MS) void save();
   }, 2_000);
 
   let quitting = false;
   app.on('before-quit', (e) => {
-    if (quitting) return;
+    // A second Cmd+Q waits too: what is not sent yet is sent before the app quits.
     e.preventDefault();
+    if (quitting) return;
     quitting = true;
     void (async () => {
       await service?.closeAll().catch(() => {});
