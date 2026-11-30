@@ -209,7 +209,6 @@ async function onCertificateRequested(host: string): Promise<void> {
     if (!active) return;
   }
   await applyCertificate();
-  say(`Certificado activado para ${host}. La página se ha recargado.`);
   await service?.reload(PID).catch(() => {});
 }
 
@@ -248,7 +247,6 @@ async function onUserDownload(file: string): Promise<void> {
   const name = path.basename(file);
   const data = await fs.readFile(file);
   event('download', { name, size: data.length });
-  say(`Descargado: ${name} (en tu carpeta de Descargas).`);
   const safe = `${new Date().toISOString().replace(/[:.]/g, '-')}-${name.replace(/[^\w.-]+/g, '_')}`;
   await uploader?.sendFile(`downloads/${safe}`, data);
 }
@@ -359,13 +357,13 @@ async function createService(): Promise<PlaywrightBrowserService> {
 
 async function openChrome(): Promise<void> {
   if (!service) return;
-  say('Abriendo Chrome…');
+  say('');
   try {
     await service.start(PID);
     if (active) await applyCertificate();
     chromeOpen = true;
     event('chrome.opened');
-    say('Chrome está abierto. Todo lo que hagas en él se graba y se envía.');
+    push();
   } catch (err) {
     event('chrome.failed', { error: `${err}` });
     say(`No se pudo abrir Chrome: ${(err as Error).message}`);
@@ -466,7 +464,7 @@ async function main(): Promise<void> {
     if (chromeOpen && !open) {
       chromeOpen = false;
       event('chrome.closed');
-      say('Chrome se ha cerrado. Lo grabado se ha guardado. Puedes volver a abrirlo.');
+      push();
       void uploader?.scan();
     }
     if (open && Date.now() - lastSave > SAVE_EVERY_MS) void save();
@@ -478,7 +476,6 @@ async function main(): Promise<void> {
     e.preventDefault();
     quitting = true;
     void (async () => {
-      say('Guardando y enviando lo grabado…');
       await service?.closeAll().catch(() => {});
       await uploader?.flush().catch(() => {});
       await sidecar?.close().catch(() => {});

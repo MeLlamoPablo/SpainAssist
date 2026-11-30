@@ -85,27 +85,29 @@ function Browser({ state }: { state: AppState }) {
     }
   };
   return (
-    <Card className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <>
+      <div className="flex justify-center">
+        <Button variant="primary" loading={opening} onClick={() => void open()}>
+          Abrir Chrome
+        </Button>
+      </div>
+      <Card className="p-5">
         <div className="flex items-center gap-3">
           <h2 className="text-[15px] font-semibold">Navegador</h2>
           <Pill tone={state.chromeOpen ? 'done' : 'neutral'} dot={state.chromeOpen}>
             {state.chromeOpen ? 'Grabando' : 'Cerrado'}
           </Pill>
         </div>
-        <Button variant="primary" loading={opening} onClick={() => void open()}>
-          Abrir Chrome
-        </Button>
-      </div>
-      {state.upload ? (
-        <p className="mt-3 text-[13px] text-fg-muted">{uploadText(state.upload)}</p>
-      ) : null}
-      {state.message ? (
-        <Callout tone="neutral" className="mt-3">
-          {state.message}
-        </Callout>
-      ) : null}
-    </Card>
+        {state.upload ? (
+          <p className="mt-3 text-[13px] text-fg-muted">{uploadText(state.upload)}</p>
+        ) : null}
+        {state.message ? (
+          <Callout tone="attention" className="mt-3">
+            {state.message}
+          </Callout>
+        ) : null}
+      </Card>
+    </>
   );
 }
 
