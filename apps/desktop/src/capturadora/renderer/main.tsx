@@ -12,28 +12,7 @@ import { useAppStore } from '../../renderer/src/store/app';
 import { reloadVault } from '../../renderer/src/store/sync';
 import { useVaultStore } from '../../renderer/src/store/vault';
 import { Certificates } from './Certificates';
-
-interface AppState {
-  chromeOpen: boolean;
-  message: string;
-  certificatesAvailable: boolean;
-  platform: AppInfo['platform'];
-  upload?: {
-    pendingRuns: number;
-    sentRuns: number;
-    sentBytes: number;
-    lastSentAt?: string;
-    lastError?: string;
-  };
-}
-
-interface CapturadoraApi {
-  state(): Promise<AppState>;
-  onState(listener: (state: AppState) => void): void;
-  openChrome(): Promise<void>;
-}
-
-const capturadora = (window as unknown as { capturadora: CapturadoraApi }).capturadora;
+import { type AppState, capturadora } from './capturadora';
 
 /** ARKTK's pixel house (arktk-platform/desktop, components/brand.tsx). */
 const HOUSE: ReadonlyArray<readonly [number, number, number]> = [

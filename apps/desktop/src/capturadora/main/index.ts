@@ -144,18 +144,40 @@ async function chooseCertificate(
 ): Promise<string | undefined> {
   const usable = certificates?.usable() ?? [];
   if (!usable.length) {
-    await ask(title, `${detail}\n\nNo tienes certificados. Añade uno en Mis credenciales.`, [
-      'Entendido',
+    const add = await ask(title, `${detail}\n\nNo tienes certificados.`, [
+      'Añadir certificado',
+      'Cancelar',
     ]);
-    return undefined;
+    return add === 0 ? addCertificate() : undefined;
   }
   if (usable.length === 1) return usable[0]?.id;
   usable.sort((a, b) => (a.id === first ? -1 : b.id === first ? 1 : 0));
   const choice = await ask(title, detail, [
     ...usable.map((c) => certificates?.describe(c) ?? c.label),
+    'Añadir otro certificado',
     'Cancelar',
   ]);
+  if (choice === usable.length) return addCertificate();
   return usable[choice]?.id;
+}
+
+let addCertificateClosed: (() => void) | undefined;
+
+/**
+ * Opens Mis credenciales' "Añadir certificado" dialog in the app window and waits until the
+ * person closes it: the certificate they added, if any.
+ */
+async function addCertificate(): Promise<string | undefined> {
+  if (!window) return undefined;
+  const before = new Set(certificates?.usable().map((c) => c.id));
+  const closed = new Promise<void>((resolve) => {
+    addCertificateClosed = resolve;
+  });
+  window.show();
+  window.focus();
+  window.webContents.send('add-certificate');
+  await closed;
+  return certificates?.usable().find((c) => !before.has(c.id))?.id;
 }
 
 async function save(): Promise<void> {
@@ -372,6 +394,10 @@ async function openChrome(): Promise<void> {
 function registerIpc(): void {
   ipcMain.handle('state', () => state());
   ipcMain.handle('open-chrome', () => openChrome());
+  ipcMain.handle('add-certificate-closed', () => {
+    addCertificateClosed?.();
+    addCertificateClosed = undefined;
+  });
   // Spain Assist's bridge, for its Mis credenciales components.
   ipcMain.handle('sa:invoke', (_e, method: string, ...args: unknown[]) => {
     if (!certificates) throw new Error('Mis credenciales no está disponible');

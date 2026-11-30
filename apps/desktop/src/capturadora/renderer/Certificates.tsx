@@ -1,6 +1,6 @@
 import type { VaultOverview } from '@sa/shared';
 import { FileKey, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../renderer/src/components/ui/button';
 import {
   AddCard,
@@ -10,6 +10,7 @@ import {
 } from '../../renderer/src/features/vault/CredentialsSection';
 import { vaultDict } from '../../renderer/src/features/vault/i18n';
 import { useT } from '../../renderer/src/i18n';
+import { capturadora } from './capturadora';
 
 /**
  * Mis credenciales' certificates, with Spain Assist's own components and flow (the
@@ -25,6 +26,14 @@ export function Certificates({ overview }: { overview: VaultOverview }) {
     setOpen(true);
   };
   const drop = useCertificateDrop(openDialog);
+  useEffect(
+    () =>
+      capturadora.onAddCertificate(() => {
+        setFile(null);
+        setOpen(true);
+      }),
+    [],
+  );
   const certs = overview.credentials.filter((c) => c.kind === 'certificate');
   const biometric = overview.storage.biometricAvailable;
   return (
@@ -51,7 +60,14 @@ export function Certificates({ overview }: { overview: VaultOverview }) {
           </Button>
         </div>
       )}
-      <CertificateDialog open={open} onOpenChange={setOpen} initialFile={file} />
+      <CertificateDialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) void capturadora.addCertificateClosed();
+        }}
+        initialFile={file}
+      />
     </div>
   );
 }

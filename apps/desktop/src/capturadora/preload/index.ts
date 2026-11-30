@@ -31,4 +31,10 @@ contextBridge.exposeInMainWorld('capturadora', {
     ipcRenderer.on('state', (_e, state) => listener(state));
   },
   openChrome: () => ipcRenderer.invoke('open-chrome'),
+  onAddCertificate: (listener: () => void) => {
+    const handler = () => listener();
+    ipcRenderer.on('add-certificate', handler);
+    return () => ipcRenderer.removeListener('add-certificate', handler);
+  },
+  addCertificateClosed: () => ipcRenderer.invoke('add-certificate-closed'),
 });
