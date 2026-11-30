@@ -2,5 +2,5 @@
  * arktk-colors.css is arktk-platform/desktop's design/colors.css, the same variables. */
 @import "../../renderer/src/styles.css";
 @import "./arktk-colors.css";
-@source "../../renderer/src/components/ui";
+@source "../../renderer/src";
 @source "./";

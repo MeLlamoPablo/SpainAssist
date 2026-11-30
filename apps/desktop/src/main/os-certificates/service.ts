@@ -47,11 +47,6 @@ export interface OsCertificatesDeps {
   certificateInfo(der: Uint8Array): CertificateInfo;
   logger: Logger;
   now?: () => number;
-  /**
-   * Capturadora de trámite: also link personal RSA certificates from other issuers, with no
-   * issuing CA in their chain.
-   */
-  anyIssuer?: boolean;
 }
 
 export class OsCertificates {
@@ -142,10 +137,10 @@ export class OsCertificates {
     const found = new Map<string, OsCertificate>();
     for (const der of ders) {
       const issuer = this.issuerOf(der);
-      if (!issuer && !(this.deps.anyIssuer && personalRsa(der))) continue;
+      if (!issuer) continue;
       const info = this.deps.certificateInfo(der);
       const id = `${ID_PREFIX}${info.fingerprint}`;
-      found.set(id, { id, der, chain: issuer ? [der, issuer] : [der], info });
+      found.set(id, { id, der, chain: [der, issuer], info });
     }
     const before = this.found.map((c) => c.id).join();
     this.found = [...found.values()];
@@ -289,16 +284,6 @@ export class OsCertificates {
     const valid = signed.equals(Buffer.concat([SHA256_DIGEST_INFO, digest]));
     if (!valid) throw new OsKeyStoreError('failed', 'The system signed with a different key');
     this.authorized.set(id, Promise.resolve());
-  }
-}
-
-/** A certificate for a person (not a CA) with an RSA key. */
-function personalRsa(der: Uint8Array): boolean {
-  try {
-    const cert = new X509Certificate(der);
-    return !cert.ca && cert.publicKey.asymmetricKeyType === 'rsa';
-  } catch {
-    return false;
   }
 }
 

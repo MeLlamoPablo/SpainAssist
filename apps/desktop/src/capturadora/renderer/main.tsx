@@ -1,27 +1,24 @@
 import '@fontsource-variable/inter';
 import './app.css';
+import type { AppInfo } from '@sa/shared';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '../../renderer/src/components/ui/button';
-import { Field, Input, PasswordInput } from '../../renderer/src/components/ui/field';
+import { Field, Input } from '../../renderer/src/components/ui/field';
 import { Callout, Card, Pill } from '../../renderer/src/components/ui/misc';
-import { cn } from '../../renderer/src/lib/cn';
-
-interface CredentialView {
-  id: string;
-  source: 'file' | 'system';
-  holder: string;
-  issuer: string;
-  validTo: string;
-  expired: boolean;
-}
+import { Toaster } from '../../renderer/src/components/ui/toaster';
+import { TooltipProvider } from '../../renderer/src/components/ui/tooltip';
+import { api, initApi } from '../../renderer/src/lib/api';
+import { useAppStore } from '../../renderer/src/store/app';
+import { reloadVault } from '../../renderer/src/store/sync';
+import { useVaultStore } from '../../renderer/src/store/vault';
+import { Certificates } from './Certificates';
 
 interface AppState {
   chromeOpen: boolean;
   message: string;
-  selected?: string;
   certificatesAvailable: boolean;
-  credentials: CredentialView[];
+  platform: AppInfo['platform'];
   upload?: {
     pendingRuns: number;
     sentRuns: number;
@@ -37,14 +34,9 @@ interface CapturadoraApi {
   openChrome(url: string): Promise<void>;
   reset(): Promise<void>;
   openFolder(): Promise<void>;
-  pickCertificate(): Promise<string | null>;
-  addCertificate(file: string, password: string): Promise<void>;
-  removeCertificate(id: string): Promise<void>;
-  selectCertificate(id: string | null): Promise<void>;
-  refreshCertificates(): Promise<void>;
 }
 
-const api = (window as unknown as { capturadora: CapturadoraApi }).capturadora;
+const capturadora = (window as unknown as { capturadora: CapturadoraApi }).capturadora;
 
 /** ARKTK's pixel house (arktk-platform/desktop, components/brand.tsx). */
 const HOUSE: ReadonlyArray<readonly [number, number, number]> = [
@@ -79,14 +71,6 @@ function BrandMark() {
   );
 }
 
-function remoteError(err: unknown): string {
-  return (err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-}
-
-function date(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-ES');
-}
-
 function uploadText(u: NonNullable<AppState['upload']>): string {
   if (u.lastError) return `No se pudo enviar. Se reintenta solo. (${u.lastError})`;
   if (u.pendingRuns) return `Enviando ${u.pendingRuns} partes`;
@@ -100,7 +84,7 @@ function Browser({ state }: { state: AppState }) {
   const open = async () => {
     setOpening(true);
     try {
-      await api.openChrome(url);
+      await capturadora.openChrome(url);
     } finally {
       setOpening(false);
     }
@@ -146,166 +130,76 @@ function Browser({ state }: { state: AppState }) {
   );
 }
 
-function AddCertificate({ onDone }: { onDone(): void }) {
-  const [file, setFile] = useState<string | null>(null);
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  if (!file)
-    return (
-      <Button
-        onClick={async () => {
-          setFile(await api.pickCertificate());
-        }}
-      >
-        Añadir certificado
-      </Button>
-    );
-  const add = async () => {
-    setAdding(true);
-    try {
-      await api.addCertificate(file, password);
-      onDone();
-      setFile(null);
-    } catch (err) {
-      setError(remoteError(err));
-    } finally {
-      setAdding(false);
-    }
-  };
-  return (
-    <form
-      className="order-last flex w-full flex-col gap-3 rounded-xl bg-surface-2 p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void add();
-      }}
-    >
-      <p className="text-[13px] text-fg-muted">{file.split(/[\\/]/).pop()}</p>
-      <Field label="Contraseña del certificado" error={error} required>
-        {({ id, describedBy, invalid }) => (
-          <PasswordInput
-            id={id}
-            aria-describedby={describedBy}
-            aria-invalid={invalid}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            revealLabel="Mostrar la contraseña"
-            hideLabel="Ocultar la contraseña"
-            autoFocus
-          />
-        )}
-      </Field>
-      <div className="flex gap-2">
-        <Button type="submit" variant="primary" loading={adding}>
-          Añadir
-        </Button>
-        <Button variant="ghost" onClick={() => setFile(null)}>
-          Cancelar
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 function Credentials({ state }: { state: AppState }) {
+  const overview = useVaultStore((s) => s.overview);
   return (
-    <Card className="p-5">
+    <section className="flex flex-col gap-3">
       <h2 className="text-[15px] font-semibold">Mis credenciales</h2>
-      <p className="mt-1 text-[13px] text-fg-muted">
-        Cuando una sede pide identificarte, se usa el certificado marcado. Para firmar, la app te
-        pregunta cada vez.
-      </p>
       {!state.certificatesAvailable ? (
-        <Callout tone="attention" className="mt-3">
+        <Callout tone="attention">
           Los certificados no funcionan en este equipo porque falta un componente de la app.
           Avísanos.
         </Callout>
       ) : null}
-      {state.credentials.length ? (
-        <ul className="mt-3 divide-y divide-line">
-          {state.credentials.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 py-3">
-              <input
-                type="radio"
-                name="certificate"
-                className="size-4 accent-accent"
-                aria-label={`Usar el certificado de ${c.holder}`}
-                checked={c.id === state.selected}
-                disabled={c.expired}
-                onChange={() => void api.selectCertificate(c.id)}
-              />
-              <div className="min-w-0 flex-1">
-                <p className={cn('truncate font-medium', c.expired && 'text-fg-subtle')}>
-                  {c.holder}
-                </p>
-                <p className="truncate text-[13px] text-fg-muted">
-                  {c.issuer}.{' '}
-                  {c.expired
-                    ? `Caducó el ${date(c.validTo)}.`
-                    : `Válido hasta el ${date(c.validTo)}.`}
-                </p>
-              </div>
-              {c.source === 'file' ? (
-                <Button variant="ghost" size="sm" onClick={() => void api.removeCertificate(c.id)}>
-                  Quitar
-                </Button>
-              ) : (
-                <span className="px-3 text-[13px] text-fg-subtle">Del sistema</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-3 text-[13px] text-fg-muted">
-          No hay certificados. Añade tu fichero .p12 o .pfx, o instálalo en el sistema y búscalo.
-        </p>
-      )}
-      <div className="mt-3 flex flex-wrap items-start gap-2">
-        <AddCertificate onDone={() => undefined} />
-        <Button variant="ghost" onClick={() => void api.refreshCertificates()}>
-          Buscar certificados del sistema
-        </Button>
-      </div>
-    </Card>
+      {overview ? <Certificates overview={overview} /> : null}
+    </section>
   );
 }
 
 function App() {
   const [state, setState] = useState<AppState | null>(null);
   useEffect(() => {
-    api.onState(setState);
-    void api.state().then(setState);
+    capturadora.onState(setState);
+    void capturadora.state().then((s) => {
+      // Spain Assist's components read the platform from the app store.
+      useAppStore.setState({ info: { platform: s.platform } as AppInfo });
+      setState(s);
+    });
+    void reloadVault();
+    return api.on((event) => {
+      if (event.type === 'vault.changed') void reloadVault();
+    });
   }, []);
   if (!state) return null;
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-4 px-6 py-8">
-      <header className="flex items-center gap-3">
-        <BrandMark />
-        <h1 className="text-xl font-semibold">Capturadora de trámite</h1>
-      </header>
-      <p className="text-[14px] text-fg-muted">
-        Haz el trámite en el Chrome que abre esta app. Lo que haces en él se graba y se envía a
-        ARKTK. Si cierras Chrome, tu sesión se conserva.
-      </p>
-      <Browser state={state} />
-      <Credentials state={state} />
-      <div className="flex flex-wrap justify-between gap-2 text-fg-muted">
-        <Button variant="link" className="text-fg-muted" onClick={() => void api.reset()}>
-          Empezar de cero
-        </Button>
-        <Button variant="link" className="text-fg-muted" onClick={() => void api.openFolder()}>
-          Abrir la carpeta de lo grabado
-        </Button>
-      </div>
-    </main>
+    <div className="h-full overflow-y-auto">
+      <main className="mx-auto flex max-w-2xl flex-col gap-4 px-6 py-8">
+        <header className="flex items-center gap-3">
+          <BrandMark />
+          <h1 className="text-xl font-semibold">Capturadora de trámite</h1>
+        </header>
+        <p className="text-[14px] text-fg-muted">
+          Haz el trámite en el Chrome que abre esta app. Lo que haces en él se graba y se envía a
+          ARKTK. Si cierras Chrome, tu sesión se conserva.
+        </p>
+        <Browser state={state} />
+        <Credentials state={state} />
+        <div className="flex flex-wrap justify-between gap-2 text-fg-muted">
+          <Button variant="link" className="text-fg-muted" onClick={() => void capturadora.reset()}>
+            Empezar de cero
+          </Button>
+          <Button
+            variant="link"
+            className="text-fg-muted"
+            onClick={() => void capturadora.openFolder()}
+          >
+            Abrir la carpeta de lo grabado
+          </Button>
+        </div>
+        <Toaster closeLabel="Cerrar" />
+      </main>
+    </div>
   );
 }
 
 const root = document.getElementById('root');
-if (root)
-  createRoot(root).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
+void initApi().then(() => {
+  if (root)
+    createRoot(root).render(
+      <StrictMode>
+        <TooltipProvider>
+          <App />
+        </TooltipProvider>
+      </StrictMode>,
+    );
+});

@@ -18,16 +18,28 @@ import { CERTIFICATE_ORIGINS, type DownloadedFile, PlaywrightBrowserService } fr
 import type { AfirmaSignatureSummary, SigningKey } from '@sa/shared';
 import { Sidecar, sidecarBinaryPath } from '@sa/sidecar';
 import { AUTOSCRIPT_SHIM_SOURCE, createAfirmaHandler } from '@sa/signer';
-import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  type SaveDialogOptions,
+  safeStorage,
+  shell,
+  systemPreferences,
+} from 'electron';
 import { signatureFont } from '../../main/app/pdf-fonts';
 import { bundledChromiumPath } from '../../main/browser/bundled';
 import { DNIE_AUTHORITIES } from '../../main/companion/dnie-chain';
+import { EventBus } from '../../main/core/events';
 import { createLogger } from '../../main/core/logger';
 import { hostOf } from '../../main/core/util';
 import { openKeychain } from '../../main/os-certificates/keychain';
 import type { OsKeyStore } from '../../main/os-certificates/store';
 import { openWindowsStore } from '../../main/os-certificates/windows-store';
-import { Credentials } from './credentials';
+import { createTouchIdBiometric } from '../../main/vault/keyProvider';
+import { Certificates } from './certificates';
 import { Uploader } from './uploader';
 
 /** The collector (services/capturadora-collector, infra/capturadora). */
@@ -50,7 +62,8 @@ const dirs = {
   captures: path.join(userData, 'captures'),
   scratch: path.join(userData, 'scratch'),
   downloads: path.join(userData, 'downloads-staging'),
-  credentials: path.join(userData, 'credentials'),
+  vault: path.join(userData, 'vault'),
+  tmp: path.join(userData, 'tmp'),
   logs: path.join(userData, 'logs'),
 };
 
@@ -59,9 +72,13 @@ let window: BrowserWindow | undefined;
 let service: PlaywrightBrowserService | undefined;
 let sidecar: Sidecar | undefined;
 let uploader: Uploader | undefined;
-let credentials: Credentials | undefined;
-let selected: string | undefined;
-/** Origins where the selected certificate is turned on. */
+let certificates: Certificates | undefined;
+const biometric = createTouchIdBiometric(systemPreferences, process.platform, logger);
+/** Spain Assist's push events (`vault.changed`) for its components in the renderer. */
+const events = new EventBus();
+/** The certificate the sites' logins use in this run of the app, once the person chose it. */
+let active: string | undefined;
+/** Origins where the active certificate is turned on. */
 const certificateOrigins = new Set<string>(CERTIFICATE_ORIGINS);
 /** Hosts the person already let use the certificate in this run of the app. */
 const consented = new Set<string>();
@@ -85,9 +102,8 @@ function state() {
   return {
     chromeOpen,
     message,
-    selected,
     certificatesAvailable: !!sidecar,
-    credentials: credentials?.list() ?? [],
+    platform: process.platform,
     upload: uploader?.status,
   };
 }
@@ -119,18 +135,26 @@ async function ask(
   return response;
 }
 
-/** Lets the person pick a certificate (`selected` first); undefined when they cancel. */
-async function chooseCertificate(title: string, detail: string): Promise<string | undefined> {
-  const usable = (credentials?.list() ?? []).filter((c) => !c.expired);
+/**
+ * The certificate to use: the only one there is, or the one the person picks (`first` leads
+ * the list). Undefined when there is none or they cancel.
+ */
+async function chooseCertificate(
+  title: string,
+  detail: string,
+  first?: string,
+): Promise<string | undefined> {
+  const usable = certificates?.usable() ?? [];
   if (!usable.length) {
-    await ask(title, `${detail}\n\nNo tienes certificados: añade uno en Mis credenciales.`, [
+    await ask(title, `${detail}\n\nNo tienes certificados. Añade uno en Mis credenciales.`, [
       'Entendido',
     ]);
     return undefined;
   }
-  usable.sort((a, b) => (a.id === selected ? -1 : b.id === selected ? 1 : 0));
+  if (usable.length === 1) return usable[0]?.id;
+  usable.sort((a, b) => (a.id === first ? -1 : b.id === first ? 1 : 0));
   const choice = await ask(title, detail, [
-    ...usable.map((c) => `${c.holder} (${c.issuer})`),
+    ...usable.map((c) => certificates?.describe(c) ?? c.label),
     'Cancelar',
   ]);
   return usable[choice]?.id;
@@ -151,44 +175,41 @@ function scheduleSaveAfterAction(): void {
   }, SAVE_AFTER_ACTION_MS);
 }
 
-async function applyCertificate(id: string | undefined): Promise<void> {
-  selected = id;
-  push();
-  if (!service || !sidecar || !credentials) return;
-  if (!id) {
-    // biome-ignore lint/correctness/useHookAtTopLevel: turns the certificate off, not a React hook.
-    await service.useClientCertificate(PID, null).catch(() => {});
-    return;
-  }
-  const creds = credentials;
-  const identity = creds.identity(id, async (host) => {
-    if (consented.has(host)) return;
+/** Turns the active certificate on for the sites' logins (they ask before its first use). */
+async function applyCertificate(): Promise<void> {
+  if (!service || !sidecar || !certificates || !active) return;
+  const certs = certificates;
+  const id = active;
+  const identity = certs.identity(id, async (host) => {
+    const credential = certs.get(id);
+    // As in Spain Assist: "ask" asks before the certificate's first use, "auto" doesn't.
+    if (credential?.policy === 'auto' || consented.has(host)) return;
     const ok = await ask(
       'Identificarte con tu certificado',
-      `${host} pide tu certificado para identificarte.\n\nCertificado: ${creds.describe(id)}`,
+      `${host} pide tu certificado para identificarte.\n\nCertificado: ${credential ? certs.describe(credential) : id}`,
       ['Permitir', 'No permitir'],
     );
-    event('certificate.consent', { host, allowed: ok === 0 });
-    if (ok !== 0) throw new Error('The person did not allow the certificate');
+    // Then Touch ID, where there is one, as Spain Assist does.
+    const allowed = ok === 0 && (await biometric.prompt(`usar tu certificado en ${host}`));
+    event('certificate.consent', { host, allowed });
+    if (!allowed) throw new Error('The person did not allow the certificate');
     consented.add(host);
   });
   // biome-ignore lint/correctness/useHookAtTopLevel: turns the certificate on, not a React hook.
   await service.useClientCertificate(PID, { origins: [...certificateOrigins], identity });
-  event('certificate.selected', { certificate: creds.describe(id) });
 }
 
 async function onCertificateRequested(host: string): Promise<void> {
   event('certificate.requested', { host });
   certificateOrigins.add(`https://${host}`);
-  let id = selected;
-  if (!id) {
-    id = await chooseCertificate(
+  if (!active || !certificates?.get(active)) {
+    active = await chooseCertificate(
       'La sede pide un certificado',
       `${host} pide un certificado digital. ¿Con cuál quieres identificarte?`,
     );
-    if (!id) return;
+    if (!active) return;
   }
-  await applyCertificate(id);
+  await applyCertificate();
   say(`Certificado activado para ${host}. La página se ha recargado.`);
   await service?.reload(PID).catch(() => {});
 }
@@ -201,19 +222,26 @@ async function approveSignature(summary: AfirmaSignatureSummary): Promise<Signin
     description: summary.description.slice(0, 300),
     documents: summary.documents.map((d) => d.name),
   });
-  const id = await chooseCertificate(
-    'Firmar con AutoFirma',
-    [
-      `${host} pide una firma electrónica.`,
-      `Qué se firma: ${summary.description.slice(0, 400)}`,
-      `Formato: ${summary.format}`,
-      '',
-      'Elige el certificado con el que firmar, o Cancelar para no firmar.',
-    ].join('\n'),
-  );
-  event('signature.answer', { host, signed: !!id });
-  if (!id || !credentials) return null;
-  return credentials.signingKey(id);
+  const detail = [
+    `${host} pide una firma electrónica.`,
+    `Qué se firma: ${summary.description.slice(0, 400)}`,
+    `Formato: ${summary.format}`,
+  ].join('\n');
+  const id = await chooseCertificate('Firmar con AutoFirma', detail, active);
+  const credential = id ? certificates?.get(id) : undefined;
+  // As in Spain Assist, every signature asks, whatever the certificate's policy.
+  const ok =
+    credential && certificates
+      ? (await ask(
+          'Firmar con AutoFirma',
+          `${detail}\n\nCertificado: ${certificates.describe(credential)}`,
+          ['Firmar', 'No firmar'],
+        )) === 0
+      : false;
+  const signed = ok && (await biometric.prompt('firmar con tu certificado'));
+  event('signature.answer', { host, signed });
+  if (!signed || !id || !certificates) return null;
+  return certificates.signingKey(id);
 }
 
 /** Chromium saved a download into the person's Downloads: it also goes to the collector. */
@@ -234,6 +262,26 @@ function chromium(): string | undefined {
     return undefined;
   }
   return found.executable;
+}
+
+/** Opens where the OS keeps the person's certificates (as Spain Assist's Mis credenciales). */
+function openSystemCertificates(): (() => Promise<void>) | undefined {
+  if (process.platform === 'darwin')
+    return async () => {
+      for (const dir of [
+        '/System/Library/CoreServices/Applications',
+        '/System/Applications/Utilities',
+      ])
+        if ((await shell.openPath(path.join(dir, 'Keychain Access.app'))) === '') return;
+      throw new Error('Keychain Access could not be opened');
+    };
+  if (process.platform === 'win32')
+    return async () => {
+      const console = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'certmgr.msc');
+      const error = await shell.openPath(console);
+      if (error) throw new Error(`certmgr could not be opened: ${error}`);
+    };
+  return undefined;
 }
 
 async function openStore(): Promise<OsKeyStore | undefined> {
@@ -316,7 +364,7 @@ async function openChrome(url: string): Promise<void> {
   say('Abriendo Chrome…');
   try {
     await service.start(PID, target);
-    if (selected) await applyCertificate(selected);
+    if (active) await applyCertificate();
     chromeOpen = true;
     event('chrome.opened');
     say('Chrome está abierto. Todo lo que hagas en él se graba y se envía.');
@@ -346,33 +394,12 @@ function registerIpc(): void {
   ipcMain.handle('open-chrome', (_e, url: string) => openChrome(String(url ?? '')));
   ipcMain.handle('reset', () => reset());
   ipcMain.handle('open-folder', () => shell.openPath(dirs.captures));
-  ipcMain.handle('credentials:select', async (_e, id: string | null) => {
-    await applyCertificate(id ?? undefined);
+  // Spain Assist's bridge, for its Mis credenciales components.
+  ipcMain.handle('sa:invoke', (_e, method: string, ...args: unknown[]) => {
+    if (!certificates) throw new Error('Mis credenciales no está disponible');
+    return certificates.handle(String(method), args);
   });
-  ipcMain.handle('credentials:refresh', async () => {
-    await credentials?.refresh();
-    push();
-  });
-  ipcMain.handle('credentials:pick', async () => {
-    const result = await dialog.showOpenDialog({
-      title: 'Elige tu certificado',
-      properties: ['openFile'],
-      filters: [{ name: 'Certificados', extensions: ['p12', 'pfx'] }],
-    });
-    return result.canceled ? null : (result.filePaths[0] ?? null);
-  });
-  ipcMain.handle('credentials:add', async (_e, file: string, password: string) => {
-    if (!credentials) throw new Error('Mis credenciales no está disponible');
-    const added = await credentials.add(await fs.readFile(String(file)), String(password));
-    event('credential.added', { certificate: credentials.describe(added.id) });
-    if (!selected) await applyCertificate(added.id);
-    push();
-  });
-  ipcMain.handle('credentials:remove', async (_e, id: string) => {
-    await credentials?.remove(String(id));
-    if (selected === id) await applyCertificate(undefined);
-    push();
-  });
+  events.on((e) => window?.webContents.send('sa:event', e));
 }
 
 function createWindow(): void {
@@ -413,23 +440,28 @@ async function main(): Promise<void> {
   await uploader.start();
   event('app.started', { version: app.getVersion(), platform: process.platform });
 
-  const sealer = {
-    seal: (text: string) =>
-      safeStorage.isEncryptionAvailable()
-        ? `s:${safeStorage.encryptString(text).toString('base64')}`
-        : `p:${Buffer.from(text).toString('base64')}`,
-    open: (sealed: string) =>
-      sealed.startsWith('s:')
-        ? safeStorage.decryptString(Buffer.from(sealed.slice(2), 'base64'))
-        : Buffer.from(sealed.slice(2), 'base64').toString(),
-  };
-  credentials = new Credentials(
-    dirs.credentials,
-    sealer,
-    logger.child('credentials'),
-    await openStore(),
-  );
-  await credentials.load();
+  certificates = await Certificates.open({
+    vaultDir: dirs.vault,
+    tmpDir: dirs.tmp,
+    downloadsDir: app.getPath('downloads'),
+    safeStorage,
+    ...(await openStore().then((store) => (store ? { store } : {}))),
+    biometric,
+    events,
+    logger,
+    openPath: (p) => shell.openPath(p),
+    ...(openSystemCertificates() ? { openSystemCertificates: openSystemCertificates() } : {}),
+    chooseSavePath: async (request) => {
+      const options: SaveDialogOptions = {
+        ...request,
+        properties: ['createDirectory', 'showOverwriteConfirmation', 'dontAddToRecent'],
+      };
+      const result = window
+        ? await dialog.showSaveDialog(window, options)
+        : await dialog.showSaveDialog(options);
+      return result.canceled || !result.filePath ? undefined : result.filePath;
+    },
+  });
   try {
     sidecar = await Sidecar.start({
       binaryPath: sidecarBinaryPath({

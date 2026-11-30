@@ -200,7 +200,7 @@ export function CredentialsSection({ overview }: { overview: VaultOverview }) {
   );
 }
 
-function AddCard({
+export function AddCard({
   icon: Icon,
   title,
   badge,
@@ -254,7 +254,7 @@ interface FileDrop {
 const isCertificateFile = (file: File) => /\.(p12|pfx)$/i.test(file.name);
 
 /** Lets the user drop a .p12/.pfx on a target; any other file is refused with a toast. */
-function useCertificateDrop(onFile: (file: File) => void): FileDrop {
+export function useCertificateDrop(onFile: (file: File) => void): FileDrop {
   const t = useT(vaultDict);
   const [dragging, setDragging] = useState(false);
   return {
@@ -480,7 +480,7 @@ function ExternalLabel() {
   );
 }
 
-function CertificateCard({
+export function CertificateCard({
   credential: c,
   biometric,
 }: {
@@ -957,7 +957,7 @@ export function ClaveDialog({
   );
 }
 
-function CertificateDialog({
+export function CertificateDialog({
   open,
   onOpenChange,
   initialFile,
