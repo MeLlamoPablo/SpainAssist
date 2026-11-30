@@ -6,9 +6,13 @@ your task before writing code.
 Tests must never contact real government sites or paid APIs: use `apps/mock-sede` and
 `tools/mock-llm` instead.
 
-After changing how the agent's browser launches or handles its windows (`packages/browser`, the
+After changing how the agent's browser launches or handles its windows (`launch()` and its
+options in `packages/browser/src/service.ts`, `headless`, `startHidden` and the window state, the
 CRLSet, `BrowserHolder`), also run it as the app does: `SA_TEST_HEADED=1 corepack pnpm --filter
-@sa/browser test`, and `corepack pnpm e2e --project parity` after building the desktop app. A Mac
+@sa/browser test`, and `corepack pnpm e2e --project parity` after building the desktop app. Both
+open windows on the user's desktop, so run them for those changes only: any other change to
+`packages/browser` (capture, snapshots, locators, downloads…) needs only `corepack pnpm --filter
+@sa/browser test`, which is headless. A Mac
 can't show what breaks on Windows and Linux; CI's Windows and Linux jobs can, and a release
 refuses a commit without green CI (`docs/ARCHITECTURE.md`, "Checks before users get a build").
 

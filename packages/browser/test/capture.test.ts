@@ -23,6 +23,8 @@ function escapeHtml(s: string): string {
 
 let server: TestServer;
 let root: string;
+/** The methods of the requests to /session, in order. */
+const sessionRequests: string[] = [];
 
 beforeAll(async () => {
   server = await startServer({
@@ -35,7 +37,8 @@ beforeAll(async () => {
       </form>`,
       'Acceso',
     ),
-    '/session': (_req, res, body) => {
+    '/session': (req, res, body) => {
+      sessionRequests.push(req.method ?? '');
       const form = new URLSearchParams(body.toString());
       const password = form.get('password') ?? '';
       const code = form.get('code') ?? '';
@@ -268,18 +271,42 @@ describe('browser capture', () => {
     }
   });
 
-  it('saves the run when asked (procedure stopped) and starts a new one on the next action', async () => {
+  it('saves the run when asked and records the next one on the same page, without reloading it', async () => {
     const t = await setup(true);
     try {
+      sessionRequests.length = 0;
       await login(t.service, 'p1');
       await t.service.finishCapture('p1');
       const dir = path.join(t.captures, 'p1', 'capture');
       expect(await fs.readdir(dir)).toHaveLength(1);
-      // Same cookies, a new context and run.
+      // The page the form post opened is still there: nothing asked for it again with a GET.
       const obs = await t.service.snapshot('p1');
       expect(obs.url).toContain('/session');
+      expect(obs.snapshot).toContain('Hola usuario.prueba');
+      await t.service.open('p1', `${server.origin}/login`);
       await t.service.closeAll();
-      expect(await fs.readdir(dir)).toHaveLength(2);
+      expect(sessionRequests).toEqual(['POST']);
+
+      const runs = (await fs.readdir(dir)).sort();
+      expect(runs).toHaveLength(2);
+      const urlsOf = async (run: string) => {
+        const har = JSON.parse(await fs.readFile(path.join(dir, run, 'network.har'), 'utf8'));
+        return (har.log.entries as { request: { method: string; url: string } }[]).map(
+          (e) => `${e.request.method} ${new URL(e.request.url).pathname}`,
+        );
+      };
+      // Each run's HAR has its own requests, with their bodies.
+      expect(await urlsOf(runs[0]!)).toEqual(
+        expect.arrayContaining(['GET /login', 'POST /session']),
+      );
+      expect(await urlsOf(runs[1]!)).toEqual(['GET /login']);
+      const second = JSON.parse(await fs.readFile(path.join(dir, runs[1]!, 'network.har'), 'utf8'));
+      expect(second.log.entries[0].response.content.text).toContain('Contraseña');
+      for (const run of runs) {
+        const info = JSON.parse(await fs.readFile(path.join(dir, run, 'capture.json'), 'utf8'));
+        expect(info).toMatchObject({ har: true, trace: true });
+      }
+      expect(await filesUnder(t.scratch)).toEqual([]);
     } finally {
       await t.cleanup();
     }

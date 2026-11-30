@@ -1133,16 +1133,21 @@ export class PlaywrightBrowserService implements BrowserService {
 
   /**
    * Capture mode: saves the session's run (scrubbed) to its capture folder. With `context`,
-   * stops its trace and closes it first (Playwright writes the HAR on close).
+   * stops its trace and closes it first.
    */
   private async endCapture(s: Session, context?: BrowserContext): Promise<void> {
     const run = s.capture;
-    const capture = this.opts.capture;
     s.capture = undefined;
     if (context && run) await context.tracing.stop({ path: run.tracePath }).catch(noop);
     if (context) await closeContext(context);
+    if (run) await this.saveCapture(s, run);
+  }
+
+  /** Scrubs a run into the procedure's capture folder. `traceGoesOn`: its context records on. */
+  private async saveCapture(s: Session, run: CaptureRun, traceGoesOn = false): Promise<void> {
+    const capture = this.opts.capture;
     const scratch = this.captureScratch;
-    if (!run || !capture || !scratch) return;
+    if (!capture || !scratch) return;
     const keepTyped = capture.scrub === false;
     const secrets = keepTyped ? [] : [...s.secrets];
     const browserVersion = this.browser?.version();
@@ -1153,6 +1158,7 @@ export class PlaywrightBrowserService implements BrowserService {
         redact: this.opts.certificates ? [this.opts.certificates.credentials.password] : [],
         keepTyped,
         tracesDir: tracesDirOf(await scratch),
+        traceGoesOn,
         browserVersion,
       });
       if (out) this.log.info('browser capture saved', { procedureId: s.id, dir: out });
@@ -1163,18 +1169,29 @@ export class PlaywrightBrowserService implements BrowserService {
     await work.finally(() => this.captureWork.delete(work));
   }
 
+  /**
+   * Saves the session's run and records the next one on the same context: its trace chunk ends
+   * here and a new one starts. The context, its pages and their state stay as they are, so a
+   * captured procedure browses as an uncaptured one does (closing the context here made the next
+   * action reopen the last URL with a GET, which a page reached by a form post may refuse).
+   */
   async finishCapture(procedureId: string): Promise<void> {
-    if (!this.opts.capture || !this.sessions.get(procedureId)?.capture) return;
+    const scratch = this.captureScratch;
+    if (!scratch || !this.sessions.get(procedureId)?.capture) return;
     await this.run(procedureId, async (s) => {
+      const run = s.capture;
       const context = s.context;
-      if (!s.capture || !context) return;
-      // The next action starts a new context (and run) with the same cookies and storage.
-      if (this.browser?.isConnected())
-        s.pendingState = await context.storageState().catch(() => undefined);
-      s.context = undefined;
-      s.pages = [];
-      s.active = undefined;
-      await this.endCapture(s, context);
+      if (!run || !context) return;
+      s.capture = undefined;
+      await context.tracing.stopChunk({ path: run.tracePath }).catch(noop);
+      try {
+        const next = await CaptureRun.create(await scratch, await run.next());
+        await context.tracing.startChunk({ title: s.id });
+        s.capture = next;
+      } catch (err) {
+        this.log.warn('could not record the next capture run', { error: errorMessage(err) });
+      }
+      await this.saveCapture(s, run, !!s.capture);
     });
   }
 
@@ -1376,15 +1393,18 @@ export class PlaywrightBrowserService implements BrowserService {
         ? { server: await this.opts.certificates.openSession(s.proxyUser) }
         : undefined,
     };
-    // Capture mode: a new run per context (an earlier one is saved first).
+    // Capture mode: a new run per context (an earlier one is saved first). Its HAR comes from the
+    // trace, so `finishCapture` can save a run without closing the context.
     let capture: CaptureRun | undefined;
     if (this.captureScratch) {
       if (s.capture) await this.endCapture(s);
-      capture = await this.captureScratch.then(CaptureRun.create, (err) => {
-        this.log.warn('browser capture unavailable', { error: errorMessage(err) });
-        return undefined;
-      });
-      if (capture) options.recordHar = { path: capture.harPath, content: 'embed', mode: 'full' };
+      capture = await this.captureScratch.then(
+        (scratch) => CaptureRun.create(scratch),
+        (err) => {
+          this.log.warn('browser capture unavailable', { error: errorMessage(err) });
+          return undefined;
+        },
+      );
     }
     const context = await browser.newContext(options);
     if (capture) {

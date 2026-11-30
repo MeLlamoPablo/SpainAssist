@@ -2,12 +2,13 @@
  * Browser capture (DEVELOPMENT ONLY): records what a procedure's browser context did, as raw
  * material for offline mock sites (SpainBench). Off unless `BrowserServiceOptions.capture` is set.
  *
- * While a context lives, everything goes to a private scratch directory: the HAR (Playwright
- * writes it when the context closes), the raw trace files (the browser's `tracesDir`), the HTML
- * of every page and frame after each action, and `actions.jsonl`. When the context ends (closed,
- * the procedure stopped, the app quitting, the browser gone) `finish` scrubs every secret the
- * session typed with `secret: true` (plus the TLS sidecar's proxy password) out of each file and
- * writes the result to `<dir>/<run>/`. The scratch copy is then deleted; anything a crash leaves
+ * While a run is recorded, everything goes to a private scratch directory: the raw trace files
+ * (the browser's `tracesDir`), the HTML of every page and frame after each action, and
+ * `actions.jsonl`. A run is one trace chunk of the context: the context's whole life, or the part
+ * of it until the caller saves the run (`finishCapture`, e.g. when an agent's run ends), which
+ * leaves the context and its pages as they are. Saving a run (`finish`) builds its HAR from the
+ * chunk's network records, scrubs every secret the session typed with `secret: true` (plus the TLS
+ * sidecar's proxy password) out of each file and writes the result to `<dir>/<run>/`. The scratch copy is then deleted; anything a crash leaves
  * there is deleted by the next service (`claimScratch`). The capture folder only ever gets
  * scrubbed files.
  *
@@ -116,26 +117,43 @@ export function tracesDirOf(scratch: string): string {
   return path.join(scratch, 'traces');
 }
 
-/** One recorded browser context. */
+/** Where a run continues an earlier run's trace (the next chunk of the same context). */
+export interface CaptureChain {
+  /** The trace's name: the first run's id. */
+  traceName: string;
+  /** The network records of the earlier chunks, which every later chunk repeats first. */
+  networkFrom: number;
+}
+
+/** One recorded trace chunk of a browser context. */
 export class CaptureRun {
-  /** Trace name (its raw files in tracesDir are `<id>.*`). */
   readonly id = randomUUID();
   readonly startedAt = new Date();
+  /** The trace's name: its raw files in tracesDir are `<traceName>*`. */
+  readonly traceName: string;
+  private readonly networkFrom: number;
   private steps = 0;
   private readonly dir: string;
 
-  private constructor(scratch: string) {
+  private constructor(scratch: string, chain?: CaptureChain) {
     this.dir = path.join(scratch, 'runs', this.id);
+    this.traceName = chain?.traceName ?? this.id;
+    this.networkFrom = chain?.networkFrom ?? 0;
   }
 
-  static async create(scratch: string): Promise<CaptureRun> {
-    const run = new CaptureRun(scratch);
+  static async create(scratch: string, chain?: CaptureChain): Promise<CaptureRun> {
+    const run = new CaptureRun(scratch, chain);
     await fs.mkdir(path.join(run.dir, 'pages'), { recursive: true, mode: 0o700 });
     return run;
   }
 
-  get harPath(): string {
-    return path.join(this.dir, 'network.har');
+  /** The chain of the run that follows this one, once its trace chunk is written. */
+  async next(): Promise<CaptureChain> {
+    const trace = await fs.readFile(this.tracePath).catch(() => undefined);
+    return {
+      traceName: this.traceName,
+      networkFrom: trace ? networkRecords(readZip(trace)).length : this.networkFrom,
+    };
   }
 
   get tracePath(): string {
@@ -176,7 +194,8 @@ export class CaptureRun {
   /**
    * Scrubs the run into `<dir>/<start time>/` (nothing when `dir` is undefined) and deletes the
    * scratch copy, also on failure. `secrets` become «secret:<n>» (n = their order), `redact`
-   * values «redacted». The context must be closed already (Playwright writes the HAR then).
+   * values «redacted». Its trace chunk must be written already. `traceGoesOn`: the context records
+   * a next chunk, so the raw trace files stay for it.
    */
   async finish(opts: {
     dir: string | undefined;
@@ -185,6 +204,7 @@ export class CaptureRun {
     /** The typed secrets are kept (`secrets` is empty): the capture says so. */
     keepTyped?: boolean;
     tracesDir: string;
+    traceGoesOn?: boolean;
     browserVersion?: string;
   }): Promise<string | undefined> {
     const read = (name: string) => fs.readFile(path.join(this.dir, name)).catch(() => undefined);
@@ -205,8 +225,10 @@ export class CaptureRun {
       }
       const actions = await read('actions.jsonl');
       await write('actions.jsonl', actions ? scrubber.buffer(actions) : '');
-      const har = await read('network.har');
-      if (har) await write('network.har', JSON.stringify(scrubber.har(JSON.parse(String(har)))));
+      const har = traceEntries
+        ? harOf(traceEntries, this.networkFrom, opts.browserVersion)
+        : undefined;
+      if (har) await write('network.har', JSON.stringify(scrubber.har(har)));
       if (traceEntries) {
         const entries = traceEntries.map((e) => ({ name: e.name, data: scrubber.buffer(e.data) }));
         await write('trace.zip', writeZip(entries));
@@ -234,18 +256,18 @@ export class CaptureRun {
       return out;
     } finally {
       await fs.rm(this.dir, { recursive: true, force: true });
-      await this.dropRawTrace(opts.tracesDir, traceEntries);
+      if (!opts.traceGoesOn) await this.dropRawTrace(opts.tracesDir, traceEntries);
     }
   }
 
   /**
-   * Deletes this run's raw trace files, and the shared trace resources (response bodies,
-   * screenshots) its trace used, except those another open run uses too. What stays is deleted
+   * Deletes the raw files of this run's trace (all its chunks), and the shared trace resources
+   * (response bodies, screenshots) it used, except those another open trace uses too. What stays is deleted
    * with the scratch directory when the service closes.
    */
   private async dropRawTrace(tracesDir: string, entries: ZipEntry[] | undefined): Promise<void> {
     const files = await fs.readdir(tracesDir).catch(() => [] as string[]);
-    const own = files.filter((name) => name.startsWith(this.id));
+    const own = files.filter((name) => name.startsWith(this.traceName));
     await Promise.all(own.map((name) => fs.rm(path.join(tracesDir, name), { force: true })));
     const resources = (entries ?? [])
       .filter((e) => e.name.startsWith('resources/'))
@@ -253,7 +275,7 @@ export class CaptureRun {
     if (!resources.length) return;
     const others = await Promise.all(
       files
-        .filter((name) => !name.startsWith(this.id) && /\.(?:trace|network)$/.test(name))
+        .filter((name) => !name.startsWith(this.traceName) && /\.(?:trace|network)$/.test(name))
         .map((name) => fs.readFile(path.join(tracesDir, name), 'utf8').catch(() => '')),
     );
     const used = others.join('\n');
@@ -263,6 +285,77 @@ export class CaptureRun {
         .map((name) => fs.rm(path.join(tracesDir, 'resources', name), { force: true })),
     );
   }
+}
+
+/** The HAR entries a trace recorded (`resource-snapshot` lines of its `.network` file), in order. */
+function networkRecords(entries: ZipEntry[]): Record<string, unknown>[] {
+  const network = entries.find((e) => e.name.endsWith('.network'));
+  if (!network) return [];
+  const records: Record<string, unknown>[] = [];
+  for (const line of network.data.toString('utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const event = JSON.parse(line) as { type?: string; snapshot?: Record<string, unknown> };
+      if (event.type === 'resource-snapshot' && event.snapshot) records.push(event.snapshot);
+    } catch {
+      // A line cut short: the chunk was written while a response was still arriving.
+    }
+  }
+  return records;
+}
+
+const TEXT_BODY =
+  /^(?:text\/|application\/(?:[\w.+-]*json|javascript|x-javascript|xml|[\w.+-]*\+xml|x-www-form-urlencoded))/i;
+
+/**
+ * The HAR of a trace chunk: its network records from `from` on (a chunk repeats the earlier
+ * chunks' records first), with each body the trace keeps in `resources/` put inline, as
+ * Playwright's `recordHar` with `content: 'embed'` writes it.
+ */
+function harOf(entries: ZipEntry[], from: number, browserVersion?: string): unknown {
+  const files = new Map(entries.map((e) => [e.name, e.data]));
+  const body = (ref: Record<string, unknown>): Buffer | undefined => {
+    const file =
+      typeof ref._file === 'string'
+        ? ref._file
+        : typeof ref._sha1 === 'string'
+          ? `resources/${ref._sha1}`
+          : undefined;
+    delete ref._file;
+    delete ref._sha1;
+    return file ? files.get(file) : undefined;
+  };
+  const records = networkRecords(entries)
+    .slice(from)
+    .map((record) => {
+      const entry = structuredClone(record) as {
+        request?: { postData?: Record<string, unknown> };
+        response?: { content?: Record<string, unknown> };
+      };
+      const post = entry.request?.postData;
+      if (post) {
+        const data = body(post);
+        if (data) post.text = data.toString('utf8');
+      }
+      const content = entry.response?.content;
+      if (content) {
+        const data = body(content);
+        if (data && TEXT_BODY.test(String(content.mimeType ?? '')))
+          content.text = data.toString('utf8');
+        else if (data)
+          Object.assign(content, { text: data.toString('base64'), encoding: 'base64' });
+      }
+      return entry;
+    });
+  return {
+    log: {
+      version: '1.2',
+      creator: { name: 'Playwright' },
+      ...(browserVersion ? { browser: { name: 'chromium', version: browserVersion } } : {}),
+      pages: [],
+      entries: records,
+    },
+  };
 }
 
 async function createRunDir(dir: string, startedAt: Date): Promise<string> {

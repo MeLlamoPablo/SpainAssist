@@ -142,9 +142,13 @@ popups stay minimized and that helping the agent preserves the live page and fil
 a HAR with bodies, a trace (screenshots, DOM snapshots), the HTML of every page and frame after
 each action, and `actions.jsonl` (each action with the agent's tool call, set by the caller with
 `withCaptureTool`, and the ref's role and accessible name). Everything is written to `scratchDir`
-while the context is open; when it closes (`close`, `closeAll`, `finishCapture`, a browser
-crash), each file is scrubbed and written to `dir(procedureId)/<start time>/`, and the scratch
-copy is deleted. A new service deletes scratch files left by a crash.
+while a run is recorded. A run ends when its context closes (`close`, `closeAll`, a browser
+crash) or when the caller saves it with `finishCapture` (the app does at the end of each agent
+run): then each file is scrubbed and written to `dir(procedureId)/<start time>/`, and the scratch
+copy is deleted. `finishCapture` keeps the context: it ends the run's trace chunk and starts the
+next one, so the pages stay as they are and capturing changes nothing in how a procedure browses.
+The HAR is built from the chunk's network records (bodies inline, as `recordHar` writes them), so
+a run is saved without closing anything. A new service deletes scratch files left by a crash.
 
 Scrubbed: values typed with `secret: true` (as `«secret:<n>»`, raw and URL/form/JSON/HTML
 encoded, in HAR URLs, headers, cookies and bodies, HTML, `actions.jsonl` and trace entries) and
@@ -155,4 +159,5 @@ app enables it only in development (`SA_BROWSER_CAPTURE=1`, docs/ARCHITECTURE.md
 `capture.scrub: false` keeps the typed values too (only the sidecar's proxy password is still
 redacted; `capture.json` says so). It is for runs with made-up accounts, like the eval suite's.
 A captured context is closed page by page first, with a timeout: `context.close()` alone never
-finishes for a context that records a HAR and ever showed a PDF in Chromium's viewer.
+finished for a context that recorded a HAR (`recordHar`, no longer used) and ever showed a PDF in
+Chromium's viewer.
