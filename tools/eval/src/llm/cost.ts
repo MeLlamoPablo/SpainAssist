@@ -71,6 +71,8 @@ const glm53Flash: PriceEntry = { input: 0.15, output: 0.5, cacheRead: 0.03, cach
 const terra61: PriceEntry = { input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1 };
 /** Muse Ember on OpenRouter. */
 const museEmber: PriceEntry = { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0.125 };
+/** Inkling 2 Mini on OpenRouter (no cache write charge listed: billed as input). */
+const inkling2Mini: PriceEntry = { input: 0.06, output: 0.24, cacheRead: 0.012, cacheWrite: 0.06 };
 const astra: PriceEntry = {
   input: 10,
   output: 50,
@@ -99,6 +101,7 @@ export const DEFAULT_PRICES: PriceTable = {
   'deepseek/deepseek-v4.1-flash-1017': deepseekV41Flash,
   'z-ai/glm-5.3-flash': glm53Flash,
   'meta/muse-ember': museEmber,
+  'thinkingmachines/inkling-2-mini': inkling2Mini,
   'gpt-6-luna': luna,
   'gpt-6-sol': sol,
   'gpt-6.1-sol': sol61,
