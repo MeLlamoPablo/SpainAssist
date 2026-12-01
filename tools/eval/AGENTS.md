@@ -2,6 +2,12 @@
 
 Read `README.md` here and `docs/EVAL.md` before you run or change the eval.
 
+## Run a local model
+
+Run Inkling 2 Mini (and other local models on MTPLX) with `--retry-tool-calls`. Without it, a
+tool call that the model writes as text ends the agent's work, and the run scores 0 for a broken
+call, not for the task (3 of 73 Inkling runs on 2026-12-01).
+
 ## Summarize a run batch
 
 When a batch of runs ends (for example a `suite --repeat`), give one table with one row for each
