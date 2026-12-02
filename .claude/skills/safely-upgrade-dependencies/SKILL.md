@@ -36,8 +36,8 @@ and add them to this skill when you find one.
 | Gradle (mobile app) | `apps/mobile/gradle/libs.versions.toml` (AGP, Kotlin, Compose, libraries), `apps/mobile/gradle/wrapper/gradle-wrapper.properties` | Maven Central / Google Maven metadata, gradle.org releases |
 | Go (sa-sidecar) | `packages/sidecar/go/go.mod` (`go` directive, `require`, `toolchain` if any) | `go list -m -u all` in `packages/sidecar/go` |
 | Toolchains | `.nvmrc`, `engines`, `node-version` / `go-version` / `java-version` in `.github/actions/` and `.github/workflows/` | nodejs.org/dist/index.json, go.dev/dl/?mode=json |
-| GitHub Actions | every `uses:` in `.github/workflows/` and `.github/actions/` (SHA **and** its `# vX.Y.Z` comment) | `gh api repos/<owner>/<repo>/releases` and `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha` |
-| Docker images | `FROM` and `ARG …_IMAGE` in `services/*/Dockerfile`, `infra/postgres/Dockerfile` (tag **and** `@sha256` digest), `infra/docker-compose.yml` | Docker Hub / registry tags; `docker buildx imagetools inspect <image>:<tag>` for the digest |
+| GitHub Actions | every `uses:` in `.github/workflows/` and `.github/actions/` (SHA **and** its `# vX.Y.Z` comment); tool versions passed to an Action (`version:` of the msstore CLI in `store.yml`) | `gh api repos/<owner>/<repo>/releases` and `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha` |
+| Docker images | `FROM` and `ARG …_IMAGE` in `services/*/Dockerfile`, `infra/postgres/Dockerfile` (tag **and** `@sha256` digest), `infra/docker-compose.yml`, `image:` in `infra/terraform/templates/*.tftpl` (the webhook ingester's Node image) | Docker Hub / registry tags; `docker buildx imagetools inspect <image>:<tag>` for the digest |
 | Terraform | `infra/terraform/versions.tf` (Terraform, providers) and `.terraform.lock.hcl` | registry.terraform.io; `terraform init -upgrade` |
 | Production services | `infra/terraform/variables.tf` defaults (`coolify_version`, server `image`) and the `*_image` variables in `terraform.tfvars` (LiteLLM, GlitchTip, Unleash), the Postgres digest in `coolify.tf` | the image's registry and release notes |
 
