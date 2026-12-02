@@ -1,6 +1,7 @@
 import type {
   AfirmaHandler,
   AfirmaHandlerContext,
+  BrowserDialog,
   BrowserLiveInput,
   BrowserObservation,
   BrowserTab,
@@ -254,6 +255,13 @@ export interface BrowserService {
     action: 'list' | 'select' | 'close',
     index?: number,
   ): Promise<BrowserTab[]>;
+  /** The open JS dialog that stops the page (alert, confirm, prompt), if any. */
+  dialog(procedureId: string): Promise<BrowserDialog | null>;
+  /**
+   * Accepts (with a prompt's `text`) or dismisses the open dialog. Returns what the action it
+   * interrupted led to, or the page now.
+   */
+  answerDialog(procedureId: string, accept: boolean, text?: string): Promise<BrowserObservation>;
   /** The page, or with `target` one element of it. */
   screenshot(
     procedureId: string,

@@ -133,6 +133,12 @@ export class RoutedBrowser implements BrowserPort {
   tabs(procedureId: string, action: 'list' | 'select' | 'close', index?: number) {
     return this.for(procedureId).tabs(procedureId, action, index);
   }
+  dialog(procedureId: string) {
+    return this.for(procedureId).dialog(procedureId);
+  }
+  answerDialog(procedureId: string, accept: boolean, text?: string) {
+    return this.for(procedureId).answerDialog(procedureId, accept, text);
+  }
   screenshot(procedureId: string, opts?: { fullPage?: boolean; target?: string }) {
     return this.for(procedureId).screenshot(procedureId, opts);
   }

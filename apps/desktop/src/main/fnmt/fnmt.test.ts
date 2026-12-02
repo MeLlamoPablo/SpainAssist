@@ -131,7 +131,6 @@ describe('FNMT certificate request and download through the app', () => {
       if (!obs.snapshot.includes('Solicitud registrada')) {
         obs = await browser.wait(id, { text: 'Solicitud registrada', seconds: 20 });
       }
-      expect(obs.dialogs).toEqual([]);
       const code = sede.test.fnmtRequests()[0]?.code;
       expect(code).toMatch(/^\d{9}$/);
       expect(obs.snapshot).toContain(code);
@@ -149,10 +148,9 @@ describe('FNMT certificate request and download through the app', () => {
 
       // Downloading before the identity check: the sede refuses, nothing changes.
       obs = await browser.open(id, `${sede.url}/fnmt/descarga`);
-      // The download page's dialogs, script errors and notes, from the click on.
-      const seen = { dialogs: [] as string[], pageErrors: [] as string[], notes: [] as string[] };
+      // The download page's script errors and notes, from the click on.
+      const seen = { pageErrors: [] as string[], notes: [] as string[] };
       const collect = (o: BrowserObservation) => {
-        seen.dialogs.push(...o.dialogs);
         seen.pageErrors.push(...o.pageErrors);
         seen.notes.push(...o.notes);
         return o;
@@ -162,9 +160,12 @@ describe('FNMT certificate request and download through the app', () => {
         obs = await browser.type(id, refOf(obs.snapshot, 'textbox "Primer apellido'), 'ESPAÑOLA');
         obs = await browser.type(id, refOf(obs.snapshot, 'textbox "Código de solicitud'), code!);
         obs = await browser.check(id, refOf(obs.snapshot, 'checkbox'), true);
-        obs = collect(
-          await browser.click(id, refOf(obs.snapshot, 'button "Descargar certificado"')),
-        );
+        // The install's alert may stop the page while the click is still observing it.
+        const clicked = await browser
+          .click(id, refOf(obs.snapshot, 'button "Descargar certificado"'))
+          .catch((err: unknown) => err);
+        if (clicked instanceof Error) expect(clicked).toMatchObject({ code: 'page_dialog' });
+        else obs = collect(clicked as BrowserObservation);
       };
       await fill();
       expect(obs.snapshot).toContain('todavía no está acreditada');
@@ -172,21 +173,16 @@ describe('FNMT certificate request and download through the app', () => {
       sede.test.accreditFnmt(code);
       obs = await browser.open(id, `${sede.url}/fnmt/descarga`);
       await fill();
+      // installCert answered base64 of "OK", as FNMT's Configurador does: the page decodes it
+      // (atob throws on no answer) and says so in an alert, which waits for an answer.
+      await expect
+        .poll(() => browser.dialog(id), { timeout: 20_000 })
+        .toMatchObject({ type: 'alert', message: 'Tu certificado ha sido instalado con éxito' });
+      obs = collect(await browser.answerDialog(id, true));
       if (!obs.snapshot.includes('instalado correctamente')) {
         obs = collect(await browser.wait(id, { text: 'instalado correctamente', seconds: 20 }));
       }
-      // installCert answered base64 of "OK", as FNMT's Configurador does: the page decodes it
-      // (atob throws on no answer) and says so in an alert.
-      await expect
-        .poll(async () => {
-          collect(await browser.snapshot(id));
-          return seen.dialogs.length + seen.pageErrors.length;
-        })
-        .toBeGreaterThan(0);
       expect(seen.pageErrors).toEqual([]);
-      expect(seen.dialogs).toEqual([
-        'alert "Tu certificado ha sido instalado con éxito" → accepted',
-      ]);
       expect(seen.notes.some((n) => n.includes("is now in the user's vault"))).toBe(true);
       // The download saves the certificate without asking: the only prompt was the request's.
       expect(asked.map((p) => p.title)).toEqual(['¿Solicitar tu certificado digital?']);

@@ -20,7 +20,13 @@ import { documentFileName } from '../browser/downloads';
 import type { BrowserHolder } from '../browser/holder';
 import type { PromptManager } from '../chat/prompts';
 import type { ConversationService } from '../conversation/service';
-import { BridgeError, SIGN_IN_ENDED_MESSAGE, SignInEndedError, UserError } from '../core/errors';
+import {
+  BridgeError,
+  browserError,
+  SIGN_IN_ENDED_MESSAGE,
+  SignInEndedError,
+  UserError,
+} from '../core/errors';
 import type { EventBus } from '../core/events';
 import { t } from '../core/i18n';
 import { type Logger, truncate } from '../core/logger';
@@ -134,7 +140,7 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
       return await fn(deps.browser.get());
     } catch (err) {
       if (err instanceof BridgeError) throw err;
-      throw new BridgeError('browser_error', truncate(errorMessage(err), 500));
+      throw browserError(err);
     }
   }
 
@@ -804,6 +810,11 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
     'browser.tabs': async (params, ctx) => ({
       tabs: await browserCall((b) => b.tabs(ctx.procedureId, params.action, params.index)),
     }),
+    'browser.dialog': async (_params, ctx) => ({
+      dialog: await browserCall((b) => b.dialog(ctx.procedureId)),
+    }),
+    'browser.answerDialog': async (params, ctx) =>
+      observe(ctx.procedureId, (b) => b.answerDialog(ctx.procedureId, params.accept, params.text)),
     'browser.screenshot': async (params, ctx) => {
       const shot = await browserCall((b) =>
         b.screenshot(ctx.procedureId, {

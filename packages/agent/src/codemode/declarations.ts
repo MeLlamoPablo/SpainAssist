@@ -212,8 +212,8 @@ interface Browser {
    *  procedure: before you have one, read public pages with api.fetchUrl. */
   currentPage(options?: { procedureId?: string }): Promise<Page>;
 }
-interface ActionResult { url: string; title: string; downloads: { downloadId: string; name: string; mimeType: string }[]; signatures: { status: string; origin: string }[]; dialogs: string[]; notes: string[]; pageErrors: string[] }
-interface Snapshot extends ActionResult { snapshot: string /* aria tree with refs [ref=e12] */; tabs: { index: number; url: string; title: string; active: boolean }[] }
+interface ActionResult { url: string; title: string; downloads: { downloadId: string; name: string; mimeType: string }[]; signatures: { status: string; origin: string }[]; notes: string[]; pageErrors: string[] }
+interface Snapshot extends ActionResult { snapshot: string /* aria tree with refs [ref=e12] */; tabs: { index: number; url: string; title: string; active: boolean; dialog?: true }[] }
 interface Locator {
   locator(selector: string): Locator; getByRole(role: string, o?: { name?: string | RegExp; exact?: boolean }): Locator;
   getByText(t: string, o?: { exact?: boolean }): Locator; getByLabel(t: string, o?: { exact?: boolean }): Locator;
@@ -230,6 +230,14 @@ interface Locator {
   /** Runs fn(element, arg) in the page (JSON in, JSON out). Refused while a secret the app typed is on the page. */
   evaluate<R>(fn: (el: any, arg: any) => R, arg?: unknown): Promise<R>; evaluateAll<R>(fn: (els: any[], arg: any) => R, arg?: unknown): Promise<R>;
 }
+interface PageDialog {
+  /** The open dialog, or null. */
+  current(): Promise<{ type: "alert" | "confirm" | "prompt"; message: string; defaultValue?: string; tab: number } | null>;
+  /** OK (a prompt's answer in text). Returns what the interrupted action then led to. */
+  accept(text?: string): Promise<ActionResult>;
+  /** Cancel. */
+  dismiss(): Promise<ActionResult>;
+}
 interface Page {
   readonly procedureId: string;
   /** Same locators as Locator, plus ref("e12") for refs of snapshot(). */
@@ -245,7 +253,10 @@ interface Page {
   /** For you to look at (api.output.image), never shown to the user. */
   screenshot(o?: { fullPage?: boolean }): Promise<Image>;
   evaluate<R>(fn: (arg: any) => R, arg?: unknown): Promise<R>;
-  tabs(): Promise<{ index: number; url: string; title: string; active: boolean }[]>; selectTab(i: number): Promise<void>; closeTab(i: number): Promise<void>;
+  tabs(): Promise<{ index: number; url: string; title: string; active: boolean; dialog?: true }[]>; selectTab(i: number): Promise<void>; closeTab(i: number): Promise<void>;
+  /** The page's alerts, confirms and prompts. One stops the page until you answer it: any call that meets it throws
+   *  CodemodeError "page_dialog" with its text, and says whether the call had already happened (then never repeat it). */
+  readonly dialog: PageDialog;
   /** ${REOPEN_HEADED} */
   reopenHeaded(): Promise<Snapshot>;
   /** The app types secrets itself; you never see them. Only on official sites of the procedure. */

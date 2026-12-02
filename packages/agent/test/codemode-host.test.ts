@@ -33,7 +33,6 @@ const OBSERVATION = {
   tabs: [],
   downloads: [{ downloadId: 'd1', name: 'justificante.pdf', mimeType: 'application/pdf' }],
   signatures: [],
-  dialogs: [],
   pageErrors: [],
   notes: [],
 };
@@ -254,7 +253,6 @@ describe('host operations', () => {
       title: OBSERVATION.title,
       downloads: OBSERVATION.downloads,
       signatures: [],
-      dialogs: [],
       notes: [],
       pageErrors: [],
     });
@@ -284,6 +282,25 @@ describe('host operations', () => {
         },
         procedureId: 'p_aaaaaaaaaaaaaaaa',
       },
+    ]);
+  });
+
+  it("read and answer the page's dialog", async () => {
+    const dialog = { type: 'prompt', message: 'Tu nombre', defaultValue: '', tab: 0 };
+    const { run, calls } = ops({
+      'browser.dialog': { dialog },
+      'browser.answerDialog': OBSERVATION,
+    });
+    const procedureId = 'p_aaaaaaaaaaaaaaaa';
+    expect(await run('browser.dialog', { procedureId })).toEqual(dialog);
+    expect(await run('browser.answerDialog', { procedureId, accept: true, text: 'Ana' })).toEqual(
+      expect.objectContaining({ url: OBSERVATION.url, downloads: OBSERVATION.downloads }),
+    );
+    await run('browser.answerDialog', { procedureId, accept: false });
+    expect(calls.map((c) => [c.method, c.params])).toEqual([
+      ['browser.dialog', {}],
+      ['browser.answerDialog', { accept: true, text: 'Ana' }],
+      ['browser.answerDialog', { accept: false }],
     ]);
   });
 

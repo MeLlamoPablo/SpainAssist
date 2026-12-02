@@ -101,7 +101,7 @@ const NOT_OFFERED: Record<Kind, Record<string, string[]>> = {
       'uncheck',
       'waitForSelector',
     ],
-    'A run is a script, not a listener: every action returns the dialogs, downloads and page errors it caused.':
+    'A run is a script, not a listener: every action returns the downloads and page errors it caused, and throws page_dialog when the page opens a dialog (page.dialog answers it).':
       [
         'addListener',
         'addLocatorHandler',
@@ -172,7 +172,8 @@ const OURS_ONLY: Record<Kind, Record<string, string>> = {
 /** Members that both have, but that do not behave as in Playwright. */
 const BEHAVES_DIFFERENTLY: Record<Kind, Record<string, string>> = {
   Locator: {
-    click: 'Returns what the action led to (url, downloads, dialogs, notes), as every action does.',
+    click:
+      'Returns what the action led to (url, downloads, notes), as every action does; throws page_dialog when it opens a dialog.',
     dblclick: 'Returns what the action led to.',
     press: 'Returns what the action led to.',
     check: 'Returns what the action led to.',

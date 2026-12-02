@@ -151,8 +151,14 @@ How `gestionPeticiones.js` uses it on the request page:
 - `successCallback(b64)` sets `document.forms[0].PKCS10.value = b64`, shows a spinner and submits
   the form to `guardarpresolicitud.do`. **This is the only place the request reaches FNMT.**
 - `errorCallback(type, msg)` renames the `PKCS10` field and shows `alert()` for `ERR-` messages.
-  A shim must report errors through `ko` and keep `alert()` out of the agent's way; see
+  A shim must report errors through `ko`, so that the page's alert carries FNMT's own text; see
   [browser.md](browser.md) on dialogs.
+- Before all of this, `validarCondiciones()` (`solicitud.js`) refuses to send unless the user
+  opened the "condiciones de expedición del certificado" link in this page load
+  (`validarLecturaCondiciones` = "1", the link's `onclick="leerCondiciones()"`): ticking the box
+  is not enough. It says so in `alert("Debe leer las condiciones de expedición del certificado.")`
+  and stops: no `requestCert`, no key, nothing sent. Seen on 2026-11-24, when an agent ticked the
+  box, clicked "Enviar petición" and believed the request had gone.
 - Older paths are still in the page: a hidden `<keygen name="tryKeygen">` (SPKAC), the IE
   `X509Enrollment` ActiveX path (RSA 2048 PKCS#10), and Safari-specific branches. None of them
   matters in Chromium.

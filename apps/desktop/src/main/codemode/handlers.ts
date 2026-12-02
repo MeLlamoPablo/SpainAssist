@@ -2,9 +2,7 @@ import { createHash } from 'node:crypto';
 import { ASSISTANT_AGENT_ID, type Procedure, type ProcedureListItem } from '@sa/shared';
 import type { BridgeContext, CodemodeHandlers } from '../bridge/server';
 import type { BrowserHolder } from '../browser/holder';
-import { BridgeError } from '../core/errors';
-import { truncate } from '../core/logger';
-import { errorMessage } from '../core/util';
+import { BridgeError, browserError } from '../core/errors';
 import type { ProcedureService } from '../procedures/service';
 import type { CodemodeAgents } from './agents';
 import type { CodemodeCoordinator } from './coordinator';
@@ -60,7 +58,7 @@ export function createCodemodeHandlers(deps: CodemodeHandlerDeps): CodemodeHandl
       return await fn();
     } catch (err) {
       if (err instanceof BridgeError) throw err;
-      throw new BridgeError('browser_error', truncate(errorMessage(err), 500));
+      throw browserError(err);
     }
   }
 

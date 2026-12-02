@@ -116,12 +116,10 @@ describe('gsede AutoFirma login (XML signBatch)', () => {
     const all = {
       signatures: seen.flatMap((o) => o.signatures),
       pageErrors: seen.flatMap((o) => o.pageErrors),
-      dialogs: seen.flatMap((o) => o.dialogs),
       notes: seen.flatMap((o) => o.notes),
     };
     expect(all.signatures).toEqual([{ status: 'signed', format: 'lote', origin: sede.url }]);
     expect(all.pageErrors).toEqual([]);
-    expect(all.dialogs).toEqual([]);
     expect(all.notes.some((n) => n.includes('uses AutoFirma'))).toBe(true);
     expect(all.notes.some((n) => n.includes('does not implement'))).toBe(false);
   }, 60_000);
@@ -154,14 +152,19 @@ describe('gsede AutoFirma login (XML signBatch)', () => {
         .split('\n')
         .find((l) => l.includes('button "Acceder"'))
         ?.match(/\[ref=([^\]]+)\]/)?.[1];
-      obs = await browser.click('gsede-no', ref!);
-      const signatures = [...obs.signatures];
-      const dialogs = [...obs.dialogs];
-      if (!signatures.length) {
-        obs = await browser.wait('gsede-no', { seconds: 3 });
-        signatures.push(...obs.signatures);
-        dialogs.push(...obs.dialogs);
-      }
+      // clientSigner.js reports AutoFirma errors with alert(), which waits for an answer: it
+      // may stop the page while the click is still observing it.
+      const clicked = await browser.click('gsede-no', ref!).catch((err: unknown) => err);
+      const signatures =
+        clicked instanceof Error ? [] : [...(clicked as BrowserObservation).signatures];
+      await expect
+        .poll(() => browser.dialog('gsede-no'), { timeout: 10_000 })
+        .toMatchObject({
+          type: 'alert',
+          message: expect.stringContaining('Ha ocurrido un error al firmar'),
+        });
+      obs = await browser.answerDialog('gsede-no', true);
+      signatures.push(...obs.signatures);
       expect(signatures).toEqual([
         {
           status: 'rejected',
@@ -170,8 +173,6 @@ describe('gsede AutoFirma login (XML signBatch)', () => {
           message: 'Operacion cancelada por el usuario',
         },
       ]);
-      // clientSigner.js reports AutoFirma errors with alert().
-      expect(dialogs.join(' ')).toContain('Ha ocurrido un error al firmar');
     } finally {
       await browser.closeAll();
     }

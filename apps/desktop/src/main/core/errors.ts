@@ -1,5 +1,6 @@
 import type { BridgeErrorCode, Language } from '@sa/shared';
 import { t } from './i18n';
+import { truncate } from './logger';
 import { errorMessage } from './util';
 
 /** An error whose message is meant for the user (shown by the renderer as-is). */
@@ -139,4 +140,15 @@ export function friendlyVaultError(err: unknown, lang: Language): Error {
     default:
       return err instanceof Error ? err : new Error(errorMessage(err));
   }
+}
+
+/**
+ * A browser failure as the run gets it: `page_dialog` (a dialog stops the page) keeps its code,
+ * and its message room for the dialog's text.
+ */
+export function browserError(err: unknown): BridgeError {
+  const message = errorMessage(err);
+  return (err as { code?: unknown } | null)?.code === 'page_dialog'
+    ? new BridgeError('page_dialog', truncate(message, 1200))
+    : new BridgeError('browser_error', truncate(message, 500));
 }

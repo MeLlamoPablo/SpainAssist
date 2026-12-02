@@ -22,6 +22,7 @@ import {
 } from '@sa/browser';
 import type { ScrubOptions, ScrubResult } from '@sa/pii';
 import {
+  type BrowserDialog,
   type BrowserObservation,
   type BrowserTab,
   type CertificateInfo,
@@ -544,7 +545,6 @@ export class FakeBrowser implements BrowserPort {
       tabs: [],
       downloads: [],
       signatures: [],
-      dialogs: [],
       pageErrors: [],
       notes: [],
     };
@@ -595,6 +595,13 @@ export class FakeBrowser implements BrowserPort {
   ): Promise<BrowserTab[]> {
     this.calls.push({ method: 'tabs', procedureId, args: [action, index] });
     return [{ index: 0, url: this.url, title: 'Página de prueba', active: true }];
+  }
+  async dialog(procedureId: string): Promise<BrowserDialog | null> {
+    this.calls.push({ method: 'dialog', procedureId, args: [] });
+    return null;
+  }
+  async answerDialog(procedureId: string, accept: boolean, text?: string) {
+    return this.record('answerDialog', procedureId, accept, text);
   }
   async screenshot(procedureId: string, opts?: { fullPage?: boolean; target?: string }) {
     this.calls.push({ method: 'screenshot', procedureId, args: [opts] });

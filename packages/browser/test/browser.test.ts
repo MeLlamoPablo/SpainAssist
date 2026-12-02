@@ -428,22 +428,60 @@ describe('tabs, dialogs, downloads', () => {
     expect(obs.url).toBe(`${a.origin}/popup`);
   });
 
-  it('accepts alerts, confirms and beforeunload, dismisses prompts, and reports them', async () => {
+  it('fails the action that opens an alert, and every call after it until it is answered', async () => {
     let obs = await t.service.open('dlg', `${a.origin}/dialogs`);
-    obs = await t.service.click('dlg', refOf(obs.snapshot, 'button "Alerta"'));
-    expect(obs.dialogs).toEqual(['alert "Guardado correctamente" → accepted']);
-    obs = await t.service.click('dlg', refOf(obs.snapshot, 'button "Confirmar"'));
-    expect(obs.dialogs).toEqual(['confirm "¿Seguro?" → accepted']);
-    expect(obs.snapshot).toContain('confirmado');
-    obs = await t.service.click('dlg', refOf(obs.snapshot, 'button "Preguntar"'));
-    expect(obs.dialogs).toEqual(['prompt "Tu nombre" → dismissed']);
-    expect(obs.snapshot).toContain('prompt: null');
+    const failed = await t.service
+      .click('dlg', refOf(obs.snapshot, 'button "Alerta"'))
+      .catch((e: Error) => e);
+    expect(failed).toMatchObject({ code: 'page_dialog' });
+    expect(String(failed)).toContain('The click was done');
+    expect(String(failed)).toContain('"Guardado correctamente"');
+    expect(String(failed)).toContain("don't repeat the click");
 
-    obs = await t.service.open('dlg', `${a.origin}/leave`);
-    obs = await t.service.type('dlg', refOf(obs.snapshot, 'textbox "Notas"'), 'algo');
-    obs = await t.service.click('dlg', refOf(obs.snapshot, 'link "Salir"'));
+    // Every call on the stopped page fails at once: nothing was done.
+    const blocked = await t.service.snapshot('dlg').catch((e: Error) => e);
+    expect(blocked).toMatchObject({ code: 'page_dialog' });
+    expect(String(blocked)).toContain('nothing was done');
+    // Tabs still answer, and say which one waits.
+    expect(await t.service.tabs('dlg', 'list')).toEqual([
+      expect.objectContaining({ active: true, dialog: true }),
+    ]);
+    expect(await t.service.dialog('dlg')).toEqual({
+      type: 'alert',
+      message: 'Guardado correctamente',
+      tab: 0,
+    });
+
+    obs = await t.service.answerDialog('dlg', true);
+    expect(obs.url).toBe(`${a.origin}/dialogs`);
+    expect(await t.service.dialog('dlg')).toBeNull();
+    await expect(t.service.answerDialog('dlg', true)).rejects.toMatchObject({ code: 'bad_input' });
+    obs = await t.service.snapshot('dlg');
+    expect(obs.tabs[0]?.dialog).toBeUndefined();
+  });
+
+  it('gives a confirm the answer the agent chooses, and a prompt its text', async () => {
+    let obs = await t.service.open('ask', `${a.origin}/dialogs`);
+    const answer = async (button: string, accept: boolean, text?: string) => {
+      const failed = await t.service
+        .click('ask', refOf(obs.snapshot, `button "${button}"`))
+        .catch((e: Error) => e);
+      expect(failed).toMatchObject({ code: 'page_dialog' });
+      obs = await t.service.answerDialog('ask', accept, text);
+    };
+    await answer('Confirmar', false);
+    expect(obs.snapshot).toContain('cancelado');
+    await answer('Confirmar', true);
+    expect(obs.snapshot).toContain('confirmado');
+    await answer('Preguntar', true, 'Ana');
+    expect(obs.snapshot).toContain('prompt: Ana');
+  });
+
+  it('accepts "Leave this page?" by itself', async () => {
+    let obs = await t.service.open('leave', `${a.origin}/leave`);
+    obs = await t.service.type('leave', refOf(obs.snapshot, 'textbox "Notas"'), 'algo');
+    obs = await t.service.click('leave', refOf(obs.snapshot, 'link "Salir"'));
     expect(obs.url).toBe(`${a.origin}/popup`);
-    expect(obs.dialogs).toContain('"Leave this page?" → accepted');
   });
 
   it('hands downloads to onDownload, deletes the staged file and reports them once', async () => {
@@ -512,9 +550,14 @@ describe('secrets and refs', () => {
     expect(obs.url).toContain('clave=••••');
 
     // A dialog echoing it.
-    obs = await t.service.open('sec', `${a.origin}/echo-alert?v=${encodeURIComponent(secret)}`);
+    const opened = await t.service
+      .open('sec', `${a.origin}/echo-alert?v=${encodeURIComponent(secret)}`)
+      .catch((e: Error) => e);
+    expect(opened).toMatchObject({ code: 'page_dialog' });
+    expect(String(opened)).toContain('"Tu clave: ••••"');
+    expect(await t.service.dialog('sec')).toMatchObject({ message: 'Tu clave: ••••' });
+    obs = await t.service.answerDialog('sec', true);
     all.push(obs);
-    expect(obs.dialogs).toEqual(['alert "Tu clave: ••••" → accepted']);
 
     // A password the user typed (or the page prefilled) is never shown either.
     obs = await t.service.open('sec', `${a.origin}/prefilled`);

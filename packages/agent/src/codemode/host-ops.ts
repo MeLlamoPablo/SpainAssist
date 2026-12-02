@@ -89,7 +89,6 @@ function actionResult(o: BrowserObservation) {
     title: o.title,
     downloads: o.downloads,
     signatures: o.signatures,
-    dialogs: o.dialogs,
     notes: o.notes,
     pageErrors: o.pageErrors,
   };
@@ -351,6 +350,19 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
         );
         return action === 'list' ? result.tabs : undefined;
       }
+      case 'dialog':
+        return (await bridge.call('browser.dialog', {}, opts)).dialog;
+      case 'answerDialog':
+        return observe(
+          bridge.call(
+            'browser.answerDialog',
+            {
+              accept: a.accept === true,
+              ...(typeof a.text === 'string' ? { text: str(a.text, 'text', 2000) } : {}),
+            },
+            opts,
+          ),
+        );
       case 'close':
         return bridge.call('browser.close', {}, opts);
       case 'reopenHeaded':

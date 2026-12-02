@@ -133,6 +133,44 @@ describe('codemode runtime', () => {
     expect(outcome.error).not.toMatch(/kernel\.js|module\.js:3/);
   });
 
+  it("answers the page's dialog that stopped a click, without repeating the click", async () => {
+    const { done, calls } = startRun(
+      `
+      export async function main(api) {
+        const page = await api.browser.currentPage();
+        try {
+          await page.getByRole('button', { name: 'Enviar' }).click();
+        } catch (e) {
+          if (e.code !== 'page_dialog') throw e;
+          const open = await page.dialog.current();
+          await page.dialog.accept();
+          return { code: e.code, open };
+        }
+      }
+    `,
+      {
+        procedures: ['p_1'],
+        call: async (op) => {
+          if (op === 'browser.click')
+            throw new HostOpError('page_dialog', 'The click was done, and then…', 'applied', false);
+          if (op === 'browser.dialog')
+            return { type: 'alert', message: 'Debe leer las condiciones', tab: 0 };
+          return {};
+        },
+      },
+    );
+    const outcome = await done;
+    expect(outcome.status === 'succeeded' && JSON.parse(outcome.value ?? '')).toEqual({
+      code: 'page_dialog',
+      open: { type: 'alert', message: 'Debe leer las condiciones', tab: 0 },
+    });
+    expect(calls.map((c) => [c.op, c.args])).toEqual([
+      ['browser.click', expect.anything()],
+      ['browser.dialog', { procedureId: 'p_1' }],
+      ['browser.answerDialog', { procedureId: 'p_1', accept: true }],
+    ]);
+  });
+
   it('signs a document only with the credential the module names', async () => {
     const { done, calls } = startRun(`
       export async function main(api) {

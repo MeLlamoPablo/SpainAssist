@@ -697,8 +697,17 @@ export const KERNEL = String.raw`
     toJSON() { return { locator: this._chain }; }
   }
 
+  /** page.dialog: the page's alerts, confirms and prompts, which wait for an answer. */
+  class PageDialog {
+    constructor(page) { this._page = page; return strict(this, 'page.dialog'); }
+    current() { return this._page._op('dialog'); }
+    accept(text) { return this._page._op('answerDialog', text === undefined ? { accept: true } : { accept: true, text: String(text) }); }
+    dismiss() { return this._page._op('answerDialog', { accept: false }); }
+    toJSON() { return { dialog: this._page.procedureId }; }
+  }
+
   class Page {
-    constructor(procedureId) { this.procedureId = procedureId; return strict(this, 'page'); }
+    constructor(procedureId) { this.procedureId = procedureId; this.dialog = new PageDialog(this); return strict(this, 'page'); }
     _op(op, args) { return call('browser.' + op, Object.assign({ procedureId: this.procedureId }, args || {})); }
     _loc(step) { return new Locator(this, [ser(step)]); }
     locator(selector, options) { return this._loc(['locator', selector, options || null]); }

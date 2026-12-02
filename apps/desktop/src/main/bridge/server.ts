@@ -87,6 +87,7 @@ const STATUS: Record<BridgeErrorCode, number> = {
   user_rejected: 409,
   internal: 500,
   browser_error: 502,
+  page_dialog: 409,
   unavailable: 503,
   conflict: 409,
 };

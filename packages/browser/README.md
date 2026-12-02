@@ -18,8 +18,11 @@ See `src/types.ts` for the complete API and options.
 
 ## Observations and actions
 
-- Observations include tabs, downloads, dialogs, page script errors, signatures, AutoFirma, FNMT
+- Observations include tabs, downloads, page script errors, signatures, AutoFirma, FNMT
   and certificate/CAPTCHA hints, and budgeted accessibility snapshots.
+- JS dialogs (alert, confirm, prompt) stay open until the agent answers them (`answerDialog`):
+  a call that meets one fails with `page_dialog` and its text, and says whether the call had
+  already happened. "Leave this page?" is accepted at once.
 - Actions settle with a bounded network heuristic; stale refs require a fresh snapshot. Popups
   become the active page automatically.
 - A page whose only form has nothing to fill is taken for one that submits itself (the hops of a

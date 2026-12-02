@@ -20,6 +20,11 @@ export type BrowserErrorCode =
   | 'certificate'
   /** The element did not match what the caller required (e.g. not a password field). */
   | 'expectation_failed'
+  /**
+   * A JS dialog (alert, confirm, prompt) stops the page: it opened during the call (which
+   * happened), or was open before (and nothing was done). The agent answers it.
+   */
+  | 'page_dialog'
   /** The service was shut down. */
   | 'closed'
   /** The browser keeps closing by itself right after launch, so the service stopped relaunching it. */

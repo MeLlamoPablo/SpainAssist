@@ -358,6 +358,15 @@ await page.getByLabel('Adjuntar documento').setInputFiles({ name: 'dni.pdf', mim
 - `page.on('dialog', d => …)` gives `d.type()` (`alert | confirm | prompt | beforeunload`), `d.message()`, `d.accept(promptText?)` and `d.dismiss()`.
 - **With no listener, every dialog is auto-dismissed**, which is risky for "¿Desea continuar?" confirms. Always register a handler that routes the dialog to the agent or the user.
 - New in 1.63: the `dialogclosed` event.
+- **What we do (2026-12):** the service keeps alerts, confirms and prompts open and the agent answers
+  them (`page.dialog.accept(text?)` / `dismiss()`). While one is open, Playwright's actions on the page
+  never end (a click, `count()` and `screenshot()` hang `[lab]`; `title()` and `storageState()` still
+  answer), so every call races the `dialog` event and fails with `page_dialog` and the dialog's text,
+  saying whether the call had already happened. Calls on a page with an open dialog fail at once;
+  `tabs()` still works. "Leave this page?" is accepted at once (our own navigation raises it, and
+  Chromium hides the page's text). Before, every dialog was accepted and its text went into the
+  action's result, where the agent could drop it: an FNMT request then failed without anyone knowing
+  why (fnmt.md §2.1).
 
 **storageState** `[lab][docs]`:
 - `context.storageState(options?: { path?: string; indexedDB?: boolean; opfs?: boolean; credentials?: boolean })` returns `{ cookies, origins:[{origin, localStorage}] }`.

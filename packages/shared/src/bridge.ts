@@ -47,8 +47,21 @@ export const BrowserTab = z.object({
   url: z.string(),
   title: z.string(),
   active: z.boolean(),
+  /** A dialog (alert, confirm, prompt) stops this tab until the agent answers it. */
+  dialog: z.boolean().optional(),
 });
 export type BrowserTab = z.infer<typeof BrowserTab>;
+
+/** A JS dialog that stops a page until the agent answers it (`browser.answerDialog`). */
+export const BrowserDialog = z.object({
+  type: z.enum(['alert', 'confirm', 'prompt']),
+  message: z.string(),
+  /** A prompt's prefilled answer. */
+  defaultValue: z.string().optional(),
+  /** The tab it stops. */
+  tab: z.number().int(),
+});
+export type BrowserDialog = z.infer<typeof BrowserDialog>;
 
 /** What the agent "sees" after every browser action. */
 export const BrowserObservation = z.object({
@@ -80,8 +93,6 @@ export const BrowserObservation = z.object({
       }),
     )
     .default([]),
-  /** JS dialogs (alert/confirm) that appeared and how they were handled. */
-  dialogs: z.array(z.string()).default([]),
   /**
    * Uncaught exceptions and unhandled promise rejections of the page's own scripts since the
    * last observation, e.g. `TypeError: x is not a function (/js/login.js:12)`.
@@ -309,6 +320,13 @@ export const BridgeParams = {
   'browser.tabs': z.object({
     action: z.enum(['list', 'select', 'close']),
     index: z.number().int().min(0).optional(),
+  }),
+  /** The open dialog that stops the page, if any. */
+  'browser.dialog': z.object({}),
+  /** Accepts (with a prompt's `text`) or dismisses the open dialog. */
+  'browser.answerDialog': z.object({
+    accept: z.boolean(),
+    text: z.string().max(2000).optional(),
   }),
   /** The page, or with `target` one element of it. */
   'browser.screenshot': z.object({
@@ -571,6 +589,8 @@ export interface BridgeResults {
   'browser.wait': BrowserObservation;
   'browser.back': BrowserObservation;
   'browser.tabs': { tabs: BrowserTab[] };
+  'browser.dialog': { dialog: BrowserDialog | null };
+  'browser.answerDialog': BrowserObservation;
   'browser.screenshot': { mimeType: 'image/jpeg' | 'image/png'; dataBase64: string };
   'browser.upload': BrowserObservation;
   'browser.useCertificate': {
@@ -676,6 +696,7 @@ export const BridgeErrorCode = z.enum([
   'user_rejected', // the user declined a confirmation / credential use
   'policy_denied', // e.g. credential not allowed on this domain
   'browser_error',
+  'page_dialog', // a JS dialog stops the page: the agent answers it (browser.answerDialog)
   'unavailable', // e.g. feedback server unreachable
   'conflict', // codemode: a procedure changed since it was read, a page is locked, a run is live elsewhere
   'internal',

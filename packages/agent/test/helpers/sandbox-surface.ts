@@ -94,7 +94,6 @@ const ANSWER = {
   tabs: [],
   downloads: [],
   signatures: [],
-  dialogs: [],
   pageErrors: [],
   notes: [],
   value: 1,
