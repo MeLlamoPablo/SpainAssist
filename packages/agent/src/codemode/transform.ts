@@ -21,8 +21,14 @@ export function transformModule(source: string): string {
   return code;
 }
 
-/** Syntax errors in plain words with the line, for the model. */
-export function transformError(error: unknown): string {
+/** Syntax errors in plain words with the line and the source around the position, for the model. */
+export function transformError(error: unknown, source: string): string {
   const message = error instanceof Error ? error.message : String(error);
-  return `SyntaxError: ${message.replace(/^Error: /, '')}`;
+  const plain = `SyntaxError: ${message.replace(/^Error: /, '')}`;
+  const pos = (error as { pos?: unknown } | null)?.pos;
+  if (typeof pos !== 'number') return plain;
+  if (pos >= source.trimEnd().length) return `${plain}, at the end of the module.`;
+  const before = source.slice(Math.max(0, pos - 30), pos).replace(/\s+/g, ' ');
+  const after = source.slice(pos, pos + 30).replace(/\s+/g, ' ');
+  return `${plain}, at the ▶ in: ${before}▶${after}`;
 }

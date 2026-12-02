@@ -163,7 +163,11 @@ export class CodeRun {
     try {
       code = transformModule(this.options.source);
     } catch (error) {
-      this.finish({ status: 'failed', error: transformError(error), code: 'syntax' });
+      this.finish({
+        status: 'failed',
+        error: transformError(error, this.options.source),
+        code: 'syntax',
+      });
       return;
     }
     try {

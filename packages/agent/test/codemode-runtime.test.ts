@@ -28,6 +28,16 @@ describe('codemode runtime', () => {
     const outcome = await startRun('export async function main(api) {\n  return (\n}').done;
     expect(outcome).toMatchObject({ status: 'failed', code: 'syntax' });
     if (outcome.status === 'failed') expect(outcome.error).toMatch(/SyntaxError/);
+    const extra = await startRun(
+      'export async function main(api) {\n  const a = [1, 2]];\n  return a;\n}',
+    ).done;
+    expect(extra.status === 'failed' && extra.error).toBe(
+      'SyntaxError: Unexpected token, expected ";" (2:19), at the ▶ in: main(api) { const a = [1, 2]▶]; return a; }',
+    );
+    const open = await startRun('export async function main(api) {\n  return 1;\n').done;
+    expect(open.status === 'failed' && open.error).toBe(
+      'SyntaxError: Unexpected token (3:1), at the end of the module.',
+    );
   });
 
   it('accepts TypeScript syntax and strips it: models copy `main(api: Api)` from the declarations', async () => {
