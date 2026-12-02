@@ -107,6 +107,32 @@ describe('codemode runtime', () => {
       });
   });
 
+  it('points a failed host call at the line of the module that made it, even after a wait', async () => {
+    let clicks = 0;
+    const outcome = await startRun(
+      [
+        'export async function main(api) {',
+        '  const page = await api.browser.currentPage();',
+        "  await page.getByRole('button', { name: 'Uno' }).click();",
+        "  await page.getByRole('button', { name: 'Dos' }).click();",
+        '}',
+      ].join('\n'),
+      {
+        procedures: ['p_1'],
+        call: async (op) => {
+          if (op !== 'browser.click' || ++clicks < 2) return {};
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          throw new HostOpError('browser_error', 'matches 2 elements', 'not_started', false);
+        },
+      },
+    ).done;
+    assert(outcome.status === 'failed', 'the second click fails the run');
+    expect(outcome.error).toMatch(
+      /^CodemodeError \[browser_error in browser.click\]: matches 2 elements\n\s*at main \(module\.js:4:/,
+    );
+    expect(outcome.error).not.toMatch(/kernel\.js|module\.js:3/);
+  });
+
   it('signs a document only with the credential the module names', async () => {
     const { done, calls } = startRun(`
       export async function main(api) {

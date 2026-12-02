@@ -153,6 +153,8 @@ The full declaration is generated for agents (`declarations.ts`, 17 k characters
 - No `api.agents`: only the coordinator starts agents, with its own tools.
 
 Errors are `CodemodeError { code, message, op, effect: "not_started" | "applied" | "unknown" }`.
+The error of a failed call has the stack of the call, however long it waited: the model reads
+the module's line of the call that failed (`module.js:4`), not only the first line of the error.
 
 **Research before documents.** `api.documents.create` throws (`bad_request`, "Research first…")
 until the model has read `api.search` results in an earlier run: one whose report reached the

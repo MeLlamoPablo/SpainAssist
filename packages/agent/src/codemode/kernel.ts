@@ -106,9 +106,11 @@ export const KERNEL = String.raw`
 
   function call(op, args) {
     var json = args === undefined ? '{}' : toJson(args, op + ' arguments');
+    // Where the module called: a failure that arrives later is thrown from there.
+    var origin = new Error('').stack;
     return host.call(op, json).then(
       function (text) { return text === '' || text === undefined ? undefined : JSON.parse(text); },
-      function (error) { throw fromHostError(error, op); }
+      function (error) { var failure = fromHostError(error, op); failure.stack = origin; throw failure; }
     );
   }
 
