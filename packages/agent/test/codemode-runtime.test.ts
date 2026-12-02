@@ -1025,7 +1025,7 @@ describe('codemode runtime', () => {
       `export async function main(api) {
         const page = await api.browser.currentPage();
         const errors = [];
-        for (const f of [() => api.setContext({}), () => page.evaluateAll(() => 1), () => page.getByText('x').frobnicate()]) {
+        for (const f of [() => api.setContext({}), () => page.evaluateAll(() => 1), () => page.getByText('x').frobnicate(), () => api.waitForTimeout(500), () => api.procedures.update('p_1', {}), () => setTimeout(() => {}, 500)]) {
           try { f(); } catch (e) { errors.push(e.message); }
         }
         return errors;
@@ -1035,10 +1035,19 @@ describe('codemode runtime', () => {
     expect(outcome.status).toBe('succeeded');
     const errors: string[] = outcome.status === 'succeeded' ? JSON.parse(outcome.value ?? '') : [];
     expect(errors[0]).toMatch(/^api\.setContext does not exist\. api has: .*procedures/);
-    expect(errors[1]).toMatch(/^page\.evaluateAll does not exist\. page has: .*evaluate/);
+    expect(errors[1]).toMatch(
+      /^page\.evaluateAll does not exist; locator\.evaluateAll does\. page has: .*evaluate/,
+    );
     expect(errors[2]).toMatch(
       /^locator\.frobnicate does not exist\. locator has: .*pressSequentially/,
     );
+    expect(errors[3]).toMatch(
+      /^api\.waitForTimeout does not exist; page\.waitForTimeout does\. api has: /,
+    );
+    expect(errors[4]).toMatch(
+      /^api\.procedures\.update does not exist\. api\.procedures has: .*getOrCreate/,
+    );
+    expect(errors[5]).toBe('setTimeout is not available: use await page.waitForTimeout(ms).');
   });
 
   it('has URL and URLSearchParams, and api.memo for api.state.memo', async () => {

@@ -588,7 +588,9 @@ export const KERNEL = String.raw`
             if (n !== 'constructor' && n.charAt(0) !== '_' && names.indexOf(n) === -1) names.push(n);
           });
         }
-        throw new TypeError(what + '.' + key + ' does not exist. ' + what + ' has: ' + names.join(', ') + '.');
+        // The member's real home, when a page or a locator has it: api.waitForTimeout is page's.
+        var home = [['page', Page.prototype], ['locator', Locator.prototype]].filter(function (h) { return h[0] !== what && key in h[1]; })[0];
+        throw new TypeError(what + '.' + key + ' does not exist' + (home ? '; ' + home[0] + '.' + key + ' does' : '') + '. ' + what + ' has: ' + names.join(', ') + '.');
       },
     });
   }
@@ -885,6 +887,9 @@ export const KERNEL = String.raw`
   Object.defineProperty(api, 'memo', { enumerable: false, value: function (key, fn) { return state.memo(key, fn); } });
   unavailable('agents', 'agents start no other agents.');
   Object.freeze(api.state); Object.freeze(api.ui);
+  ['procedures', 'ui', 'vault', 'documents', 'user'].forEach(function (k) { api[k] = strict(api[k], 'api.' + k); });
+  // Habit of browsers: QuickJS has no timers, and "setTimeout is not defined" names no way out.
+  g.setTimeout = g.setInterval = function () { throw new TypeError('setTimeout is not available: use await page.waitForTimeout(ms).'); };
 
   // ------------------------------------------------------------------------------------------
   // Modules and entry points for the host
