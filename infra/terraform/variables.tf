@@ -347,7 +347,7 @@ variable "relay_server_env" {
 variable "litellm_image" {
   description = "LiteLLM proxy image (the -database flavour bundles Prisma for Postgres), pinned by digest: LiteLLM's v1.107.0 images were compromised on 2026-10-21, so a tag alone is not trusted."
   type        = string
-  default     = "ghcr.io/berriai/litellm-database:v1.106.2@sha256:35f2cec3a14bb297e08bfab56c1fc377432bc4071aaf71978fdff043a5d91e79"
+  default     = "ghcr.io/berriai/litellm-database:v1.108.17@sha256:67630c490922d9f603d7acbc3591f4f0f53bd765cfb55a2e845f56c74ed5ba5d"
 }
 
 variable "litellm_master_key" {
