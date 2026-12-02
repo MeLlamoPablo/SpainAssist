@@ -50,7 +50,9 @@ describe('certificate blocks', () => {
   it('give the reason of a refused request once, and none inside a block', () => {
     const { b } = blocks();
     b.refuse('p_1');
-    expect(b.refusal('p_1')).toMatch(/AutoFirma\) outside page.withCertificate/);
+    expect(b.refusal('p_1')).toBe(
+      "The page asked to sign or log in with the user's certificate (AutoFirma) outside page.withCertificate, and the app refused it. The page may have closed the dialog that held the button: inside page.withCertificate({ credentialId }, async () => { … }), do again the clicks that lead to the signature, from the button that opened the dialog.",
+    );
     expect(b.refusal('p_1')).toBeUndefined();
     expect(b.refusal('p_1', ['w2.seg-social.es'])).toMatch(/origins: \["https:\/\/w2/);
     b.open('p_1', 'c_1', false);

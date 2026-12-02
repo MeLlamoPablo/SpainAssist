@@ -101,7 +101,7 @@ export class CertificateBlocks {
       return `${hosts.join(', ')} asked for the user's certificate outside page.withCertificate, and none was presented. Click the button that opened it again inside page.withCertificate({ credentialId, origins: [${origins}] }, async () => { … }).`;
     }
     if (afirma)
-      return "The page asked to sign or log in with the user's certificate (AutoFirma) outside page.withCertificate, and the app refused it. Click the same button again inside page.withCertificate({ credentialId }, async () => { … }).";
+      return "The page asked to sign or log in with the user's certificate (AutoFirma) outside page.withCertificate, and the app refused it. The page may have closed the dialog that held the button: inside page.withCertificate({ credentialId }, async () => { … }), do again the clicks that lead to the signature, from the button that opened the dialog.";
     return undefined;
   }
 
