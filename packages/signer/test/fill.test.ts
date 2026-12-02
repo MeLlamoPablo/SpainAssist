@@ -147,6 +147,9 @@ describe('fillPdf', () => {
   it('puts text with nothing under it centred on the point', async () => {
     const out = await fillPdf(await sampleForm(), [{ ...at(1, 300, 200), text: 'Madrid' }]);
     expect(out.placements[0]?.target).toBe('point');
+    expect(out.warnings).toEqual([
+      'Value 1 ("Madrid"): no field, box or line at this point; written there, likely off.',
+    ]);
     const text = find(await textOf(out.pdf, 1), 'Madrid');
     expect(text.x + text.width / 2).toBeCloseTo(300, 0);
   });
@@ -165,6 +168,17 @@ describe('fillPdf', () => {
     expect(form.getCheckBox('acepto').isChecked()).toBe(true);
     expect(form.getRadioGroup('sexo').getSelected()).toBe('M');
     expect(form.getDropdown('via').getSelected()).toEqual(['Avenida']);
+  });
+
+  it('says so when two values land in one field: the second replaced the first', async () => {
+    const out = await fillPdf(await sampleForm(), [
+      { ...at(1, 150, 459), text: 'Lucía' },
+      { ...at(1, 180, 459), text: 'Pérez' },
+    ]);
+    expect(out.placements.map((p) => p.field)).toEqual(['nombre', 'nombre']);
+    expect(out.warnings).toEqual([
+      'Value 2 ("Pérez"): landed in the same form field as value 1 and replaced it; point at each value\'s own box.',
+    ]);
   });
 
   it('says so when a value does not suit its field', async () => {

@@ -73,9 +73,11 @@ it('fills a blank into a new document, then that copy again from the blank, in p
   expect(first.body.result).toEqual({
     name: 'EX-15 (rellenado).pdf',
     pages: [1],
-    // A blank page: no field, box or line under the point.
+    // A blank page: no field, box or line under the point, and the agent is told so.
     placements: [{ edit: 0, target: 'point' }],
-    warnings: [],
+    warnings: [
+      'Value 1 ("Primera"): no field, box or line at this point; written there, likely off.',
+    ],
   });
   const copyId = app.vault.listDocuments().find((d) => d.id !== blank.id)?.id ?? '';
   expect(app.vault.getDocument(copyId)).toMatchObject({

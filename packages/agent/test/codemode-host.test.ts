@@ -189,6 +189,26 @@ describe('host operations', () => {
     await expect(
       run('documents.fill', { name: 'Tasas.pdf', values: [{ page: 1, x: 10, y: 10 }] }),
     ).rejects.toMatchObject({ code: 'bad_request', message: 'Value 1: give text or check: true.' });
+    await expect(
+      run('documents.fill', {
+        name: 'Tasas.pdf',
+        values: [
+          { page: 1, x: 10, y: 10, text: 'Ana' },
+          { page: 1, x: 10, y: 40, text: ' ' },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: 'bad_request',
+      message: 'Value 2: its text is empty. Leave out a value that has nothing to write.',
+    });
+    await expect(
+      run('documents.fill', { name: 'Tasas.pdf', values: [{ x: 10, y: 10, text: 'Ana' }] }),
+    ).rejects.toMatchObject({
+      code: 'bad_request',
+      message: expect.stringMatching(
+        /^Value 1: has no page\. Give the page its point is on \(1 to \d\)\.$/,
+      ),
+    });
   });
 
   it('fill nothing for a model that cannot see the pages', async () => {

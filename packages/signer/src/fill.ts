@@ -195,6 +195,9 @@ export async function fillPdf(
   const warnings: string[] = [];
   const placements: FillPlacement[] = [];
   const touched = new Set<number>();
+  /** The value (its index) that each form field holds. */
+  const written = new Map<string, number>();
+  const OFF = 'no field, box or line at this point; written there, likely off.';
   let fieldsNeedUnicode = false;
 
   for (const [i, edit] of edits.entries()) {
@@ -223,6 +226,15 @@ export async function fillPdf(
       placements.push({ edit: i, target: 'field', field: widget.field.getName() });
       const note = setField(widget, edit);
       if (note) warnings.push(`${label}: ${note}`);
+      if (!note?.includes('left as it was')) {
+        const name = widget.field.getName();
+        const earlier = written.get(name);
+        if (earlier !== undefined)
+          warnings.push(
+            `${label}: landed in the same form field as value ${earlier + 1} and replaced it; point at each value's own box.`,
+          );
+        written.set(name, i);
+      }
       if (edit.text && !encodes(helvetica, edit.text)) fieldsNeedUnicode = true;
       continue;
     }
@@ -237,6 +249,7 @@ export async function fillPdf(
       const w = bold.widthOfTextAtSize('X', size);
       draw(page, geo, 'X', bold, size, cx - w / 2, cy + (CAP_HEIGHT * size) / 2);
       placements.push({ edit: i, target: box ? 'box' : 'point' });
+      if (!box) warnings.push(`${label}: ${OFF}`);
       continue;
     }
 
@@ -293,6 +306,7 @@ export async function fillPdf(
       draw(page, geo, line, font, size, x, py + (CAP_HEIGHT * size) / 2 + n * size * 1.2);
     });
     placements.push({ edit: i, target: 'point' });
+    warnings.push(`${label}: ${OFF}`);
   }
 
   if (fieldsNeedUnicode && options.unicodeFont) {

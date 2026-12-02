@@ -498,6 +498,12 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
       const where = `Value ${i + 1}`;
       const page = Number(v.page);
       const size = sizes[page - 1];
+      if (v.page === undefined)
+        throw new HostOpError(
+          'bad_request',
+          `${where}: has no page. Give the page its point is on (1 to ${sizes.length}).`,
+          'not_started',
+        );
       if (!Number.isInteger(page) || !size)
         throw new HostOpError(
           'bad_request',
@@ -521,7 +527,13 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
         );
       const text = typeof v.text === 'string' ? v.text : undefined;
       const check = v.check === true;
-      if (!check && !text?.trim())
+      if (!check && text !== undefined && !text.trim())
+        throw new HostOpError(
+          'bad_request',
+          `${where}: its text is empty. Leave out a value that has nothing to write.`,
+          'not_started',
+        );
+      if (!check && !text)
         throw new HostOpError('bad_request', `${where}: give text or check: true.`, 'not_started');
       return {
         page,
