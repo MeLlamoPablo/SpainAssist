@@ -113,6 +113,10 @@ describe('the fixture', () => {
     // On the form itself: no mock serves the bank, and a question about which bank gets this too.
     expect(fixture().persona).toMatch(/chosen on the 790-012 form itself/);
     expect(fixture().persona).toMatch(/or with which bank or account/);
+    // Asked which fee it is, the user names the line that the required rule wants (trámite 9).
+    expect(fixture().persona).toContain(
+      '"TIE de residencia temporal de familiares de personas con nacionalidad española" (12 €)',
+    );
   });
 });
 
