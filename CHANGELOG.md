@@ -3,6 +3,48 @@
 What changed in each release of Spain Assist, newest first. Built from the commit history
 (`git log vA..vB`); each line names its commits.
 
+## 0.5.4 (2026-12-02)
+
+What changed since 0.5.3.
+
+### App
+
+- **Agents check before they submit or pay.** A procedure's plan can have agents-only steps
+  (a free report, debts, charges, a precondition). The agent follows the plan as its
+  checklist, and the app refuses a submission or a payment while a check before it is not
+  done. (03f12c4e, 26f7ccea)
+- **Agents see a page's dialogs.** A page's alert, confirm or prompt stays open until the
+  agent answers it, so the agent no longer misses a message such as "Debe leer las
+  condiciones". (e11a01eb, f975a4be)
+- **The user's questions wait for the user.** An agent that asks the user something waits for
+  the answer, so the coordinator no longer relays a report next to the question. (30f179f5,
+  cd873f6b)
+- **Agents ask less for saved data.** The agent's first message lists what Mis datos holds
+  (keys, document names, credential kinds), and agents read it before their first form.
+  (31794dc7, 1db00f22)
+- **Vouchers run GPT-6.1 Terra.** (57909b70)
+- **Smaller fixes:**
+  - A click on a saved value in Mis datos copies it. (b2e1193d)
+  - Every form the agent shows has a way out. (fcfe8959)
+  - Refilling a PDF replaces the agent's draft instead of saving a copy. (e231bcdd)
+  - Login pages that submit themselves no longer cost the agent one turn per page.
+    (1b1c8c26)
+  - The app reports an inline PDF also when Chromium's viewer starts late. (6cdcfe35)
+  - Agents get clearer errors from the browser, the vault and their modules. (c2d585e5,
+    465aeba5, 28d12a1a, e40df27e and 18 more)
+
+### Maintenance
+
+- Codemode: modules accept TypeScript syntax; the sandbox has Intl and more of Playwright's
+  locator methods; no api.parallelize. (38c2fe73, 6e9a69dc, d5e5452f, 5ea4b50f)
+- Dependency upgrades: Electron 45.5.0, Node 24.22.3, hono, node-forge, ws and 20 more npm
+  packages; Go 1.27.4; AGP 9.5.2, Ktor 3.6.2, CameraX 1.7.0, Gradle 9.9.2; LiteLLM v1.108.17
+  and Postgres 17.12 for the servers. (0a892be1, 96b93710, 96c72a5f, 93513796, 78ca43e7 and
+  5 more)
+- Eval: a judge model, new fixtures and personas, and suite --repeat and --parallel.
+  (078dc66c, 8656a13c and 40 more)
+- Version 0.5.4 everywhere.
+
 ## 0.5.3 (2026-11-26)
 
 The desktop app goes from 0.5.1 to 0.5.3, to align with the phone app, which already shipped
