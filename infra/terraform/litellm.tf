@@ -116,6 +116,12 @@ locals {
   # Compose containers are named <service>-<uuid>; on the `coolify` network the key server
   # reaches the admin API by that name instead of through the public URL.
   litellm_internal_url = "http://litellm-${coolify_service.litellm.uuid}:4000"
+
+  # LITELLM_DECIDER_PATH in packages/shared/src/services.ts.
+  litellm_passthrough_deny = templatefile("${path.module}/templates/litellm-passthrough-deny.yaml.tftpl", {
+    hosts        = join(" || ", [for host in local.all_hosts.llm : "Host(`${host}`)"])
+    decider_path = "/openrouter/alpha/decisions"
+  })
 }
 
 resource "coolify_service" "litellm" {
@@ -151,4 +157,28 @@ resource "coolify_resource_action" "litellm" {
   }
 
   depends_on = [coolify_envs_bulk.litellm, terraform_data.databases]
+}
+
+# Keys reach the OpenRouter pass-through only at the decider's exact path: a router in Coolify's
+# proxy answers 403 to every other /openrouter path on LiteLLM's hosts (see the template). It
+# lives in the proxy's file provider, not in LiteLLM's compose labels: Coolify adds every
+# middleware of a service's labels to its own routers too, so a deny middleware there refused
+# every request (2026-12-02).
+resource "terraform_data" "litellm_passthrough_deny" {
+  triggers_replace = [hcloud_server.main.id, local.litellm_passthrough_deny]
+
+  connection {
+    type        = "ssh"
+    host        = local.ipv4
+    user        = "root"
+    private_key = var.ssh_private_key
+  }
+
+  # The proxy watches the directory and applies the file without a restart.
+  provisioner "file" {
+    content     = local.litellm_passthrough_deny
+    destination = "/data/coolify/proxy/dynamic/sa-litellm-passthrough-deny.yaml"
+  }
+
+  depends_on = [terraform_data.coolify]
 }

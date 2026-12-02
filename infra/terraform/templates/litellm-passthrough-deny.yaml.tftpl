@@ -1,0 +1,21 @@
+# Written by Terraform (litellm.tf) into Coolify's proxy, which reads every file in this
+# directory. Keys may call LiteLLM's OpenRouter pass-through only at the decider's exact path:
+# LiteLLM checks allowed_routes as prefixes of the raw path, then decodes `%2f` and resolves
+# `..`, so `/openrouter/alpha/decisions%2f..%2f..%2fv1%2fchat%2fcompletions` reached OpenRouter
+# with our key and no spend. Traefik matches the decoded path, and this router outranks
+# Coolify's (`Host && PathPrefix(/)`), so every other /openrouter path gets 403.
+http:
+  routers:
+    sa-llm-passthrough-deny:
+      rule: "(${hosts}) && PathPrefix(`/openrouter`) && !Path(`${decider_path}`)"
+      priority: 1000
+      entryPoints: [https]
+      tls:
+        certResolver: letsencrypt
+      middlewares: [sa-deny-all]
+      service: noop@internal
+  middlewares:
+    sa-deny-all:
+      # Nobody reaches the public proxy from 127.0.0.1: every request gets 403.
+      ipAllowList:
+        sourceRange: ["127.0.0.1/32"]

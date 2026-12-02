@@ -180,14 +180,17 @@ the IP. The relay and the webhook host are on `<domain>` only.
 - **Coolify 4.3.23 quirks.** `POST /services` refuses `connect_to_docker_network`, so LiteLLM's
   compose joins the external `coolify` network itself. Coolify copies the image's
   `HEALTHCHECK` timings into the app settings, so `coolify.tf` repeats them to keep plans clean.
-- **The decider route relies on the proxy normalizing paths.** Keys may call
-  `/openrouter/alpha/decisions` (scan screening). LiteLLM (v1.104, still so in v1.106.2) matches
-  allowed routes as prefixes and its pass-through resolves `..`, so
-  `…/decisions/../../v1/chat/completions` would reach OpenRouter chat on our key with no spend
-  recorded. Coolify's Traefik cleans `..` and `%2e%2e` before LiteLLM sees the path (which
-  LiteLLM then refuses) and rejects encoded slashes; checked on 2026-10-05 with
-  `curl --path-as-is`. Re-check after Traefik or LiteLLM upgrades, or if LiteLLM ever runs behind
-  another proxy.
+- **The decider route relies on the proxy.** Keys may call `/openrouter/alpha/decisions` (scan
+  screening). LiteLLM (still so in v1.108.17) matches allowed routes as prefixes of the raw path,
+  then decodes `%2f` and resolves `..` in its pass-through, so
+  `…/decisions%2f..%2f..%2fv1%2fchat%2fcompletions` reached OpenRouter on our key with no spend
+  recorded (Traefik cleans plain `..` and `%2e%2e`, but passes `%2f` on). A router in Coolify's
+  proxy (`templates/litellm-passthrough-deny.yaml.tftpl`, written to
+  `/data/coolify/proxy/dynamic/` by `litellm.tf`) answers 403 to every `/openrouter` path except
+  the exact decider path; checked on 2026-12-02 with `curl --path-as-is` and a decider-only key.
+  Keep it out of LiteLLM's compose labels: Coolify adds a service's label middlewares to its own
+  routers, so a deny middleware there refused every request. Re-check after Traefik, Coolify or
+  LiteLLM upgrades, or if LiteLLM ever runs behind another proxy.
 - **Prices** come from `templates/litellm_sa_pricing.py` (a LiteLLM callback module written next
   to its config). At start and every 6 hours it loads OpenRouter's public price lists
   (`/api/v1/models`, and `/api/v1/embeddings/models` for the feedback server's embeddings) and

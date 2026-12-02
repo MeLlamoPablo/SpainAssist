@@ -189,7 +189,8 @@ logged at $0, pass-through for virtual keys is Enterprise-only), so the key serv
   route check and reaches OpenRouter's chat API with the proxy's own key and no spend; a body
   without `model` also skips the model check. The public reverse proxy must forward
   `/openrouter/…` only for the exact path `/openrouter/alpha/decisions` (and reject `..`/`%2e`).
-  In production Coolify's Traefik does this (`infra/README.md`, "Why it looks like this").
+  `%2f` works too: LiteLLM decodes it after the route check (v1.108.17). In production a
+  router in Coolify's proxy refuses every other `/openrouter` path (`infra/README.md`).
 - **ChatGPT keys**: the app sends the OpenAI ID token of its "Sign in with ChatGPT" login
   (never the access token). The server verifies it against OpenAI's published JWKS
   (`OPENAI_JWKS_URL`, cached by `jose`): RS256 signature, `iss` = `OPENAI_ISSUER`, `exp` (60 s
