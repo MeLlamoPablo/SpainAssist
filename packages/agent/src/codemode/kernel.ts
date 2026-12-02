@@ -822,7 +822,10 @@ export const KERNEL = String.raw`
     fetch: function (url, init) {
       var i = init || {};
       return call('fetch', { url: String(url), method: i.method, headers: i.headers, body: i.body }).then(function (r) {
+        // Habit of fetch: say how to keep a file instead of "not a function".
+        function binary() { return Promise.reject(new CodemodeError({ code: 'bad_request', message: 'api.fetch reads text and JSON. To keep a file: r = await page.goto(url), then api.documents.saveDownload(r.downloads[0].downloadId, name).' })); }
         return {
+          arrayBuffer: binary, blob: binary, bytes: binary,
           ok: r.status >= 200 && r.status < 300, status: r.status, statusText: r.statusText, url: r.url,
           headers: r.headers, redirected: r.redirected, truncated: r.truncated,
           text: function () { return Promise.resolve(r.text); },

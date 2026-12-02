@@ -732,6 +732,19 @@ describe('codemode runtime', () => {
     expect(peak).toBe(10);
   });
 
+  it('says how to keep a file when a module reads a fetched response as binary', async () => {
+    const outcome = await startRun(
+      `export async function main(api) {
+        const r = await api.fetch('https://sede.example.gob.es/modelo.pdf');
+        return (await r.arrayBuffer()).byteLength;
+      }`,
+      { call: async () => ({ status: 200, text: '%PDF-1.7' }) },
+    ).done;
+    expect(outcome.status === 'failed' && outcome.error).toContain(
+      'api.fetch reads text and JSON. To keep a file: r = await page.goto(url), then api.documents.saveDownload(r.downloads[0].downloadId, name).',
+    );
+  });
+
   it('never guesses a locator from a label given where a ref goes', async () => {
     const started = startRun(
       `export async function main(api) {

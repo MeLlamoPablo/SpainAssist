@@ -300,7 +300,7 @@ function apiInterface(o: DeclarationOptions, l: ByLanguage): string {
   lines.push(
     '  /** A public web page or PDF as markdown (no login). */',
     '  fetchUrl(url: string, o?: { maxChars?: number; offset?: number }): Promise<FetchedPage>;',
-    '  /** HTTP to public hosts (JSON APIs, open data). No cookies of the browser. */',
+    '  /** HTTP to public hosts (JSON APIs, open data): text and JSON. No cookies of the browser. To keep a file: page.goto(url), then saveDownload. */',
     '  fetch(url: string, init?: { method?: string; headers?: Record<string,string>; body?: string }): Promise<FetchResponse>;',
     '  /** Spanish consolidated legislation (BOE). */',
     '  boe: { search(query: string | { query: string }): Promise<string> };',
