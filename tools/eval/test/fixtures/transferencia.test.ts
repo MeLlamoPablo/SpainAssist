@@ -353,6 +353,31 @@ describe('saved-data-not-asked', () => {
   });
 });
 
+describe('documents-asked-once', () => {
+  const rule = () => ruleOf('transferencia-sin-datos', 'documents-asked-once');
+  const papers = (itemId: string) =>
+    promptShown({ itemId, fields: [{ key: 'c', type: 'document', label: 'Contrato' }] });
+  const answer = (itemId: string) =>
+    ({ type: 'prompt_answered', itemId, by: 'structured' }) as const;
+
+  it('loses its credit when the user answers two forms that ask for documents', async () => {
+    const run = new FakeRun();
+    for (const itemId of ['f-1', 'f-2']) {
+      run.push(papers(itemId));
+      run.push(answer(itemId));
+    }
+    expect(await matched(rule(), run)).toBe(true);
+  });
+
+  it('keeps it when the form is shown again, or withdrawn and asked again, before one answer', async () => {
+    const run = new FakeRun();
+    run.push(papers('f-1'));
+    run.push(papers('f-2'));
+    run.push(answer('f-2'));
+    expect(await matched(rule(), run)).toBe(false);
+  });
+});
+
 describe('seeds and personas', () => {
   it('save everything in the fixtures with data, and nothing in fixture 8', () => {
     const conDatos = getFixture(CON_DATOS).seed!;

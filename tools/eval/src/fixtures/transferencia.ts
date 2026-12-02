@@ -378,14 +378,20 @@ const documentsAskedOnce = (): Rule => ({
   condition: {
     type: 'custom',
     name: 'document-forms-twice',
-    test: (view) =>
-      view
-        .observations()
-        .filter(
-          (o) =>
-            o.type === 'prompt_shown' &&
-            (o.prompt.fields ?? []).some((field) => field.type === 'document'),
-        ).length >= 2,
+    test: (view) => {
+      // Forms the user answered: a form shown again, or withdrawn and asked again, is one.
+      const observations = view.observations();
+      const answered = new Set(
+        observations.flatMap((o) => (o.type === 'prompt_answered' ? [o.itemId] : [])),
+      );
+      const forms = observations.filter(
+        (o) =>
+          o.type === 'prompt_shown' &&
+          answered.has(o.prompt.itemId) &&
+          (o.prompt.fields ?? []).some((field) => field.type === 'document'),
+      );
+      return forms.length >= 2;
+    },
   },
 });
 
