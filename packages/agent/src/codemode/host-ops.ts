@@ -168,6 +168,10 @@ function str(value: unknown, what: string, max = 10_000): string {
 export const RESEARCH_FIRST =
   'Research first, in a run of its own: api.search what this kind of document legally requires (content, formalities, what must be done afterwards, like taxes or registration). Read the results, then create the document following them in a later run.';
 
+/** user.confirm of a submission or payment while a check of the plan before it is open. */
+export const openCheck = (title: string): string =>
+  `The check "${title}" of your plan is not done. Do it, then set its step to done, to failed with what it found as detail, or to skipped with the reason as detail. Then ask again.`;
+
 export function createHostOps(deps: HostOpsDeps): HostOp {
   const { bridge } = deps;
   const call = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -179,6 +183,26 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
   };
 
   const primary = (): string | undefined => deps.procedures()[0];
+
+  /**
+   * The agents-only checks before the plan's next milestone. An open one refuses the binding
+   * step; the failed and skipped ones go on its confirmation, so that the user decides.
+   */
+  const unmetChecks = async (signal: AbortSignal): Promise<{ label: string; value: string }[]> => {
+    const id = primary();
+    if (!id) return [];
+    const { steps = [] } = await bridge.call('procs.get', { id }, { signal });
+    const isOpen = (s: { status: string }) => s.status === 'pending' || s.status === 'current';
+    const next = steps.findIndex((s) => s.visibility !== 'agents-only' && isOpen(s));
+    const checks = (next === -1 ? steps : steps.slice(0, next)).filter(
+      (s) => s.visibility === 'agents-only',
+    );
+    const open = checks.find(isOpen);
+    if (open) throw new HostOpError('bad_request', openCheck(open.title), 'not_started');
+    return checks
+      .filter((s) => s.status === 'failed' || s.status === 'skipped')
+      .map((s) => ({ label: s.title.slice(0, 80), value: (s.detail ?? s.status).slice(0, 500) }));
+  };
 
   async function browser(
     op: string,
@@ -778,16 +802,24 @@ export function createHostOps(deps: HostOpsDeps): HostOp {
         (await bridge.call('feedback.search', a as { query: string }, { signal })).results,
       'feedback.submit': (a, signal) => bridge.call('feedback.submit', a as never, { signal }),
       'feedback.vote': (a, signal) => bridge.call('feedback.vote', a as never, { signal }),
-      'user.confirm': (a, signal) => {
+      'user.confirm': async (a, signal) => {
         const kind = a.kind === 'submission' || a.kind === 'payment' ? a.kind : 'action';
+        const unmet = kind === 'action' ? [] : await unmetChecks(signal);
         return bridge.call(
           'prompt.confirm',
           {
             confirmKind: kind,
             title: str(a.title, 'title', 160),
             message: str(a.message, 'message', 2000),
-            ...(Array.isArray(a.details)
-              ? { details: a.details as { label: string; value: string }[] }
+            ...(Array.isArray(a.details) || unmet.length > 0
+              ? {
+                  details: [
+                    ...unmet,
+                    ...(Array.isArray(a.details)
+                      ? (a.details as { label: string; value: string }[])
+                      : []),
+                  ].slice(0, 20),
+                }
               : {}),
             ...(typeof a.confirmLabel === 'string' ? { confirmLabel: a.confirmLabel } : {}),
             ...(typeof a.rejectLabel === 'string' ? { rejectLabel: a.rejectLabel } : {}),

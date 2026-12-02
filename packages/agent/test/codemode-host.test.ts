@@ -4,7 +4,7 @@ import type { BridgeMethod } from '@sa/shared';
 import { describe, expect, it } from 'vitest';
 import type { BridgeCallOptions, BridgeTransport } from '../src/bridge/client';
 import { buildDeclarations } from '../src/codemode/declarations';
-import { createHostOps, createImageStore, encodeTarget } from '../src/codemode/host-ops';
+import { createHostOps, createImageStore, encodeTarget, openCheck } from '../src/codemode/host-ops';
 import { buildCodemodePrompt } from '../src/prompt/codemode';
 import { buildCoordinatorPrompt } from '../src/prompt/coordinator';
 import { startRun } from './helpers/codemode';
@@ -302,6 +302,51 @@ describe('host operations', () => {
       ['browser.answerDialog', { accept: true, text: 'Ana' }],
       ['browser.answerDialog', { accept: false }],
     ]);
+  });
+
+  describe('a submission or payment, and the checks of the plan before it', () => {
+    const check = (status: string, detail?: string) => ({
+      id: 'informe',
+      title: 'Comprobar el informe del vehículo',
+      status,
+      visibility: 'agents-only',
+      ...(detail ? { detail } : {}),
+    });
+    const SUBMIT_STEP = { id: 'presentar', title: 'Presentar', status: 'current' };
+    const plan = (...steps: object[]) => ({
+      'procs.get': {
+        steps: [...steps, { id: 'presentar', title: 'Presentar', status: 'current' }],
+      },
+      'prompt.confirm': { kind: 'confirm', approved: true },
+    });
+    const SUBMIT = { kind: 'submission', title: 'Presentar', message: 'Envío la solicitud' };
+
+    it('refuses while a check is open, and says how to go on', async () => {
+      const { run, calls } = ops(plan(check('pending')));
+      await expect(run('user.confirm', SUBMIT)).rejects.toThrow(
+        openCheck('Comprobar el informe del vehículo'),
+      );
+      expect(calls.map((c) => c.method)).toEqual(['procs.get']);
+    });
+
+    it('shows the user a failed check on the confirmation', async () => {
+      const { run, calls } = ops(plan(check('failed', 'Con incidencias')));
+      await run('user.confirm', { ...SUBMIT, details: [{ label: 'Tasa', value: 'Pagada' }] });
+      expect(calls[1]?.params).toMatchObject({
+        details: [
+          { label: 'Comprobar el informe del vehículo', value: 'Con incidencias' },
+          { label: 'Tasa', value: 'Pagada' },
+        ],
+      });
+    });
+
+    it('lets a done check and a check after the next milestone pass', async () => {
+      const { run, calls } = ops(
+        plan(check('done'), SUBMIT_STEP, { ...check('pending'), id: 'x' }),
+      );
+      await run('user.confirm', SUBMIT);
+      expect(calls[1]?.params).not.toHaveProperty('details');
+    });
   });
 
   it('return structured values: procedures, page reads, research', async () => {
