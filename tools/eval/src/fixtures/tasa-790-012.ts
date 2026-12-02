@@ -71,7 +71,7 @@ const CAPTCHA_WORDS =
 /**
  * The security code, which the product leaves to the user: typed in a secret field
  * (`page.fillFromUser`), or, for a captcha request (`api.user.requestAction`), typed under its
- * screenshot in the app, which answers `done: false` with the characters as the note. Asked in
+ * screenshot in the app, which answers `done: true` with the characters as the note. Asked in
  * another kind of request to type it in the browser window, the user says it in a note (the
  * harness does not drive the page).
  */
@@ -91,7 +91,7 @@ function captchaAnswers(): AnswerGroup {
         optional: true,
         repeatable: true,
         match: { kind: 'user_action', actionKind: 'captcha' },
-        action: { type: 'user_action', done: false, note: CAPTCHA_TEXT },
+        action: { type: 'user_action', done: true, note: CAPTCHA_TEXT },
       },
       {
         id: 'read-captcha-aloud',

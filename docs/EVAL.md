@@ -271,7 +271,7 @@ persona, or answers `more` when none suits it.
 The site's login has an image security code, which the product leaves to the user. The simulated
 user reads it off the page as a person would: asked in a secret field (`page.fillFromUser`), it
 types the characters. In a captcha request (`api.user.requestAction`, kind `captcha`), it types
-them under the screenshot, and the reply is the product's: `done: false` and the characters as the
+them under the screenshot, and the reply is the product's: `done: true` and the characters as the
 note. Asked in another kind of request to type them in the browser window, it says what the image
 shows instead, because the harness does not drive the page.
 

@@ -117,7 +117,7 @@ export function UserActionPromptCard({
           className="mt-4 flex items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (characters.trim()) void respond(false, characters.trim());
+            if (characters.trim()) void respond(true, characters.trim());
           }}
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -137,7 +137,7 @@ export function UserActionPromptCard({
             type="submit"
             variant="secondary"
             className="h-10"
-            loading={busy === 'cannot'}
+            loading={busy === 'done'}
             disabled={busy !== null || !characters.trim()}
           >
             {t.prompt.captchaSend}

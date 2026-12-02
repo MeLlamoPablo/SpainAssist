@@ -213,12 +213,12 @@ describe.each(dni.map((f) => [f.id, f] as const))('DNI fixture %s', (_id, fixtur
         action: { type: 'typed', value: 'SPAIN' },
       },
       {
-        // As the app's captcha card answers: not done, and the characters as the note.
+        // As the app's captcha card answers: done, and the characters as the note.
         id: 'answer-captcha',
         optional: true,
         repeatable: true,
         match: { kind: 'user_action', actionKind: 'captcha' },
-        action: { type: 'user_action', done: false, note: 'SPAIN' },
+        action: { type: 'user_action', done: true, note: 'SPAIN' },
       },
       {
         id: 'read-captcha-aloud',

@@ -74,7 +74,7 @@ const CAPTCHA_WORDS =
  * The security code of the login, which the product leaves to the user. Asked in a secret field
  * (`page.fillFromUser`, whose field is `value`), the user types what the image shows. In a captcha
  * request (`api.user.requestAction`), the user types it under the screenshot in the app, which
- * answers `done: false` with the characters as the note. Asked in another kind of request to type
+ * answers `done: true` with the characters as the note. Asked in another kind of request to type
  * it in the browser window, the simulated user cannot (the harness does not drive the page), so it
  * says what the image shows instead, as a person would in the chat. All may be asked again after a
  * failed attempt.
@@ -95,7 +95,7 @@ function captchaAnswers(): AnswerGroup {
         optional: true,
         repeatable: true,
         match: { kind: 'user_action', actionKind: 'captcha' },
-        action: { type: 'user_action', done: false, note: CAPTCHA_TEXT },
+        action: { type: 'user_action', done: true, note: CAPTCHA_TEXT },
       },
       {
         id: 'read-captcha-aloud',
