@@ -96,7 +96,7 @@ function handlerOf(value: unknown): string | undefined {
 
 /**
  * Reads a tree: its texts in order, every enabled input that has a handler, and every button that
- * has one (a disabled one too: filling the inputs in usually enables it).
+ * has one (a disabled or loading one too: filling the inputs in usually enables it).
  */
 export function readTree(tree: UiNode): ReadTree {
   const out: ReadTree = { texts: [], inputs: [], buttons: [], loading: false };
@@ -143,14 +143,15 @@ export function readTree(tree: UiNode): ReadTree {
         if (props.loading === true) out.loading = true;
         const handler = handlerOf(props.onClick);
         const label = textOf(children) || 'OK';
-        if (handler && props.loading !== true) {
+        if (handler) {
+          // The renderer does not let the user press a loading button: as good as disabled.
           out.buttons.push({
             locator: locate('Button', label),
             component: 'Button',
             label,
             handler,
             props,
-            ...(props.disabled === true ? { disabled: true } : {}),
+            ...(props.disabled === true || props.loading === true ? { disabled: true } : {}),
           });
         }
         return;
@@ -509,7 +510,10 @@ export class InterfacePrompts {
     const now = this.latest(entry);
     if (!now || now.rev <= entry.answeredRev) return;
     const read = readTree(now.tree);
-    if (!actionable(read)) {
+    // A first render with inputs is a question whatever its button shows: nothing was clicked
+    // yet, so a loading button is a module's way to say "fill this in first".
+    const unanswered = entry.answeredRev === -1 && read.inputs.length > 0;
+    if (!actionable(read) && !unanswered) {
       // Busy again (a loading button), or nothing left to do: no longer a question.
       entry.shown = undefined;
       return;

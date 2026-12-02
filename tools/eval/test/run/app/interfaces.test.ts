@@ -112,11 +112,12 @@ describe('readTree and interfaceForm', () => {
   });
 
   it('is nothing to act on while a button loads, or with no handlers', () => {
-    expect(
-      actionable(
-        readTree(el('Root', {}, el('Button', { loading: true, onClick: h('x') }, 'Enviando'))),
-      ),
-    ).toBe(false);
+    const sending = readTree(
+      el('Root', {}, el('Button', { loading: true, onClick: h('x') }, 'Enviando')),
+    );
+    expect(actionable(sending)).toBe(false);
+    // The renderer keeps a loading button on screen, and the user cannot press it.
+    expect(sending.buttons).toMatchObject([{ label: 'Enviando', disabled: true }]);
     expect(actionable(readTree(el('Root', {}, el('Progress', { label: 'Buscando citas' }))))).toBe(
       false,
     );
@@ -262,6 +263,20 @@ describe('InterfacePrompts', () => {
       { rev: 1, actionable: false },
       { rev: 2, actionable: true },
     ]);
+  });
+
+  it('shows a first render whose button loads until its inputs are filled in, and presses it then', async () => {
+    const { run, prompts, shown } = setup((s) =>
+      el(
+        'Root',
+        {},
+        el('TextField', { label: 'DNI', value: String(s.dni), onChange: h('r/0/2#onChange') }),
+        el('Button', { loading: !s.dni, onClick: h('r/0/4/1#onClick') }, 'Continuar'),
+      ),
+    );
+    const prompt = await waitFor(() => shown[0]);
+    await prompts.respond(prompt.itemId, form({ dni: '12345678Z' }));
+    expect(run.events.map((e) => e.handler)).toEqual(['r/0/2#onChange', 'r/0/4/1#onClick']);
   });
 
   it('is busy while an interface waits to settle, so the run does not go quiet before it is shown', async () => {

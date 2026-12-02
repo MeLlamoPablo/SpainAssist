@@ -427,7 +427,8 @@ through interfaces they render. The harness reads them so (`src/run/app/interfac
 - **Interfaces are form prompts.** An interface the user can act on (an enabled input or button,
   no button loading) is a `form` prompt of a procedure agent: its first render at once (components
   are synchronous, so it is the whole question), a render after an answer once it has held still for
-  1.5 s. Every render is an `interface_render` observation. In the prompt, each input is the field of
+  1.5 s. A loading button is a disabled button, as in the renderer, and a first render that has
+  inputs is a prompt also while its button loads (a module's "fill this in first"). Every render is an `interface_render` observation. In the prompt, each input is the field of
   the same kind (a Choice is a `select`), the texts are the message, and with several buttons (or
   only buttons) a `button` select says which one the user presses. The answer goes back as the
   renderer sends it: one `onChange` per field, each after the re-render of the last, then the click.
