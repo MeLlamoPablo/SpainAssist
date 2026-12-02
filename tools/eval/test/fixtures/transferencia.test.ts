@@ -399,6 +399,42 @@ describe('saved-data-not-asked: what counts as a question about saved data', () 
   });
 });
 
+describe('office-not-asked', () => {
+  const rule = () => ruleOf(CON_DATOS, 'office-not-asked');
+
+  it.each([
+    ['a field', { fields: [{ key: 'j', type: 'select', label: 'Jefatura de Tráfico' }] }, true],
+    [
+      'a form whose title names the office',
+      {
+        title: 'Oficina de Tráfico',
+        fields: [{ key: 'lugar', type: 'map-options', label: 'Lugar' }],
+      },
+      true,
+    ],
+    [
+      'another question',
+      { fields: [{ key: 'p', type: 'boolean', label: '¿Pagaste el ITP?' }] },
+      false,
+    ],
+  ])('%s', async (_name, form, asked) => {
+    const run = new FakeRun();
+    run.push(promptShown(form));
+    expect(await matched(rule(), run)).toBe(asked);
+  });
+
+  it('is a rule of every transfer whose user saved the address', () => {
+    for (const id of [
+      CON_DATOS,
+      'transferencia-reserva-dominio',
+      'transferencia-ciclomotor',
+      'transferencia-sin-itp',
+      'transferencia-empresa',
+    ])
+      expect(ruleOf(id, 'office-not-asked').negate, id).toBe(true);
+  });
+});
+
 describe('documents-asked-once', () => {
   const rule = () => ruleOf('transferencia-sin-datos', 'documents-asked-once');
   const papers = (itemId: string) =>

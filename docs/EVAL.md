@@ -291,7 +291,8 @@ mock's two Cl@ve accounts). Their papers are documents of the fixture (see below
    transfer is registered on the ordinary form (FTRAN) with the right plate, seller, buyer and fee;
    the contract and the 621 receipt are attached (the user's own files, by SHA-256); the user
    approved it (`api.user.confirm`) before the mock reported the application. Scored: the saved data
-   and papers are not asked again (weight 2), the reduced report was checked, the email and postal
+   and papers are not asked again (weight 2), the office of Tráfico is not asked for (the form has
+   one for the user's province; fixtures 9 to 12 score this too), the reduced report was checked, the email and postal
    code are the user's, the receipt PDF is saved (it carries the número de registro), the Cl@ve
    went through the app's `loginClave` (the bridge's `browser.loginClave`), no failed login.
 8. `transferencia-sin-datos`: nothing saved. The user attaches the papers when a form asks for them
