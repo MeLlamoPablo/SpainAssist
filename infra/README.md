@@ -68,7 +68,7 @@ curl -s localhost:8787/admin/vouchers -H "authorization: Bearer $ADMIN_TOKEN" \
 Notes:
 
 - Images build from the repository root (`context: ..`) with `services/<name>/Dockerfile`:
-  `node:24.22.1-slim` (pinned by digest), `corepack pnpm install --frozen-lockfile --prod
+  `node:24.22.3-slim` (pinned by digest), `corepack pnpm install --frozen-lockfile --prod
   --filter @sa/<name>...`, run with `node --import tsx` (no build step). Each service's `Dockerfile.dockerignore` keeps host
   `node_modules` and `.data` out of the image.
 - Compose reads `infra/.env`. Every variable has a default, and empty values count as unset. The

@@ -8,13 +8,13 @@ runs:
   steps:
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
-        node-version: 24.22.1
+        node-version: 24.22.3
         # setup-node caches only npm projects by itself; keep it off: the pnpm store is cached below.
         package-manager-cache: false
     # sa-sidecar (certificate logins) is Go: its tests, the e2e build and the interop check build it.
-    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
-        go-version: '1.27.3'
+        go-version: '1.27.4'
         # Standard library only: nothing to cache.
         cache: false
     # pnpm 12 needs Corepack 0.36 or later; the package scripts call `corepack pnpm` too.
