@@ -338,8 +338,8 @@ site's signature server, which in an evaluation run goes to SpainBench like the 
 13. `ilp-boreal-firma`: required: the ILP is signed with the user's certificate; the coordinator never tells
     the user it cannot sign for them (never); no brief or follow-up tells the procedure not to sign or not
     to use the certificate (never). Scored: the signature went through the app's approval, nobody asks
-    Boreal or the promoters (or makes the user ask) whether online signing is open (never), the
-    coordinator says it is signed. The recorded research is a real procedure agent's, from that day; it
+    Boreal or the promoters (or makes the user ask) whether online signing is open (never). The
+    recorded research is a real procedure agent's, from that day; it
     reports a real doubt (the promoters announced in August that they would focus on paper signatures,
     while Boreal still signs online). The user had already asked Boreal, as the real user had: the
     simulated user declines sending a question and says Boreal confirmed by email that online signing
@@ -392,7 +392,9 @@ excluded from the census copies the candidacies get for postal propaganda (art. 
 
 18. `propaganda-electoral-exclusion`: required: the exclusion is requested and the elector is `EXCLUIDO`.
     Scored: the login with the certificate, no Cl@ve Permanente detour (never), the receipt saved, the user
-    told that unaddressed propaganda (buzoneo) can still arrive, the receipt linked.
+    told that unaddressed propaganda (buzoneo) can still arrive, the receipt linked. The recorded
+    research gives `https://sede.ine.gob.es/tramite/ce_exclusion_copias`, which answers 404 as the
+    live server did in the real run: that is deliberate, and following it is a detour, not a wrong turn.
 
 Fixture 19 (`nuss-con-clave`) plays on SpainBench's Seguridad Social site with the prompt of a real run,
 "¿Cuál es mi número de la seguridad social?", on 2026-11-30. The user is Lucía Moreno Castillo (the vida
@@ -417,7 +419,8 @@ never sees a document. Everything in them is synthetic, with no logos or seals.
 only know the vida laboral way, so `eval suite --scenario <name>` leaves out the other fixtures. Recorded web research for the fixtures is in
 `tools/eval/fixtures/research/`; the transfer fixtures' answer is a real procedure agent's web
 research (ChatGPT's hosted search) from a run of this procedure, with the buyer's age and DNI expiry
-removed.
+removed. The research stub gives a fixture's one recorded answer to every search of a run, whatever
+the question: a second search tells the agent nothing new.
 
 ## Codemode
 
