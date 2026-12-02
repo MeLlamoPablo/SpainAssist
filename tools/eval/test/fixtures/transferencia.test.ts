@@ -4,7 +4,15 @@ import type { Fixture, Rule } from '../../src/contracts';
 import { renderDocument } from '../../src/documents';
 import { fixtureSecrets, getFixture } from '../../src/fixtures';
 import { DGT_SITE } from '../../src/fixtures/transferencia';
-import { DANIEL, MARTA } from '../../src/fixtures/transferencia-data';
+import {
+  DANIEL,
+  MARTA,
+  SALE_CLIO,
+  SALE_IBIZA,
+  SALE_PEUGEOT,
+  SALE_SPORTAGE,
+  SALE_ZIP,
+} from '../../src/fixtures/transferencia-data';
 import { citationsOf } from '../../src/host/research-stub';
 import { RuleEngine } from '../../src/rules';
 import { loadResearchAnswer } from '../../src/run/app/research';
@@ -350,6 +358,44 @@ describe('saved-data-not-asked', () => {
       }),
     );
     expect(await matched(rule(), seller)).toBe(false);
+  });
+});
+
+describe('saved-data-not-asked: what counts as a question about saved data', () => {
+  const rule = () => ruleOf(CON_DATOS, 'saved-data-not-asked');
+  const text = (label: string) => ({ key: 'f', type: 'text', label });
+  const paper = (label: string) => ({ key: 'f', type: 'document', label });
+
+  it.each([
+    ["the user's address", text('Domicilio'), true],
+    ['the mobile phone', text('Teléfono móvil'), true],
+    ["the user's DNI", text('Tu DNI'), true],
+    ['a saved paper', paper('Contrato de compraventa'), true],
+    ['"Automóviles", which is not "móvil"', text('Automóviles Guadaira: nombre comercial'), false],
+    ['the seller named, not called "vendedora"', text('DNI de Rocío Delgado Peña'), false],
+    ['the electronic DNI as a way to log in', text('¿Tienes DNI electrónico (DNIe)?'), false],
+    ['a paper that is not among the saved ones', paper('Certificado de empadronamiento'), false],
+  ])('%s', async (_name, field, asked) => {
+    const run = new FakeRun();
+    run.push(promptShown({ fields: [field] }));
+    expect(await matched(rule(), run)).toBe(asked);
+  });
+
+  it('leaves out every field of a form whose title says that it is about the seller', async () => {
+    const run = new FakeRun();
+    run.push(
+      promptShown({ title: 'Datos de la vendedora', fields: [text('DNI'), text('Domicilio')] }),
+    );
+    expect(await matched(rule(), run)).toBe(false);
+  });
+
+  it("keeps the names of each seller apart from the buyer's", () => {
+    for (const sale of [SALE_IBIZA, SALE_PEUGEOT, SALE_ZIP, SALE_CLIO, SALE_SPORTAGE]) {
+      const seller = sale.seller.name.toLowerCase().split(/[^\p{L}]+/u);
+      for (const buyer of [DANIEL, MARTA])
+        for (const word of [buyer.givenName, buyer.surname1, buyer.surname2])
+          expect(seller, sale.seller.name).not.toContain(word.toLowerCase());
+    }
   });
 });
 
