@@ -380,16 +380,19 @@ export class PlaywrightBrowserService implements BrowserService {
         // Marked before typing too (screenshots and, in capture mode, trace screenshots).
         if (opts.secret)
           await loc.evaluate((el) => el.setAttribute('data-sa-secret', '')).catch(noop);
+        const url = page.url();
         await this.fill(loc, text);
         if (opts.secret) {
           // Lets screenshots mask the field (best effort; the page may re-render it).
           await loc.evaluate((el) => el.setAttribute('data-sa-secret', '')).catch(noop);
         }
+        const secret = !!opts.secret || field.password;
         const note = keptValueNote(ref, text, await settledValue(loc, !field.suggests), {
-          secret: !!opts.secret || field.password,
+          secret,
           marked: field.marked,
         });
-        if (note) s.notes.push(note);
+        // A code that submits its page as it is typed leaves an empty field on the next page.
+        if (note && !(secret && page.url() !== url)) s.notes.push(note);
         if (opts.submit) await loc.press('Enter');
       } catch (err) {
         throw toActionError(err, what, s.secretVariants);

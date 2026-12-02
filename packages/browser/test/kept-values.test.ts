@@ -11,7 +11,14 @@ const FIELDS = page(
    <label>Clave <input id=clave type=password></label>
    <label>Clave buena <input type=password></label>
    <label>Nacimiento <input id=nacimiento></label>
+   <label>SMS <input id=sms type=password></label>
    <script>
+     // A one-time code that sends itself when it is complete: the page moves on and empties it.
+     sms.addEventListener('input', () => {
+       if (sms.value.length !== 6) return;
+       history.pushState({}, '', '?enviado');
+       sms.value = '';
+     });
      // A DD/MM/YYYY mask: it keeps the digits and puts its own separators.
      nacimiento.addEventListener('input', () => {
        const d = nacimiento.value.replace(/\\D/g, '').slice(0, 8);
@@ -91,6 +98,11 @@ describe('typing reports values the page did not keep', () => {
       `${ref} now contains "19/91/0523" (typed "1991-05-23"): the field's mask regrouped it; type the field's own format.`,
     );
     expect((await typeInto('Nacimiento', '23-05-1991')).notes).toBe('');
+  });
+
+  it('adds no note when the secret submitted its page', async () => {
+    const { notes } = await typeInto('SMS', '123456', { secret: true });
+    expect(notes).toBe('');
   });
 
   it('adds no note when a password field keeps the value', async () => {
