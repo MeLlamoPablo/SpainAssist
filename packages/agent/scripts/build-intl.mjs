@@ -10,7 +10,15 @@
 // build-host.mjs runs it, so every built host has it. The packaged app ships it next to the host
 // (apps/desktop/electron-builder.ts).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
@@ -34,6 +42,10 @@ const POLYFILLS = {
 
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'intl');
 const stampFile = join(out, 'stamp.json');
+// The build writes here, then swaps it in for `out`: test files build at the same time, and one
+// build must not delete the files that another writes.
+const next = `${out}.${process.pid}`;
+const isUpToDate = () => existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp;
 
 const parts = Object.entries(POLYFILLS).map(([part, url]) => {
   const dir = dirname(fileURLToPath(url));
@@ -48,7 +60,7 @@ const stamp = JSON.stringify({
 });
 
 function write(file, source) {
-  const path = join(out, `${file}.js.br`);
+  const path = join(next, `${file}.js.br`);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(
     path,
@@ -61,10 +73,10 @@ function write(file, source) {
   );
 }
 
-if (existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp) {
+if (isUpToDate()) {
   console.log('dist/intl is up to date');
 } else {
-  rmSync(out, { recursive: true, force: true });
+  rmSync(next, { recursive: true, force: true });
   let locales = 0;
   for (const { part, dir } of parts) {
     const bundle = await build({
@@ -89,7 +101,16 @@ if (existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp) {
   }
   const dateTime = parts.find(({ part }) => part === 'datetimeformat').dir;
   write('datetimeformat/tz', readFileSync(join(dateTime, 'add-all-tz.js')));
-  // Last: a build that stopped half way runs again.
-  writeFileSync(stampFile, stamp);
+  writeFileSync(join(next, 'stamp.json'), stamp);
+  if (!isUpToDate()) {
+    rmSync(out, { recursive: true, force: true });
+    try {
+      renameSync(next, out);
+    } catch (error) {
+      // Another build swapped in its own first.
+      if (!isUpToDate()) throw error;
+    }
+  }
+  rmSync(next, { recursive: true, force: true });
   console.log(`built dist/intl (${parts.length} parts, ${locales} locale files)`);
 }
