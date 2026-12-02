@@ -3,6 +3,21 @@
 What changed in each release of Spain Assist, newest first. Built from the commit history
 (`git log vA..vB`); each line names its commits.
 
+## 0.5.5 (2026-12-02)
+
+What changed since 0.5.4. Only the desktop app ships this version; the phone app stays at 0.5.3.
+
+### App
+
+- **Agents type the captcha the user reads.** A captcha the user types in the app answers
+  "done", with the characters as the note, so the agent types the code instead of stopping.
+  (40028888)
+
+### Maintenance
+
+- Servers: the proxy refuses every /openrouter path but the decider's. (cd7d4a60)
+- Version 0.5.5 everywhere.
+
 ## 0.5.4 (2026-12-02)
 
 What changed since 0.5.3.
