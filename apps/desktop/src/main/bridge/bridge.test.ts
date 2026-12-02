@@ -267,6 +267,14 @@ describe('bridge: vault', () => {
     const filtered = await app.rpc('vault.read', { keys: ['email'] }, token);
     expect(filtered.body.result.personal).toEqual([]);
 
+    // A code also comes as the user reads it: forms want "Polonia", not "POL".
+    await app.vault.setPersonal([{ key: 'nationality', value: 'POL' }], 'manual');
+    const coded = await app.rpc('vault.read', { keys: ['nationality', 'givenName'] }, token);
+    expect(coded.body.result.personal).toEqual([
+      { key: 'givenName', label: 'Nombre', value: 'Lucía' },
+      { key: 'nationality', label: 'Nacionalidad', value: 'POL', shown: 'Polonia' },
+    ]);
+
     const saved = await app.rpc(
       'vault.save',
       { items: [{ key: 'email', value: 'lucia@example.com' }] },

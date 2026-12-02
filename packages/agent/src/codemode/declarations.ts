@@ -141,7 +141,8 @@ const vault = (l: ByLanguage) => `
 /** The user's saved data (${l('"Mis datos"', '"My data"')}). Values of personal data; credentials as summaries only. */
 interface Vault {
   read(options?: { keys?: string[] }): Promise<{
-    personal: { key: string; label: string; value: string }[];
+    /** shown: what a value that is a code reads as (POL: ${l('Polonia', 'Poland')}). Write that on forms. */
+    personal: { key: string; label: string; value: string; shown?: string }[];
     /** Each name is one document: use it wherever a document is asked for. */
     documents: { name: string; mimeType: string; createdAt: string }[];
     credentials: { id: string; kind: string; label: string; policy: "auto"|"ask"; usernameHint?: string; certificate?: { holderName?: string; issuer: string; validTo: string } }[];

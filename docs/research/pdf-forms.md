@@ -148,8 +148,6 @@ If Haiku's points land systematically off (by a constant factor), render the pag
 
 ## Open
 
-- `vault.read` gives select fields' codes (`POL`, `F`, `married`): agents usually translate, not
-  always. Giving the label next to the code would remove a class of form errors.
 - Encrypted PDFs (owner password, permissions only) are refused: pdf-lib can't save them. None of
   the forms checked had one; AEAT's older PDFs might.
 - The agent's page images render without pdf.js's standard font data: forms whose own text uses

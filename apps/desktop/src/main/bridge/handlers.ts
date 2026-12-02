@@ -456,7 +456,13 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
         personal: vault
           .listPersonal()
           .filter((p) => (!keys || keys.has(p.key)) && !hiddenFromAgents(p.key))
-          .map((p) => ({ key: p.key, label: p.label, value: p.value })),
+          .map((p) => {
+            // A select's value is a code (POL): its label is what a form wants (Polonia).
+            const shown = personalFieldDef(p.key)?.options?.find((o) => o.value === p.value)?.label[
+              lang()
+            ];
+            return { key: p.key, label: p.label, value: p.value, ...(shown ? { shown } : {}) };
+          }),
         documents: vault.listDocuments().map((d) => ({
           name: d.name,
           mimeType: d.mimeType,

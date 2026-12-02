@@ -524,7 +524,8 @@ export type BridgeMethod = keyof typeof BridgeParams;
 export type BridgeParamsOf<M extends BridgeMethod> = z.input<(typeof BridgeParams)[M]>;
 
 export interface VaultReadResult {
-  personal: { key: string; label: string; value: string }[];
+  /** `shown`: for a field with fixed options, the label of its value in the user's language. */
+  personal: { key: string; label: string; value: string; shown?: string }[];
   documents: { name: string; mimeType: string; createdAt: string }[];
   credentials: {
     id: string;
