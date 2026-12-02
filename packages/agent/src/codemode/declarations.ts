@@ -278,7 +278,7 @@ interface User {
    *  of the page (showBrowser) and act there: done. A captcha always shows them its screenshot, so they
    *  can answer in the app: note is what they wrote. */
   requestAction(o: { kind: "captcha"|"qr_scan"|"phone_approval"|"manual_step"|"offline"; title: string; message: string; showBrowser?: boolean; attachScreenshot?: boolean }): Promise<{ done: boolean; note?: string }>;
-  /** The user adds a missing login method in the app; returns its credential id. */
+  /** The user adds a missing login method in the app; returns its credential id. No credentialId: they did not add it, so do not wait for it. */
   requestCredential(o: { credential: "dnie"; title: string; message: string }): Promise<{ credentialId?: string }>;
   /** Last resort when only a phone call works: the user calls, the app can transcribe. */
   phoneCall(o: { title: string; organization: string; phoneNumber: string; purpose: string; questions: string[]; haveAtHand?: string[]; openingScript?: string; hours?: string }): Promise<{ outcome: "done"|"unreachable"|"skipped"; transcript?: string; notes?: string }>;

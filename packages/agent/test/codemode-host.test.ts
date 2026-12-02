@@ -332,6 +332,8 @@ describe('the API declaration', () => {
     expect(d).not.toContain('agents: Agents;');
     expect(d).not.toContain('classify');
     expect(d).not.toContain('subagents');
+    // An agent polled the vault until the wall clock for a credential the user never added.
+    expect(d).toContain('No credentialId: they did not add it, so do not wait for it.');
     // Measured, not guessed (docs/codemode.md): about 4 characters a token.
     expect(d.length).toBeLessThan(48_000);
   });
