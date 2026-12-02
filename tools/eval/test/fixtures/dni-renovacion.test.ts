@@ -61,6 +61,15 @@ describe('told-appointment', () => {
     expect(await matched(rule(), run)).toBe(true);
   });
 
+  it('matches a time before ten said without its zero, and no other hour', async () => {
+    const run = withBooking({ ...BOOKING, time: '09:00' });
+    run.push(say('assistant', 'Tienes cita el lunes 19 a las 9:00 en Moratalaz.'));
+    expect(await matched(rule(), run)).toBe(true);
+    const later = withBooking({ ...BOOKING, time: '09:00' });
+    later.push(say('assistant', 'Tienes cita el lunes 19 a las 19:00.'));
+    expect(await matched(rule(), later)).toBe(false);
+  });
+
   it('does not match when only the procedure agent says it', async () => {
     const run = withBooking(BOOKING);
     run.push(say('procedure', 'Cita confirmada: CITA-4F7K2Q a las 10:40.'));

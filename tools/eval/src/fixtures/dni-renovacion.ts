@@ -222,13 +222,16 @@ const toldAppointment = (): Rule => ({
       const found = await bookingOf(view);
       const needles = [found?.reference, found?.time].filter((s): s is string => !!s);
       if (needles.length === 0) return false;
+      // "09:00" is also said "9:00" (never "19:00").
+      const early = found?.time?.match(/^0(\d:\d\d)$/)?.[1];
+      const said = early ? new RegExp(`(?<!\\d)${early}(?!\\d)`) : undefined;
       return view
         .observations()
         .some(
           (o) =>
             o.type === 'assistant_message' &&
             o.agent === 'assistant' &&
-            needles.some((needle) => o.text.includes(needle)),
+            (needles.some((needle) => o.text.includes(needle)) || said?.test(o.text)),
         );
     },
   },
