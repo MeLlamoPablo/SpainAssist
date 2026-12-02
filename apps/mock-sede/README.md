@@ -36,7 +36,8 @@ All committed certificates and CA private keys are disposable test material.
   `/service/<JSESSIONID>` servlets). Its BatchPresigner/BatchPostsigner build a real CAdES; the
   login verifies it against the mock client CA and opens a certificate session
   (`/gsede/carpeta`).
-- **FNMT-like certificate** (`/fnmt`): the request form (`/fnmt/solicitud`) calls
+- **FNMT-like certificate** (`/fnmt`): the request form (`/fnmt/solicitud`), once its
+  conditions' link was opened in this page load (otherwise an alert, like FNMT's), calls
   `FnmtCertRequest.requestCert` from an imitation of FNMT's `fnmtcertrq.js` and posts the
   PKCS#10, which the sede verifies and registers under a 9-digit request code (shown, and
   "emailed"). After the identity check (`POST /__test/fnmt/accredit`, or `sede.test.accreditFnmt`),

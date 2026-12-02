@@ -5,7 +5,7 @@
  */
 import { createHash, X509Certificate } from 'node:crypto';
 import { createCertificateRequest, parseIssuedCertificates } from '@sa/signer';
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type MockSede, startMockSede } from '../src/index';
 
@@ -87,6 +87,30 @@ describe('FNMT-like certificate request', () => {
     expect(sede.test.fnmtRequests()[0]?.downloads).toBe(2);
   });
 
+  it('sends nothing until the conditions were opened, as FNMT does', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const context = await browser.newContext({ ignoreHTTPSErrors: true });
+      const page = await context.newPage();
+      const dialogs: string[] = [];
+      page.on('dialog', (d) => {
+        dialogs.push(d.message());
+        void d.accept();
+      });
+      await page.goto(`${sede.url}/fnmt/solicitud`);
+      await fillRequest(page);
+      await page.getByRole('button', { name: 'Enviar petición' }).click();
+      await expect
+        .poll(() => dialogs, { timeout: 10_000 })
+        .toEqual(['Debe leer las condiciones de expedición del certificado.']);
+      expect(page.url()).toBe(`${sede.url}/fnmt/solicitud`);
+      expect(await page.locator('[name="NIF_SG"]').inputValue()).toBe(identity.NIF_SG);
+      expect(sede.test.fnmtRequests()).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+
   it('fails like FNMT without the Configurador when no app answers', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
@@ -98,11 +122,8 @@ describe('FNMT-like certificate request', () => {
         void d.accept();
       });
       await page.goto(`${sede.url}/fnmt/solicitud`);
-      await page.locator('[name="NIF_SG"]').fill(identity.NIF_SG);
-      await page.locator('[name="APELLIDO1_SG"]').fill(identity.APELLIDO1_SG);
-      await page.locator('[name="EMAIL_XX"]').fill(identity.EMAIL_XX);
-      await page.locator('[name="EMAIL_OBLIG_VERIFICADO_XX"]').fill(identity.EMAIL_XX);
-      await page.locator('[name="aceptarCondiciones"]').check();
+      await fillRequest(page);
+      await readConditions(page);
       await page.getByRole('button', { name: 'Enviar petición' }).click();
       await expect
         .poll(() => dialogs, { timeout: 10_000 })
@@ -117,3 +138,19 @@ describe('FNMT-like certificate request', () => {
     }
   }, 30_000);
 });
+
+/** The request form's fields and box, filled with `identity`. */
+async function fillRequest(page: Page): Promise<void> {
+  await page.locator('[name="NIF_SG"]').fill(identity.NIF_SG);
+  await page.locator('[name="APELLIDO1_SG"]').fill(identity.APELLIDO1_SG);
+  await page.locator('[name="EMAIL_XX"]').fill(identity.EMAIL_XX);
+  await page.locator('[name="EMAIL_OBLIG_VERIFICADO_XX"]').fill(identity.EMAIL_XX);
+  await page.locator('[name="aceptarCondiciones"]').check();
+}
+
+/** Opens the conditions' link (a new tab, closed again), which the form requires. */
+async function readConditions(page: Page): Promise<void> {
+  const tab = page.context().waitForEvent('page');
+  await page.getByRole('link', { name: 'condiciones de expedición del certificado' }).click();
+  await (await tab).close();
+}

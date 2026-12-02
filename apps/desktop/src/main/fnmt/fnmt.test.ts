@@ -127,6 +127,20 @@ describe('FNMT certificate request and download through the app', () => {
         'c@example.com',
       );
       obs = await browser.check(id, refOf(obs.snapshot, 'checkbox'), true);
+      // The box alone is not enough (2026-11-24): the page's alert stops the click, and says so.
+      const refused = await browser
+        .click(id, refOf(obs.snapshot, 'button "Enviar petición"'))
+        .catch((err: unknown) => err);
+      expect(refused).toMatchObject({ code: 'page_dialog' });
+      expect(String(refused)).toContain(
+        '"Debe leer las condiciones de expedición del certificado."',
+      );
+      obs = await browser.answerDialog(id, true);
+      expect(sede.test.fnmtRequests()).toEqual([]);
+      // Reading the conditions opens them in a new tab.
+      obs = await browser.click(id, refOf(obs.snapshot, 'link "condiciones de expedición'));
+      await browser.tabs(id, 'close', 1);
+      obs = await browser.snapshot(id);
       obs = await browser.click(id, refOf(obs.snapshot, 'button "Enviar petición"'));
       if (!obs.snapshot.includes('Solicitud registrada')) {
         obs = await browser.wait(id, { text: 'Solicitud registrada', seconds: 20 });

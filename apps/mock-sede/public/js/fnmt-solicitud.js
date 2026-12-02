@@ -2,7 +2,7 @@
  * Configurador: check the form, rename the hidden preP10 field to PKCS10, ask
  * FnmtCertRequest.requestCert for the request and submit it; errors go to an alert(). */
 // biome-ignore-all lint/suspicious/noVar: classic-script globals, like the original.
-// biome-ignore-all lint/correctness/noUnusedVariables: enviarFormulario is the button's onclick.
+// biome-ignore-all lint/correctness/noUnusedVariables: enviarFormulario and leerCondiciones are onclick handlers.
 // biome-ignore-all lint/complexity/useArrowFunction: written like the original ES5 script.
 // biome-ignore-all lint/style/useTemplate: ES5 string concatenation, like the original.
 
@@ -55,8 +55,25 @@ function errorCallback(type, message) {
   alert(text || type);
 }
 
+// Like FNMT's solicitud.js: the conditions' link must have been opened in this page load;
+// ticking the box is not enough.
+var condicionesLeidas = false;
+
+function leerCondiciones() {
+  condicionesLeidas = true;
+}
+
+function validarCondiciones() {
+  var leer = document.getElementById('validarLecturaCondiciones');
+  if (leer && leer.value === '1' && !condicionesLeidas) {
+    alert('Debe leer las condiciones de expedición del certificado.');
+    return false;
+  }
+  return true;
+}
+
 function enviarFormulario() {
-  if (!validarFormulario()) return;
+  if (!validarCondiciones() || !validarFormulario()) return;
   var form = document.forms.formDatosUid;
   form.preP10.setAttribute('name', 'PKCS10');
   mostrarCargando(true);

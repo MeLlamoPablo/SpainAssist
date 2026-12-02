@@ -61,7 +61,8 @@ function requestForm(
           ${textField({ name: 'EMAIL_XX', label: 'Correo electrónico', type: 'email', required: true, value: values.EMAIL_XX, error: errors.EMAIL_XX })}
           ${textField({ name: 'EMAIL_OBLIG_VERIFICADO_XX', label: 'Confirma tu correo electrónico', type: 'email', required: true, value: values.EMAIL_OBLIG_VERIFICADO_XX, error: errors.EMAIL_OBLIG_VERIFICADO_XX })}
           <input name="preP10" type="hidden">
-          ${checkboxField({ name: 'aceptarCondiciones', label: 'He leído y acepto las condiciones de expedición del certificado', required: true, error: errors.aceptarCondiciones })}
+          <input type="hidden" id="validarLecturaCondiciones" name="validarLecturaCondiciones" value="1">
+          ${checkboxField({ name: 'aceptarCondiciones', label: 'He leído y acepto las condiciones de expedición del certificado', labelHtml: html`He leído y acepto las <a href="${BASE}/condiciones" target="_blank" rel="external" onclick="leerCondiciones()">condiciones de expedición del certificado</a>`, required: true, error: errors.aceptarCondiciones })}
           <p id="estado-solicitud" role="status"></p>
           <button id="botonEnviarFormulario" type="button" class="boton" onclick="enviarFormulario()">Enviar petición</button>
         </form>`,
@@ -127,6 +128,17 @@ export function registerFnmtRoutes(app: Hono<AppEnv>, ctx: AppContext): void {
   );
 
   app.get(`${BASE}/solicitud`, (c) => requestForm(c, ctx));
+
+  // The request form's link: FNMT's page refuses to send until it was opened (fnmt-solicitud.js).
+  app.get(`${BASE}/condiciones`, (c) =>
+    renderSede(c, ctx, {
+      title: 'Condiciones de expedición',
+      breadcrumbs: [...CRUMBS, { label: 'Condiciones' }],
+      body: html`<h1>Condiciones de expedición del certificado</h1>
+        <p>El certificado se expide a la persona física que lo solicita, tras acreditar su
+        identidad en una oficina de registro con el código de solicitud.</p>`,
+    }),
+  );
 
   app.post(`${BASE}/solicitud`, async (c) => {
     const body = await c.req.parseBody();
