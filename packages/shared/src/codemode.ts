@@ -174,6 +174,8 @@ export const UI_COMPONENT_PROPS = {
 
 export type UiComponent = keyof typeof UI_COMPONENT_PROPS;
 export const UI_COMPONENTS = Object.keys(UI_COMPONENT_PROPS) as UiComponent[];
+/** The components that take the user's input: one without onChange would drop the answer. */
+export const UI_INPUTS = UI_COMPONENTS.filter((c) => 'onChange' in UI_COMPONENT_PROPS[c].shape);
 
 /**
  * Components renamed since, old name → new. Saved state still has old names (trees of open

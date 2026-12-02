@@ -1,5 +1,5 @@
 import variant from '@jitl/quickjs-singlefile-mjs-release-sync';
-import { UI_COMPONENTS, UI_RENAMED, type UiNode } from '@sa/shared';
+import { UI_COMPONENTS, UI_INPUTS, UI_RENAMED, type UiNode } from '@sa/shared';
 import {
   newQuickJSWASMModuleFromVariant,
   newVariant,
@@ -340,6 +340,7 @@ export class CodeRun {
         procedures: [...this.options.procedures],
         state: this.options.state,
         components: UI_COMPONENTS,
+        inputs: UI_INPUTS,
         renamed: UI_RENAMED,
       }),
     );

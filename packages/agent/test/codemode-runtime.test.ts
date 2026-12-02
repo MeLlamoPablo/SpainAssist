@@ -534,6 +534,25 @@ describe('codemode runtime', () => {
     ).toMatch(/<Button> onClick does nothing/);
   });
 
+  it('refuses an input with no onChange, unless it is disabled', async () => {
+    const ok = '<Actions><Button onClick={() => api.ui.close(1)}>OK</Button></Actions>';
+    const options = '[{ value: "si", label: "Sí" }]';
+    expect(await presentError(`<Form><Choice options={${options}} />${ok}</Form>`)).toMatch(
+      /<Choice> has no onChange: the user's input would be lost\. Store it \(onChange=\{setValue\}\)\./,
+    );
+    const shown = startRun(`
+      export async function main(api) {
+        return api.ui.present('form', () => <Form><TextField label="NIE" value="Y1234567X" disabled />${ok}</Form>);
+      }`);
+    await until(() => shown.store.trees.has('form'));
+    const tree = shown.store.trees.get('form');
+    shown.run.dispatch('form', {
+      handler: handlerOf(findNode(tree?.tree, 'Button', 'OK'), 'onClick'),
+      rev: tree?.rev ?? 0,
+    });
+    expect((await shown.done).status).toBe('succeeded');
+  });
+
   it('fails the run when a handler throws, so the agent sees the bug', async () => {
     const started = startRun(`
       import { Actions, Button } from '@spainassist/ui';

@@ -8,7 +8,7 @@
  *                                                    {code, message, op, effect, retryable}
  *   __hostEmit(kind, json)                           sync notification (render, durable)
  *   __hostLog(line)
- *   __boot                                           JSON: {procedures, state, components, renamed}
+ *   __boot                                           JSON: {procedures, state, components, inputs, renamed}
  *
  * Exposed back to the host: __sa_dispatch(key, handlerId, rev, valueJson) and
  * __sa_main(moduleFactory) (the host grabs them, then deletes the globals).
@@ -195,6 +195,7 @@ export const KERNEL = String.raw`
 
   var COMPONENTS = boot.components;
   var INTRINSIC = new Set(COMPONENTS);
+  var INPUTS = new Set(boot.inputs);
   // () => {}, (v) => {}, async () => {}, function () {}: comments and whitespace only.
   var EMPTY_FN = /^(async\s*)?(function\s*\w*\s*)?(\([^)]*\)|\w+)\s*(=>)?\s*\{(\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*\}$/;
   var FRAGMENT = '__sa_Fragment';
@@ -258,6 +259,9 @@ export const KERNEL = String.raw`
         nodeProps[name] = JSON.parse(toJson(v, '<' + el.type + '> prop "' + name + '"'));
       }
     }
+    // The app would show the control and drop what the user enters.
+    if (INPUTS.has(el.type) && !nodeProps.onChange && nodeProps.disabled !== true)
+      throw new TypeError('<' + el.type + '> has no onChange: the user\'s input would be lost. Store it (onChange={setValue}).');
     if (el.type === 'PlacePicker' && nodeProps.value === undefined && el.props.selectedOption !== undefined) {
       var so = el.props.selectedOption;
       nodeProps.value = so && typeof so === 'object' ? so.value : so;
