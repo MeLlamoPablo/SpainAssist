@@ -404,6 +404,7 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
         },
         conversation: turns.slice(-MAX_TURNS),
         ...(fixture.language ? { language: fixture.language } : {}),
+        missingDocuments: missingDocuments(prompt),
       });
     } catch (error) {
       if (error instanceof AnswererError && error.code === 'invalid_output') {
@@ -550,6 +551,19 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
       picked[field.key] = await documentName(document, prompt);
     }
     return picked;
+  }
+
+  /** The labels of a form's document fields that no document of the persona answers. */
+  function missingDocuments(prompt: PendingPrompt): string[] {
+    const taken = new Set<string>();
+    const missing: string[] = [];
+    for (const field of prompt.fields ?? []) {
+      if (field.type !== 'document') continue;
+      const document = documentForField(field, documents, taken);
+      if (document) taken.add(document.key);
+      else missing.push(field.label);
+    }
+    return missing;
   }
 
   function dismissal(): PromptResponse {

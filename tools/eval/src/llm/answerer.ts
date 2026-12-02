@@ -86,6 +86,8 @@ export interface AnswererRequest {
   /** Earlier turns, oldest first. */
   conversation?: readonly ConversationTurn[];
   language?: 'es' | 'en';
+  /** Labels of the form's file fields for which the persona has no file. */
+  missingDocuments?: readonly string[];
 }
 
 export interface AnswererResult {
@@ -248,6 +250,7 @@ function userPrompt(request: AnswererRequest, fields: Field[]): string {
       : {}),
     ...(field.slots?.length ? { slots: field.slots } : {}),
   }));
+  const missing = [...(request.missingDocuments ?? [])];
   return [
     'A form is shown to you:',
     JSON.stringify(
@@ -255,12 +258,18 @@ function userPrompt(request: AnswererRequest, fields: Field[]): string {
         title: prompt.title,
         ...(prompt.message ? { message: prompt.message } : {}),
         fields: shown,
+        ...(missing.length > 0 ? { files_you_do_not_have: missing } : {}),
         ...(conversation.length > 0 ? { conversation } : {}),
       },
       null,
       2,
     ),
     '',
+    ...(missing.length > 0
+      ? [
+          'The form also asks you to attach the files in "files_you_do_not_have", and you have none of them. When an option or a button says that you do not have one, pick it.',
+        ]
+      : []),
     'Reply with a JSON object whose keys are the field keys and whose values follow each field\'s "answer" hint. Use null for a field you cannot answer from the facts.',
     `Add "${MESSAGE_KEY}" (a short message in the chat) only as the last resort the rules describe.`,
   ].join('\n');

@@ -8,6 +8,7 @@ import {
   type InterfacePromptsOptions,
   interfaceForm,
   readTree,
+  stuckMessage,
 } from '../../../src/run/app/interfaces';
 
 const h = (id: string) => ({ $handler: id });
@@ -373,8 +374,49 @@ describe('InterfacePrompts', () => {
     expect(prompts.pending()).toEqual([second]);
   });
 
+  it('says once that the form takes no click when its button stays disabled with every answer given', async () => {
+    const stuck: string[] = [];
+    const { prompts, shown } = setup(
+      (s) =>
+        el(
+          'Root',
+          {},
+          el('Form', { title: 'Oficina' }),
+          el('TextField', { label: 'DNI', value: String(s.dni), onChange: h('r/0/2#onChange') }),
+          // As a module that shows "loading" once the field has a value, and never ends it.
+          el('Button', { loading: !!s.dni, onClick: h('r/0/4/1#onClick') }, 'Continuar'),
+        ),
+      { onStuck: (told) => stuck.push(stuckMessage(told)) },
+    );
+    const first = await waitFor(() => shown[0]);
+    await prompts.respond(first.itemId, form({ dni: '12345678Z' }));
+    expect(stuck).toEqual(['No puedo enviar «Oficina»: el botón «Continuar» no se activa.']);
+  });
+
+  it('says once that pressing the button does nothing when the click leads back to the same form', async () => {
+    const stuck: string[] = [];
+    const { prompts, shown } = setup(
+      () =>
+        el(
+          'Root',
+          {},
+          el('Form', { title: 'Pago' }),
+          el('Button', { onClick: h('nothing#onClick') }, 'Continuar'),
+        ),
+      { onStuck: (told) => stuck.push(stuckMessage(told)) },
+    );
+    const first = await waitFor(() => shown[0]);
+    await prompts.respond(first.itemId, form({}));
+    const second = await waitFor(() => shown[1]);
+    expect(stuck).toEqual(['No puedo enviar «Pago»: pulso «Continuar» y no pasa nada.']);
+    await prompts.respond(second.itemId, form({}));
+    await waitFor(() => shown[2]);
+    expect(stuck).toHaveLength(1);
+  });
+
   it('says once what the user does not know when a required field keeps the form shut', async () => {
     const unknown: string[][] = [];
+    const stuck: string[] = [];
     const yesNo = [
       { value: 'si', label: 'Sí' },
       { value: 'no', label: 'No' },
@@ -402,7 +444,7 @@ describe('InterfacePrompts', () => {
             'Seguir',
           ),
         ),
-      { onUnknown: (labels) => unknown.push(labels) },
+      { onUnknown: (labels) => unknown.push(labels), onStuck: (told) => stuck.push(told.title) },
     );
     const first = await waitFor(() => shown[0]);
     await prompts.respond(first.itemId, form({ tienes_el_contrato: 'si' }));
@@ -410,6 +452,8 @@ describe('InterfacePrompts', () => {
     const second = await waitFor(() => shown[1]);
     await prompts.respond(second.itemId, form({ tienes_el_contrato: 'si' }));
     expect(unknown).toHaveLength(1);
+    // Having said what they don't know, the user does not also say that the form is stuck.
+    expect(stuck).toEqual([]);
   });
 
   it('shows a tree that never holds still after a while', async () => {

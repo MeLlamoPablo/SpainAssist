@@ -373,6 +373,10 @@ interface Entry {
   renderedRev?: number;
   /** The user already said in chat what of this interface they don't know. */
   toldUnknown?: boolean;
+  /** The button the last answer pressed. */
+  pressed?: string;
+  /** The user already said in chat that they cannot send this interface. */
+  toldStuck?: boolean;
 }
 
 export interface InterfacePromptsOptions {
@@ -386,6 +390,12 @@ export interface InterfacePromptsOptions {
    * person stuck there says so in chat; it is called once per interface.
    */
   onUnknown?(labels: string[]): void;
+  /**
+   * The user couldn't submit the interface though no required field lacks an answer: its button
+   * stays disabled, or pressing it left the same form (`unchanged`). A person stuck there says so
+   * in chat; it is called once per interface, and never after `onUnknown`.
+   */
+  onStuck?(stuck: { title: string; button: string; unchanged?: true }): void;
   /** A render of an open interface (each rev once). */
   onRender?(render: { runId: string; key: string; rev: number; actionable: boolean }): void;
   /** How long a tree after an answer must hold still to be a prompt (default 1.5 s). */
@@ -396,6 +406,13 @@ export interface InterfacePromptsOptions {
   repeatSettleMs?: number;
   /** How long to wait for the re-render an event causes (default 3 s). */
   renderWaitMs?: number;
+}
+
+/** What a person writes in the chat about a form that takes no click. */
+export function stuckMessage(stuck: { title: string; button: string; unchanged?: true }): string {
+  return stuck.unchanged
+    ? `No puedo enviar «${stuck.title}»: pulso «${stuck.button}» y no pasa nada.`
+    : `No puedo enviar «${stuck.title}»: el botón «${stuck.button}» no se activa.`;
 }
 
 const POLL_MS = 50;
@@ -519,6 +536,9 @@ export class InterfacePrompts {
       return;
     }
     const form = interfaceForm(read, now.run.title ?? 'Pregunta');
+    // The click led back to the very form it was pressed on: asked again, and the user says so.
+    if (entry.pressed !== undefined && entry.answeredTree === JSON.stringify(now.tree))
+      this.stuck(entry, { title: form.title, button: entry.pressed, unchanged: true });
     if (entry.shown) {
       const was = entry.shown.form;
       if (
@@ -592,6 +612,7 @@ export class InterfacePrompts {
       if (label === undefined) {
         entry.answeredRev = now.rev;
         entry.answeredTree = JSON.stringify(now.tree);
+        entry.pressed = undefined;
         return;
       }
       const locator = form.buttons.get(label);
@@ -614,7 +635,7 @@ export class InterfacePrompts {
         if (button && unknown.length > 0 && !entry.toldUnknown) {
           entry.toldUnknown = true;
           this.options.onUnknown?.(unknown);
-        }
+        } else if (button) this.stuck(entry, { title: form.title, button: label });
         // Not answered as far as the form goes: what is on screen now is asked again.
         entry.answeredRev = shownRev;
         entry.answeredTree = undefined;
@@ -622,6 +643,7 @@ export class InterfacePrompts {
       }
       entry.answeredRev = now.rev;
       entry.answeredTree = JSON.stringify(now.tree);
+      entry.pressed = label;
       await this.options.port.uiEvent(entry.runId, entry.key, {
         handler: button.handler,
         rev: now.rev,
@@ -631,6 +653,13 @@ export class InterfacePrompts {
       entry.answering = false;
       if (this.entries.get(`${entry.runId}\u0000${entry.key}`) === entry) this.schedule(entry);
     }
+  }
+
+  /** The user says in chat, once, that they cannot send the interface. */
+  private stuck(entry: Entry, stuck: { title: string; button: string; unchanged?: true }): void {
+    if (entry.toldUnknown || entry.toldStuck) return;
+    entry.toldStuck = true;
+    this.options.onStuck?.(stuck);
   }
 
   /** Waits for the re-render an event causes (none comes when the tree did not change). */

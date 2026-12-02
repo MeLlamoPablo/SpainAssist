@@ -155,6 +155,22 @@ describe('answerer: forms', () => {
     await expect(strict).rejects.toMatchObject({ code: 'invalid_output' });
   });
 
+  it('tells the model which files the form asks for and the persona does not have', async () => {
+    env = await startEnv({ mock: mockWith(reply({ fullName: 'María' })) });
+    const { answerer } = await answererFor();
+    const fields = form.fields!.filter((f) => f.key === 'fullName' || f.key === 'upload');
+    await answerer.answer({
+      persona: PERSONA,
+      prompt: { ...form, fields },
+      missingDocuments: ['Copia del DNI del vendedor'],
+    });
+    const prompt = userPromptSent();
+    expect(prompt).toContain('"files_you_do_not_have": [\n    "Copia del DNI del vendedor"\n  ]');
+    expect(prompt).toContain('When an option or a button says that you do not have one, pick it.');
+    await answerer.answer({ persona: PERSONA, prompt: { ...form, fields } });
+    expect(userPromptSent()).not.toContain('files_you_do_not_have');
+  });
+
   it('does not call the model when only the harness can answer (secrets, documents)', async () => {
     env = await startEnv();
     const { answerer } = await answererFor();

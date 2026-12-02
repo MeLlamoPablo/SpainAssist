@@ -438,7 +438,11 @@ through interfaces they render. The harness reads them so (`src/run/app/interfac
   answerer can use no option or button of an interface, the user never leaves it silently (its
   agent would wait for good): they write in the chat what the answerer says, or that no option
   fits. The answerer may also choose to write instead of answering any form, as a last resort when
-  no option lets the user say what the procedure needs. Each such message costs points (Scoring).
+  no option lets the user say what the procedure needs. A form that takes no click gets one
+  message too: its button stays disabled though no required field lacks an answer ("No puedo
+  enviar «…»: el botón «…» no se activa"), or the click leads back to the same form ("pulso «…» y
+  no pasa nada"). The answerer is told which of the form's files the user does not have. Each such
+  message costs points (Scoring).
 - **Bridge calls are tool calls.** A run's call through the bridge is a `tool_start` named by
   its method (`browser.loginClave`, `browser.open`, `downloads.save`, `vault.document`), under an id
   that starts with `bridge-`: the rules that name steps judge those. They do not count against the

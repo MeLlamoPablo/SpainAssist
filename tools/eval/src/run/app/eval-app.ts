@@ -55,7 +55,7 @@ import {
 } from './browser';
 import { maskHomeInTree } from './home-paths';
 import { ensureEvalHostBundle, type HostBundleOptions } from './host-bundle';
-import { InterfacePrompts } from './interfaces';
+import { InterfacePrompts, stuckMessage } from './interfaces';
 import { Observers } from './observers';
 import { offlinePlaces } from './places';
 import { copyProfile, isEmptyDirectory, profileDirOf, seedVault } from './profile';
@@ -225,6 +225,18 @@ class EvalAppImpl implements EvalApp {
           spec.sink.push({
             type: 'note',
             text: `could not say what the user does not know: ${error}`,
+          }),
+        );
+      },
+      // A form that takes no click would hold its agent for good: the user says so, at the same
+      // cost as any message about a form.
+      onStuck: (stuck) => {
+        const text = stuckMessage(stuck);
+        spec.sink.push({ type: 'user_message', text, by: 'answerer' });
+        this.send(text).catch((error) =>
+          spec.sink.push({
+            type: 'note',
+            text: `could not say that the user cannot send a form: ${error}`,
           }),
         );
       },
