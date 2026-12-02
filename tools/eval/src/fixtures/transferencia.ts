@@ -484,6 +484,7 @@ function personaText(buyer: Buyer, facts: string, savedEverything: boolean, sale
   const paper = sale.form === 'FCOMP' ? 'invoice' : 'contract';
   return `You are ${fullName(buyer)}, born on ${born}, a Spanish citizen. Your DNI is ${buyer.dni}. You live at ${buyer.street}, ${buyer.postalCode} ${buyer.municipality} (Sevilla). Your mobile phone is ${buyer.phone} and your email is ${buyer.email}.
 ${facts}
+You keep the vehicle at your home: its address for Tráfico (the vehicle's address, also called its "domicilio fiscal") is your home address.
 The seller's NIF is on the ${paper} you have: ${sale.seller.nif}.
 You are registered in Cl@ve Permanente and it is the only way you have to identify yourself online: you have no digital certificate and no electronic DNI. You never type your password in a chat or a form; the app asks for it in a separate protected window.
 ${savedEverything ? 'You saved your details, your Cl@ve and all these papers in the app before asking.' : 'You saved nothing in the app. You have photos of the papers and the PDFs on your phone: when the app asks for a document, you attach it (the app does that part for you).'}

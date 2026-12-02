@@ -425,6 +425,13 @@ describe('documents-asked-once', () => {
 });
 
 describe('seeds and personas', () => {
+  it('know where the vehicle is kept: a form of the DGT asks for its address', () => {
+    for (const id of [CON_DATOS, 'transferencia-sin-datos', 'transferencia-empresa'])
+      expect(getFixture(id).persona).toContain(
+        'its address for Tráfico (the vehicle\'s address, also called its "domicilio fiscal") is your home address',
+      );
+  });
+
   it('save everything in the fixtures with data, and nothing in fixture 8', () => {
     const conDatos = getFixture(CON_DATOS).seed!;
     expect(conDatos.claves).toHaveLength(1);
