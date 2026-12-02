@@ -228,6 +228,8 @@ describe.each(dni.map((f) => [f.id, f] as const))('DNI fixture %s', (_id, fixtur
       },
     ]);
     expect(fixture.persona).toContain('SPAIN');
+    // How to pay the fee is asked now and then: the answer is no reason for a chat message.
+    expect(fixture.persona).toContain('You will pay the renewal fee at the office, in cash');
   });
 });
 
