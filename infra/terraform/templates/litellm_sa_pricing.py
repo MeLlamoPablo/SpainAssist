@@ -149,6 +149,7 @@ refresh()
 threading.Thread(target=refresh_forever, name="sa-pricing-refresh", daemon=True).start()
 
 CHAT_CALL_TYPES = {"completion", "acompletion"}
+FALLBACK_FIELDS = ("models", "route")
 
 
 def has_price(model: str) -> bool:
@@ -172,6 +173,15 @@ class PricedModelsOnly(CustomLogger):
 
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
         model = data.get("model")
+        # OpenRouter's fallback list: LiteLLM forwards it unchecked, and a caller can make the
+        # key's model fail (provider.ignore, tools) so that a model the key may not call answers,
+        # while the budget reservation uses the cheaper model's price.
+        bodies = (data, data.get("extra_body") if isinstance(data.get("extra_body"), dict) else {})
+        if call_type in CHAT_CALL_TYPES and any(field in body for body in bodies for field in FALLBACK_FIELDS):
+            raise HTTPException(
+                status_code=400,
+                detail={"error": "OpenRouter model fallbacks (models, route) are not available."},
+            )
         if call_type in CHAT_CALL_TYPES and isinstance(model, str) and not has_price(model):
             # Coalesce concurrent misses; fetching the public catalog must not block chat traffic.
             async with self._miss_lock:

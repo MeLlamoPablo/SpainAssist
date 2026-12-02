@@ -202,6 +202,11 @@ the IP. The relay and the webhook host are on `<domain>` only.
   A missing chat price triggers one refresh and recheck before rejection, off the event loop.
   Concurrent misses share the refresh; miss-triggered attempts (including failures) are limited
   to one per minute per process across all model names. Already priced calls proceed immediately.
+  It also rejects chat calls with OpenRouter's fallback fields (`models`, `route`, also in
+  `extra_body`): LiteLLM forwards them unchecked, and a caller who makes the key's model fail
+  (`provider.ignore`, `tools`) gets an answer from a model the key may not call, reserved at the
+  cheaper model's price, so one call could go far past the key's budget. `provider` preferences
+  stay allowed (the call transcriber sends them).
   The container log shows `sa_pricing: registered N OpenRouter prices`.
 
   Offline pricing callback tests: `python3 -m unittest discover -s infra/tests -v` (standard

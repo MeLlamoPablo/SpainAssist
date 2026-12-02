@@ -54,8 +54,8 @@ class PricingTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(patch.stopall)
         self.litellm.register_model.reset_mock()
 
-    async def call(self, model="inception/mercury-3", call_type="acompletion"):
-        data = {"model": model}
+    async def call(self, model="inception/mercury-3", call_type="acompletion", **body):
+        data = {"model": model, **body}
         result = await self.pricing.handler.async_pre_call_hook(None, None, data, call_type)
         self.assertIs(result, data)
         return result
@@ -148,6 +148,17 @@ class PricingTests(unittest.IsolatedAsyncioTestCase):
             release.set()
             await asyncio.gather(*tasks)
         self.fetch.assert_called_once()
+
+    async def test_openrouter_model_fallbacks_are_rejected(self):
+        self.litellm.model_cost["openrouter/known"] = {"input_cost_per_token": 0.000001}
+        fallbacks = ({"models": ["openai/gpt-4o"]}, {"route": "fallback"}, {"extra_body": {"models": ["openai/gpt-4o"]}})
+        for body in fallbacks:
+            with self.subTest(body=body), self.assertRaises(HTTPException) as caught:
+                await self.call("known", **body)
+            self.assertEqual(caught.exception.status_code, 400)
+        # Provider preferences without fallback models stay allowed (the call transcriber sends them).
+        await self.call("known", provider={"zdr": True, "data_collection": "deny"})
+        await self.call("unpriced", "transcription", models=["openai/gpt-4o"])
 
     def test_embedding_models_are_priced_as_embeddings(self):
         embedding = catalog_model("google/gemini-embedding-001", "0.00000015", "0")
