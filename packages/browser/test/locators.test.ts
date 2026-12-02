@@ -80,7 +80,9 @@ describe('locator chains', () => {
     // Two buttons match "Enviar" without exact: Playwright's strictness, in plain words.
     await expect(
       t.service.click(id, target([['getByRole', 'button', { name: 'Enviar' }]])),
-    ).rejects.toThrow(/matches 2 elements: make it specific/);
+    ).rejects.toThrow(
+      "matches 2 elements: make it specific (exact: true, filter, nth, first). 2 of them are visible. Each one alone: getByRole('button', { name: 'Enviar', exact: true }) | getByRole('button', { name: 'Enviar más tarde' })",
+    );
     expect(
       await t.service.query(
         id,

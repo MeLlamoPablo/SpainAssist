@@ -1651,8 +1651,37 @@ export class PlaywrightBrowserService implements BrowserService {
     }
     throw new BrowserError(
       'bad_input',
-      `${describeChain(chain)} matches ${count} elements: make it specific (exact: true, filter, nth, first).`,
+      `${describeChain(chain)} matches ${count} elements: make it specific (exact: true, filter, nth, first).${await this.describeMatches(loc, count)}`,
     );
+  }
+
+  /** What tells the matches of a locator apart: how many show, and Playwright's locator for each. */
+  private async describeMatches(loc: Locator, count: number): Promise<string> {
+    const looked = Math.min(count, 30);
+    const shows = await Promise.all(
+      Array.from({ length: looked }, (_, i) =>
+        loc
+          .nth(i)
+          .isVisible()
+          .catch(() => false),
+      ),
+    );
+    const visible = shows.filter(Boolean).length;
+    // Playwright's strictness error names each match ("aka getByRole(…)").
+    const strict = await loc.elementHandle({ timeout: 1_000 }).then(
+      (handle) => {
+        void handle?.dispose();
+        return '';
+      },
+      (err) => errorMessage(err),
+    );
+    const names = [...strict.matchAll(/\baka (.+)$/gm)]
+      .slice(0, 5)
+      .map((m) => (m[1] ?? '').trim().slice(0, 160));
+    const of = looked < count ? `the first ${looked}` : 'them';
+    return ` ${visible} of ${of} ${visible === 1 ? 'is' : 'are'} visible.${
+      names.length > 0 ? ` Each one alone: ${names.join(' | ')}` : ''
+    }`;
   }
 
   private async refInfo(
