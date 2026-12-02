@@ -101,7 +101,13 @@ export const Appointment = z.object({
 export type Appointment = z.infer<typeof Appointment>;
 
 export const NextAction = z.object({
-  text: z.string().min(1).max(300),
+  text: z
+    .string()
+    .min(1)
+    .max(
+      300,
+      "at most 300 characters: only the next thing to do. Details go in a step's detail or in the summary (1000 characters each)",
+    ),
   owner: NextActionOwner,
   appointment: Appointment.optional(),
 });

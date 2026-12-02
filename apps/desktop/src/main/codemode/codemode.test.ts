@@ -309,6 +309,30 @@ describe('a run', () => {
     expect(stale.error?.message).toMatch(/changed since you read it/);
   });
 
+  it('says which option it got and what a text may hold when an update is not valid', async () => {
+    const { app, agentLib } = await open();
+    const { token } = await anAgent(app, agentLib);
+    await call(app, token, 'run.begin', { source: 's' });
+    const made = await call(app, token, 'procs.getOrCreate', {
+      id: 'dni',
+      title: 'Renovar el DNI',
+    });
+    const update = (patch: object) =>
+      call(app, token, 'procs.update', {
+        id: made.result.id,
+        expectedVersion: made.result.version,
+        patch,
+      });
+    const step = { id: 'cita', title: 'Pedir cita', status: 'in_progress' };
+    expect((await update({ steps: [step] })).error?.message).toBe(
+      'Invalid params: patch.steps.0.status: Invalid option: expected one of "pending"|"current"|"done"|"skipped"|"failed" (got "in_progress")',
+    );
+    const long = { text: 'a'.repeat(301), owner: 'user' };
+    expect((await update({ nextAction: long })).error?.message).toBe(
+      "Invalid params: patch.nextAction.text: at most 300 characters: only the next thing to do. Details go in a step's detail or in the summary (1000 characters each)",
+    );
+  });
+
   it('validates interfaces before the renderer sees them and locates every map address', async () => {
     const { app, agentLib } = await open();
     const { token } = await anAgent(app, agentLib);

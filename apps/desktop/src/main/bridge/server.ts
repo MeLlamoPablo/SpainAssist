@@ -97,10 +97,18 @@ function isBridgeMethod(name: string): name is BridgeMethod {
   return Object.hasOwn(BridgeParams, name);
 }
 
-function summarizeZodError(error: z.ZodError): string {
+function summarizeZodError(error: z.ZodError, input: unknown): string {
   return error.issues
     .slice(0, 5)
-    .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+    .map((i) => {
+      // Only an option that does not exist is shown back: other values may be personal data.
+      const got =
+        i.code === 'invalid_value'
+          ? i.path.reduce<unknown>((at, key) => (at as Record<PropertyKey, unknown>)?.[key], input)
+          : undefined;
+      const shown = typeof got === 'string' ? ` (got ${JSON.stringify(got.slice(0, 40))})` : '';
+      return `${i.path.join('.') || '(root)'}: ${i.message}${shown}`;
+    })
     .join('; ');
 }
 
@@ -243,7 +251,11 @@ export class BridgeServer {
     }
     const parsed = BridgeParams[method].safeParse(raw);
     if (!parsed.success)
-      return this.fail(res, 'bad_request', `Invalid params: ${summarizeZodError(parsed.error)}`);
+      return this.fail(
+        res,
+        'bad_request',
+        `Invalid params: ${summarizeZodError(parsed.error, raw)}`,
+      );
 
     const log = this.deps.logger;
     try {
