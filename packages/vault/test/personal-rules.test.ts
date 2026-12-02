@@ -41,6 +41,11 @@ describe('personal field rules', () => {
     expectRule('dniNumber', 'invalid_check_digit', ['12345678Z', '12.345.678-z'], ['12345678A']);
   });
 
+  it('says that a NIE given as the DNI number belongs under the TIE number', () => {
+    expect(rejection('dniNumber', 'X1234567L')).toBe('nie_under_dni');
+    expect(rejection('dniNumber', 'X1234567A')).toBe('invalid_check_digit');
+  });
+
   it('checks the NIE letter of a TIE', () => {
     expectRule('tieNumber', 'invalid_check_digit', ['X1234567L'], ['X1234567A', '12345678Z']);
   });

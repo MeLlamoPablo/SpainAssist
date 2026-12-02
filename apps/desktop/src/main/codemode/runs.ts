@@ -106,6 +106,9 @@ function rejectedAnswersNote(key: string, rejected: PersonalSaveIssue[]): string
   const dates = rejected.some((r) => r.reason === 'invalid_date')
     ? ' Dates are DD/MM/YYYY or YYYY-MM-DD.'
     : '';
+  // A NIE in the DNI's field is a right answer under the wrong key: nothing to ask again.
+  if (rejected.every((r) => r.reason === 'nie_under_dni'))
+    return `The app did not save these answers of the interface "${key}" to the user's data: ${list}. dniNumber takes a DNI and the user gave a NIE: save it with api.vault.save under tieNumber, and do not ask the user again.`;
   return `The app did not save these answers of the interface "${key}" to the user's data: ${list}.${dates} Ask the user again, or save a corrected value with api.vault.save.`;
 }
 

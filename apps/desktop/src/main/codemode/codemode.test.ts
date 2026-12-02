@@ -438,6 +438,10 @@ describe('answers for Mis datos', () => {
       note: expect.stringContaining('passportExpiry (invalid_date)'),
     });
     expect(closed.result?.note).not.toContain('31/02/2026');
+    const nie = await answer(app, token, field({ vaultKey: 'dniNumber', value: 'X1234567L' }));
+    expect(nie.result?.note).toBe(
+      'The app did not save these answers of the interface "datos" to the user\'s data: dniNumber (nie_under_dni). dniNumber takes a DNI and the user gave a NIE: save it with api.vault.save under tieNumber, and do not ask the user again.',
+    );
     const personal = (key: string) =>
       app.services.vault.overview().personal.find((p) => p.key === key);
     expect(personal('dniExpiry')).toMatchObject({ value: '2026-12-04', source: 'form' });

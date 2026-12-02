@@ -166,6 +166,12 @@ export function normalizePersonalInput(
     value = compactId(value);
     if (!/^[A-Z0-9]{3,20}$/.test(value))
       throw invalid(`"${key}" is not a valid document number`, 'invalid_document_number', key);
+    if (key === 'dniNumber' && isNie(value))
+      throw invalid(
+        '"dniNumber" takes a DNI; this is a NIE: its key is tieNumber',
+        'nie_under_dni',
+        key,
+      );
     if (DOCUMENT_NUMBER_RULES[key] && !DOCUMENT_NUMBER_RULES[key](value))
       throw invalid(
         `"${key}" fails its check`,
