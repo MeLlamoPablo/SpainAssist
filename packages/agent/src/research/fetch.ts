@@ -561,9 +561,14 @@ export function htmlToMarkdown(
     }
   }
   if (!contentHtml) {
+    // The first candidate with text: a page may carry an empty <main> before the real one.
     const root =
       (mode === 'auto'
-        ? document.querySelector('main, [role="main"], #main, #content, #contenido, article')
+        ? [
+            ...document.querySelectorAll(
+              'main, [role="main"], #main, #content, #contenido, article',
+            ),
+          ].find((el) => cleanText(el.textContent) !== '')
         : null) ?? document.body;
     if (mode === 'auto' && root) {
       for (const el of root.querySelectorAll(
@@ -575,7 +580,11 @@ export function htmlToMarkdown(
     contentHtml = root?.innerHTML ?? document.toString();
   }
   turndown ??= createTurndown();
-  return { title, markdown: tidyMarkdown(turndown.turndown(contentHtml)) };
+  const markdown = tidyMarkdown(turndown.turndown(contentHtml));
+  // Never an empty page for a body that has text.
+  if (!markdown && document.body && cleanText(document.body.textContent))
+    return { title, markdown: tidyMarkdown(turndown.turndown(document.body.innerHTML)) };
+  return { title, markdown };
 }
 
 // ---------------------------------------------------------------------------------------------

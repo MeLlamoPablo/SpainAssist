@@ -195,6 +195,19 @@ describe('helpers', () => {
     expect(markdown).not.toContain('tracker');
   });
 
+  it('reads the main element that has text, and the body when the chosen part is empty', () => {
+    const twoMains =
+      '<html><body><main></main><main><h1>Sede electrónica</h1><p>Trámites del INE.</p></main></body></html>';
+    expect(htmlToMarkdown(twoMains, 'https://sede.example.gob.es/').markdown).toBe(
+      '# Sede electrónica\n\nTrámites del INE.',
+    );
+    const onlyNav =
+      '<html><body><main><nav><a href="/tramites">Trámites</a></nav></main><p>El texto está fuera.</p></body></html>';
+    expect(htmlToMarkdown(onlyNav, 'https://sede.example.gob.es/').markdown).toBe(
+      'El texto está fuera.',
+    );
+  });
+
   it('detects charsets from BOM and XML declarations', () => {
     const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...Buffer.from('hola', 'utf8')]);
     expect(decodeBody('text/plain', bom).charset).toBe('utf-8');
