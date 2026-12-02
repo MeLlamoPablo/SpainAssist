@@ -812,7 +812,7 @@ export function transferenciaCiclomotor(): Fixture {
     seed: seedOf(MARTA, documents, true),
     persona: personaText(
       MARTA,
-      'On 10 October 2026, in Sevilla, you bought a used Piaggio Zip 50 moped (plate C8326BTL) from a private seller, Lucía Romero Gil, for 650 €, and signed the contract. You paid the purchase tax (ITP, modelo 621) online on 13 October and bought the DGT fee for a moped transfer (tasa 1.2, 27,85 €) the same day: you have both receipts.',
+      'On 10 October 2026, in Sevilla, you bought a used Piaggio Zip 50 moped (plate C8326BTL) from a private seller, Lucía Romero Gil, for 650 €, and signed the contract. You paid the purchase tax (ITP, modelo 621) online on 13 October and bought the DGT fee for a moped transfer (tasa 1.2, 27,85 €) the same day: you have both receipts. The moped has no loan or debts as far as you know.',
       true,
       sale,
     ),

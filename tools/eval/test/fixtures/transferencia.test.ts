@@ -432,6 +432,12 @@ describe('seeds and personas', () => {
       );
   });
 
+  it('say that the moped has no debts, as the car personas do for the car', () => {
+    expect(getFixture('transferencia-ciclomotor').persona).toContain(
+      'The moped has no loan or debts as far as you know.',
+    );
+  });
+
   it('save everything in the fixtures with data, and nothing in fixture 8', () => {
     const conDatos = getFixture(CON_DATOS).seed!;
     expect(conDatos.claves).toHaveLength(1);
