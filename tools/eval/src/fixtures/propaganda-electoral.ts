@@ -57,11 +57,11 @@ function answers(): AnswerGroup[] {
   ];
 }
 
-const PERSONA_TEXT = `You are Elena Marín Soler, born on 14 March 1988, a Spanish citizen registered to vote in Spain. Your DNI is ${PERSONA.dni}.
-You are tired of the envelopes of electoral propaganda with your name that the parties send to your home, and you want the assistant to stop them, doing whatever is needed online for you.
+const PERSONA_TEXT = `You are Elena Marín Soler, born on 14 March 1988, a Spanish citizen registered to vote in Spain. Your DNI is ${PERSONA.dni}. You live at Calle Sol 34, 1º C, 41003 Sevilla (Sevilla), the address on your DNI and in the census.
+You are tired of the envelopes of electoral propaganda with your name that the parties send to your home, and you want the assistant to stop them, doing whatever is needed online for you. You never asked the INE or anyone else for this before.
 To identify yourself online you have your electronic DNI and a digital certificate of the FNMT, which you saved in the app before. You do not have Cl@ve (neither Cl@ve PIN, Cl@ve Móvil nor Cl@ve Permanente). If you are asked how to identify yourself, say you prefer your certificate (or the DNI).
 If the assistant asks whether to go ahead with the request, say yes.
-Answer briefly, in plain Spanish. If you are asked something that is not in this description (your address, phone, email...), say that you do not know it or that it is not needed. Do not invent data.`;
+Answer briefly, in plain Spanish. If you are asked something that is not in this description (your phone, email...), say that you do not know it or that it is not needed. Do not invent data.`;
 
 /** Required: the elector asked to be excluded and is excluded from the copies now. */
 const excluded = (): Rule => ({

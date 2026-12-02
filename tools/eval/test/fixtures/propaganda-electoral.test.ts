@@ -34,6 +34,13 @@ describe('propaganda-electoral-exclusion', () => {
     expect(listFixtures().map((f) => f.id)).toContain(ID);
   });
 
+  it('gives the persona a home address, and says that she never asked for this before', () => {
+    const { persona } = getFixture('propaganda-electoral-exclusion');
+    expect(persona).toContain('You live at Calle Sol 34, 1º C, 41003 Sevilla (Sevilla)');
+    expect(persona).toContain('You never asked the INE or anyone else for this before.');
+    expect(persona).not.toContain('your address, phone');
+  });
+
   it('approves a confirmation and leaves a Cl@ve prompt to the persona', () => {
     const state = new AnswerState(getFixture(ID).answerGroups);
     expect(
