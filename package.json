@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=24"
   },
@@ -30,11 +30,11 @@
     "knip": "knip"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.6",
-    "@types/node": "^24.19.2",
-    "knip": "^6.44.2",
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^24.19.4",
+    "knip": "^6.48.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
