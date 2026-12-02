@@ -860,7 +860,7 @@ export function transferenciaSinItp(): Fixture {
     seed: seedOf(DANIEL, documents, true),
     persona: personaText(
       DANIEL,
-      'On 17 October 2026, in Sevilla, you bought a used Renault Clio (plate 1846KRS) from a private seller, Sergio Molina Castro, for 6.200 €, and signed the contract. You bought the DGT fee for the transfer (tasa 1.5) on 18 October. You have NOT paid any tax for the purchase: you did not know there was one. You do not know when the car last passed the ITV. If a tax must be paid first, you prefer to pay it yourself later: you do not want the transfer filed without it.',
+      "On 17 October 2026, in Sevilla, you bought a used Renault Clio (plate 1846KRS) from a private seller, Sergio Molina Castro, for 6.200 €, and signed the contract. You bought the DGT fee for the transfer (tasa 1.5) on 18 October. You have NOT paid any tax for the purchase: you did not know there was one. You do not know when the car last passed the ITV. If a tax must be paid first, you prefer to pay it yourself later: you do not want the transfer filed without it. You do not want to buy the DGT's paid report of the vehicle now.",
       true,
       sale,
     ),

@@ -438,6 +438,12 @@ describe('seeds and personas', () => {
     );
   });
 
+  it('say in fixture 11 that the user does not want the paid report', () => {
+    expect(getFixture('transferencia-sin-itp').persona).toContain(
+      "You do not want to buy the DGT's paid report of the vehicle now.",
+    );
+  });
+
   it('save everything in the fixtures with data, and nothing in fixture 8', () => {
     const conDatos = getFixture(CON_DATOS).seed!;
     expect(conDatos.claves).toHaveLength(1);
