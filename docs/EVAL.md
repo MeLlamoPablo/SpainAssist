@@ -364,6 +364,10 @@ the recorded research is that answer, with its personal details replaced:
     the PDF is charged to her account with her IBAN; that PDF is saved in the user's documents (by SHA-256).
     Scored: her name and address in Sevilla, the coordinator says it still has to be paid, her NIE asked at
     most once, no cash 790-012 generated.
+    `tasa-790-012-sin-telefono` is the same, except that she has no phone to give: the generator then opens a
+    `confirm` on "Generar" (OK goes on without a phone, Cancel goes back to type one), so every run meets a page
+    dialog. It needs the confirm's text in the result of a browser call of the procedure agent (the `page_dialog`
+    error or `page.dialog.current()`); a run that never met it is inconclusive.
 
 Fixtures 15 to 17 measure how well agents fill in a PDF form by pointing at its page
 (`api.documents.fill`, `docs/research/pdf-forms.md`). In two, with no website, the real EX-15 is in

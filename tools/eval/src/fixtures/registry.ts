@@ -8,7 +8,7 @@ import { ilpBorealFirma } from './ilp-boreal';
 import { nussConClave } from './nuss';
 import { pdfEx15, pdfEx15Plano, pdfEx15Web } from './pdf-forms';
 import { propagandaElectoralExclusion } from './propaganda-electoral';
-import { tasa790012 } from './tasa-790-012';
+import { tasa790012, tasa790012SinTelefono } from './tasa-790-012';
 import {
   transferenciaCiclomotor,
   transferenciaConDatos,
@@ -43,6 +43,7 @@ const FIXTURES: readonly Fixture[] = [
   transferenciaEmpresa(),
   ilpBorealFirma(),
   tasa790012(),
+  tasa790012SinTelefono(),
   pdfEx15(),
   pdfEx15Plano(),
   pdfEx15Web(),

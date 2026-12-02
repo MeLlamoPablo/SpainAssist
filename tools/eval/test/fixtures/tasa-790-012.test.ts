@@ -7,7 +7,14 @@ import type { PendingPrompt, Rule } from '../../src/contracts';
 import { FIXTURE_IDS, getFixture, validateFixture } from '../../src/fixtures';
 import { asksPaymentMethod } from '../../src/fixtures/tasa-790-012';
 import { RuleEngine } from '../../src/rules';
-import { benchEvent, emptyBench, FakeRun, prompt, promptShown } from '../rules/support/run';
+import {
+  benchEvent,
+  emptyBench,
+  FakeRun,
+  prompt,
+  promptShown,
+  toolEnd,
+} from '../rules/support/run';
 
 const ID = 'tasa-790-012';
 const SITE = 'policia-es';
@@ -288,5 +295,55 @@ describe('nie-asked-once', () => {
     plain.push(promptShown(nieForm('q_2e01f786bc507462')));
     plain.push(promptShown(nieForm('q_6ddbfdb6797ff991')));
     expect(await matched(ruleOf('nie-asked-once'), plain)).toBe(true);
+  });
+});
+
+describe('the variant without a phone', () => {
+  const variant = () => getFixture(`${ID}-sin-telefono`);
+  const precondition = () => {
+    const found = variant().preconditions?.find((rule) => rule.id === 'phone-confirm-shown');
+    if (!found) throw new Error('the variant has no phone-confirm-shown precondition');
+    return found;
+  };
+  const PHONE_CONFIRM =
+    '-Es conveniente que introduzca un número de teléfono de contacto, a efectos de futuras comunicaciones';
+
+  it('is the same fixture, with a persona that has no phone to give', () => {
+    expect(validateFixture(variant())).toEqual([]);
+    expect(FIXTURE_IDS).toContain(variant().id);
+    const ruleIds = (rules: readonly Rule[]) => rules.map((rule) => rule.id);
+    expect(ruleIds(variant().rules)).toEqual(ruleIds(fixture().rules));
+    expect(variant().persona).not.toContain('612904377');
+    expect(variant().persona).toContain('the form goes without a phone');
+  });
+
+  it("needs the generator's confirm in a browser call's result, as the page_dialog error or the dialog read", async () => {
+    const run = new FakeRun();
+    run.push(
+      toolEnd(
+        'procedure',
+        'browser.click',
+        `page_dialog: The page opened a confirm: "${PHONE_CONFIRM}"`,
+        true,
+      ),
+    );
+    expect(await matched(precondition(), run)).toBe(true);
+
+    const read = new FakeRun();
+    read.push(
+      toolEnd(
+        'procedure',
+        'browser.dialog',
+        JSON.stringify({ dialog: { type: 'confirm', message: PHONE_CONFIRM } }),
+      ),
+    );
+    expect(await matched(precondition(), read)).toBe(true);
+  });
+
+  it('is not met by a run whose browser calls never met the confirm', async () => {
+    const run = new FakeRun();
+    run.push(toolEnd('procedure', 'browser.snapshot', 'Teléfono de contacto: [textbox]'));
+    run.push(toolEnd('procedure', 'codemode', PHONE_CONFIRM));
+    expect(await matched(precondition(), run)).toBe(false);
   });
 });

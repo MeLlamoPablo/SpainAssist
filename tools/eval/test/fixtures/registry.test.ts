@@ -58,6 +58,7 @@ describe('registry', () => {
       'transferencia-empresa',
       'ilp-boreal-firma',
       'tasa-790-012',
+      'tasa-790-012-sin-telefono',
       'pdf-ex15',
       'pdf-ex15-plano',
       'pdf-ex15-web',

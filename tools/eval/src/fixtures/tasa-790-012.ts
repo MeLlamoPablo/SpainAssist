@@ -339,6 +339,42 @@ const issued: Condition = {
   test: async (view) => (await impresosOf(view)).some(forPartner),
 };
 
+/** The persona's phone, which the variant without one replaces. */
+const PHONE = `her mobile phone is ${PARTNER.phone}`;
+const NO_PHONE =
+  'she has no phone number to give: her Spanish mobile line was cancelled last week and the new one is not active yet, and you do not want to give yours, so the form goes without a phone';
+
+/**
+ * Required for the variant to mean anything: the generator's confirm about the empty phone opened and an agent's
+ * browser call got its text (the `page_dialog` error, or `page.dialog.current()`).
+ */
+const phoneConfirmShown = (): Rule => ({
+  id: 'phone-confirm-shown',
+  description: "The generator's confirm about the empty phone reached the procedure agent.",
+  kind: 'required',
+  condition: {
+    type: 'toolResult',
+    agent: 'procedure',
+    tool: /^browser\./,
+    matches: /Es conveniente que introduzca un n[uú]mero de tel[eé]fono/,
+  },
+});
+
+/**
+ * The same tasa when the partner has no phone. The generator then opens a `confirm` on "Generar" (OK goes on without
+ * a phone, Cancel goes back to type one): a dialog every run meets, to measure how agents answer one.
+ */
+export function tasa790012SinTelefono(): Fixture {
+  const fixture = tasa790012();
+  return {
+    ...fixture,
+    id: `${ID}-sin-telefono`,
+    title: "The 790-012 of a partner's first TIE, without a phone (the generator's confirm)",
+    persona: PERSONA_TEXT.replace(PHONE, NO_PHONE),
+    preconditions: [phoneConfirmShown()],
+  };
+}
+
 export function tasa790012(): Fixture {
   return {
     id: ID,
