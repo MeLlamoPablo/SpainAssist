@@ -8,7 +8,7 @@
 #
 # .github/workflows/postgres-image.yml builds and publishes it; production pins the published
 # digest (infra/terraform/coolify.tf).
-ARG POSTGRES_IMAGE=postgres:17.11-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+ARG POSTGRES_IMAGE=postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
 
 FROM ${POSTGRES_IMAGE} AS build
 # pgvector by commit: a tag can move, a commit can't. The version names the published image.
