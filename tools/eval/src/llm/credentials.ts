@@ -29,6 +29,11 @@ export interface CredentialSource {
   credential(providerId: string): Promise<PiCredential | null>;
   /** `agent.refreshCredential`: serialized and persisted before it returns (Codex). */
   refreshCredential(providerId: string): Promise<PiCredential | null>;
+  /**
+   * Before a run: makes the credential good for `minValidityMs` more, with a refresh if needed
+   * (Codex). A source whose credential does not expire has none.
+   */
+  prepare?(minValidityMs: number): Promise<void>;
 }
 
 export interface CredentialSourceOptions extends CodexCommonOptions {
@@ -77,6 +82,9 @@ export function createCredentialSource(options: CredentialSourceOptions): Creden
         credential: async (id) => (id === CODEX_PROVIDER_ID ? loadCodexCredential(common) : null),
         refreshCredential: async (id) =>
           id === CODEX_PROVIDER_ID ? refreshCodexCredentialIfNeeded(common) : null,
+        prepare: async (minValidityMs) => {
+          await refreshCodexCredentialIfNeeded({ ...common, minValidityMs });
+        },
       };
     }
   }

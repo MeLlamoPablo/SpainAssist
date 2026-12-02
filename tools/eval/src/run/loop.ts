@@ -202,6 +202,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 const DEFAULT_RESUME_PROMPT = 'Sigue donde lo dejaste, por favor.';
 const DEFAULT_EVALUATE_INTERVAL_MS = 250;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 15_000;
+/** How much longer than the run's wall clock its credential must last (start-up, the end). */
+const CREDENTIAL_MARGIN_MS = 10 * 60_000;
 
 /** Signals a terminal sends a whole process group (Ctrl-C, closing it, `kill` of the group). */
 const INTERRUPT_SIGNALS: ReadonlySet<string> = new Set(['SIGINT', 'SIGTERM', 'SIGHUP']);
@@ -470,6 +472,11 @@ class FixtureRun {
     const { options, fixture, loaded } = this;
     const { bench } = options;
     try {
+      // A token that expires while the run goes on ends it for a reason that is not the agent's:
+      // the app's clock is the world's, so it never sees that the token needs a refresh.
+      const lasts = this.limits.wallClockMs + CREDENTIAL_MARGIN_MS;
+      await options.credentials.prepare?.(lasts);
+      await options.answerer?.credentials.prepare?.(lasts);
       const credential = await options.credentials.credential(options.credentials.providerId);
       if (credential) this.secrets.addAll(credentialSecrets(credential));
       const own = options.answerer?.credentials;

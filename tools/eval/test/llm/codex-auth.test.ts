@@ -297,6 +297,22 @@ describe('Codex login and credential store (dev only)', () => {
       expect(readCodexFile(t.home)!.credential.refresh).toBe('refresh-2');
     });
 
+    it('prepares a run: refreshes a token that would expire before the run ends, and no other', async () => {
+      await login();
+      const source = createCredentialSource({
+        provider: 'codex',
+        home: t.home,
+        consent: true,
+        codex: { endpoints: auth.endpoints },
+      });
+      // The fake's token lasts 10 days: enough for a run of 25 minutes.
+      await source.prepare?.(25 * 60_000);
+      expect(readCodexFile(t.home)!.credential.refresh).toBe('refresh-1');
+      await source.prepare?.(11 * 86_400_000);
+      expect(readCodexFile(t.home)!.credential.refresh).toBe('refresh-2');
+      expect((await source.credential('openai-codex'))?.refresh).toBe('refresh-2');
+    });
+
     it('stores nothing when the code is denied', async () => {
       await auth.close();
       auth = await startFakeAuth({ deviceError: 'access_denied' });

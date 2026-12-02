@@ -161,6 +161,19 @@ describe('the golden paths of the vida laboral fixtures', () => {
     });
   });
 
+  it('asks for a credential that outlasts the run before the app starts', async () => {
+    env = createEnv();
+    const asked: number[] = [];
+    env.credentials.prepare = async (minValidityMs) => {
+      asked.push(minValidityMs);
+      expect(env!.apps).toEqual([]);
+    };
+    const fixture = getFixture('vida-laboral-con-datos');
+    await env.run(fixture, conDatosGolden);
+    // The run's 15 minutes, and 10 more for its start and its end.
+    expect(asked).toEqual([25 * 60_000]);
+  });
+
   it('turns the tool-call retry on only when asked, and counts the retries in the result', async () => {
     env = createEnv();
     const retried = await env.run(
