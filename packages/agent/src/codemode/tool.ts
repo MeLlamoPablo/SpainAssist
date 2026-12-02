@@ -39,7 +39,8 @@ export function codemodeTool(options: CodemodeToolOptions): AnyToolDefinition {
       procedures: Type.Optional(
         Type.Array(Type.String({ maxLength: 64 }), {
           maxItems: 20,
-          description: 'Ids of existing procedures it serves (primary first).',
+          description:
+            'Ids of existing procedures it serves (primary first). Leave out a procedure that this module creates with api.procedures.getOrCreate.',
         }),
       ),
       source: Type.String({ minLength: 1, maxLength: 200_000, description: 'The module source.' }),

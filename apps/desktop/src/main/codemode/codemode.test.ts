@@ -513,6 +513,12 @@ describe('procedure keys', () => {
     expect(missing.error?.message).toMatch(
       /^No procedure of yours with the key "otro" \(p_[a-f0-9]{16}\)\. api\.procedures\.getOrCreate\(\{ id: "otro", title \}\) creates it/,
     );
+    // A run that names the card it creates learns to leave it out, not to call getOrCreate again.
+    const early = await call(app, token, 'run.begin', { source: 's', procedures: ['otro'] });
+    expect(early.error?.code).toBe('not_found');
+    expect(early.error?.message).toBe(
+      'No procedure of yours with the key "otro" yet: `procedures` takes only procedures that exist. Leave "otro" out of `procedures` in the run that creates it with api.procedures.getOrCreate({ id: "otro", title }).',
+    );
   });
 });
 

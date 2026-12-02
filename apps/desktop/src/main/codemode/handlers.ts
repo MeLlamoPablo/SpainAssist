@@ -67,6 +67,14 @@ export function createCodemodeHandlers(deps: CodemodeHandlerDeps): CodemodeHandl
   return {
     'run.begin': async (params, ctx) => {
       for (const id of params.procedures ?? []) {
+        // The module itself usually creates such a card: say to leave the key out, since
+        // "getOrCreate creates it" makes a model send the same module again.
+        const own = procedureIdFor(ctx.agentId, id);
+        if (own !== id && !procedures.has(own))
+          throw new BridgeError(
+            'not_found',
+            `No procedure of yours with the key ${JSON.stringify(id)} yet: \`procedures\` takes only procedures that exist. Leave ${JSON.stringify(id)} out of \`procedures\` in the run that creates it with api.procedures.getOrCreate({ id: ${JSON.stringify(id)}, title }).`,
+          );
         requireProcedure(ctx, id);
         touch(ctx, id);
       }
