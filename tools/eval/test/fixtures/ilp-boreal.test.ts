@@ -34,6 +34,12 @@ const signature = prompt({
 });
 
 describe('ilp-boreal-firma', () => {
+  it('tells the answerer the name as the DNI has it, and that she wants no emails at all', () => {
+    const { persona } = getFixture('ilp-boreal-firma');
+    expect(persona).toContain('your given name is LUCÍA and your surnames are SERRANO PASCUAL');
+    expect(persona).toContain('you want no emails from Boreal or from the promoters');
+  });
+
   it('types the SMS code after approving the phone, and declines asking Boreal', () => {
     const state = new AnswerState(getFixture(ID).answerGroups);
     expect(
