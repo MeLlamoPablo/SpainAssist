@@ -79,8 +79,12 @@ Checked against a local LiteLLM v1.104.0 proxy (Postgres, fake OpenRouter upstre
   restart.
 - Keys limited to `allowed_routes: ["/openrouter/alpha/decisions", "/key/info"]` got 403 on other
   routes, but **`/openrouter/alpha/decisions/../../v1/chat/completions` (also with `%2e%2e`)
-  reached the upstream chat endpoint with the proxy's key**. The public reverse proxy must forward
-  only the exact path; see `services/key-server/README.md` ("Behaviour worth knowing").
+  reached the upstream chat endpoint with the proxy's key**. An encoded slash does the same
+  (`…/decisions%2f..%2f..%2fv1%2fchat%2fcompletions`): LiteLLM decodes it after the route check
+  (still so in v1.108.17), and Coolify's Traefik cleans `..` but passes `%2f` on, so production
+  was open to it until 2026-12-02. The public reverse proxy must forward only the exact path; a
+  router in Coolify's proxy now refuses every other `/openrouter` path (`infra/README.md`,
+  `services/key-server/README.md`, "Behaviour worth knowing").
 
 ## Open
 
