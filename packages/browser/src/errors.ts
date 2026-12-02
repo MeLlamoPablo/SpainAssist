@@ -99,8 +99,8 @@ export function toActionError(
   let friendly: string;
   if (/intercepts pointer events/i.test(raw)) {
     friendly = cover
-      ? `Could not ${what}: ${cover} is on top of it (look for it in the snapshot; it may be near the end). Use it or close it first, then take a new snapshot.`
-      : `Could not ${what}: another element is on top of it (for example a cookie banner, a popup or a loading overlay). Close it or wait, then take a new snapshot.`;
+      ? `Could not ${what}: ${cover} is on top of it (look for it in the snapshot; it may be near the end). Use it, close it, or wait for it to go (page.waitForTextGone("…")), then take a new snapshot.`
+      : `Could not ${what}: another element is on top of it (for example a cookie banner, a popup or a loading overlay). Close it or wait for it to go (page.waitForTextGone("…")), then take a new snapshot.`;
   } else if (
     /Target (?:page, context or browser )?(?:has been )?closed|browser has been closed/i.test(raw)
   ) {
@@ -122,7 +122,7 @@ export function toActionError(
   } else if (/element is not editable|readonly/i.test(raw)) {
     friendly = `Could not ${what}: the field is read-only.`;
   } else if (/element is not visible|not visible|outside of the viewport/i.test(raw)) {
-    friendly = `Could not ${what}: the element is not visible right now. Take a new snapshot.`;
+    friendly = `Could not ${what}: it matches an element that the page hides, so the snapshot does not show it. Act on what the snapshot shows.`;
   } else if (/Timeout \d+ms exceeded|timed out/i.test(raw)) {
     friendly = `Could not ${what}: it did not become ready in time (it may be hidden, disabled or covered). Take a new snapshot.`;
   } else if (/Unknown key/i.test(raw)) {
