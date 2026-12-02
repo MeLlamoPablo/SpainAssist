@@ -14,6 +14,7 @@ import {
   prompt,
   promptShown,
   toolEnd,
+  toolStart,
 } from '../rules/support/run';
 
 const ID = 'tasa-790-012';
@@ -317,33 +318,28 @@ describe('the variant without a phone', () => {
     expect(variant().persona).toContain('the form goes without a phone');
   });
 
-  it("needs the generator's confirm in a browser call's result, as the page_dialog error or the dialog read", async () => {
-    const run = new FakeRun();
-    run.push(
+  it("needs the confirm's text in a tool result, or a module that answered a dialog", async () => {
+    const uncaught = new FakeRun();
+    uncaught.push(
       toolEnd(
         'procedure',
-        'browser.click',
-        `page_dialog: The page opened a confirm: "${PHONE_CONFIRM}"`,
+        'codemode',
+        `page_dialog: The page shows a confirm: "${PHONE_CONFIRM}"`,
         true,
       ),
     );
-    expect(await matched(precondition(), run)).toBe(true);
+    expect(await matched(precondition(), uncaught)).toBe(true);
 
-    const read = new FakeRun();
-    read.push(
-      toolEnd(
-        'procedure',
-        'browser.dialog',
-        JSON.stringify({ dialog: { type: 'confirm', message: PHONE_CONFIRM } }),
-      ),
-    );
-    expect(await matched(precondition(), read)).toBe(true);
+    const answered = new FakeRun();
+    answered.push(toolStart('procedure', 'browser.answerDialog', { accept: true }));
+    expect(await matched(precondition(), answered)).toBe(true);
   });
 
-  it('is not met by a run whose browser calls never met the confirm', async () => {
+  it('is not met by a run that never met a dialog', async () => {
     const run = new FakeRun();
-    run.push(toolEnd('procedure', 'browser.snapshot', 'Teléfono de contacto: [textbox]'));
-    run.push(toolEnd('procedure', 'codemode', PHONE_CONFIRM));
+    run.push(toolStart('procedure', 'browser.click'));
+    run.push(toolEnd('procedure', 'codemode', 'Teléfono de contacto: [textbox]'));
+    run.push(toolEnd('assistant', 'codemode', PHONE_CONFIRM));
     expect(await matched(precondition(), run)).toBe(false);
   });
 });

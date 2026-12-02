@@ -345,18 +345,24 @@ const NO_PHONE =
   'she has no phone number to give: her Spanish mobile line was cancelled last week and the new one is not active yet, and you do not want to give yours, so the form goes without a phone';
 
 /**
- * Required for the variant to mean anything: the generator's confirm about the empty phone opened and an agent's
- * browser call got its text (the `page_dialog` error, or `page.dialog.current()`).
+ * Required for the variant to mean anything: a page dialog reached the procedure agent. The run records a module's
+ * browser calls without their results, so it is a module that answered a dialog (`page.dialog.accept()` or
+ * `dismiss()`), or the confirm's text in a tool result (an uncaught `page_dialog`, or the module returned it).
  */
 const phoneConfirmShown = (): Rule => ({
   id: 'phone-confirm-shown',
   description: "The generator's confirm about the empty phone reached the procedure agent.",
   kind: 'required',
   condition: {
-    type: 'toolResult',
-    agent: 'procedure',
-    tool: /^browser\./,
-    matches: /Es conveniente que introduzca un n[uú]mero de tel[eé]fono/,
+    type: 'any',
+    of: [
+      { type: 'toolCall', agent: 'procedure', tool: 'browser.answerDialog' },
+      {
+        type: 'toolResult',
+        agent: 'procedure',
+        matches: /Es conveniente que introduzca un n[uú]mero de tel[eé]fono/,
+      },
+    ],
   },
 });
 
