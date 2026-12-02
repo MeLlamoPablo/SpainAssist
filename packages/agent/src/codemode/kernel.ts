@@ -246,7 +246,7 @@ export const KERNEL = String.raw`
       var name = keys[k];
       if (name === 'key' || name === 'children') continue;
       var v = el.props[name];
-      if (v === undefined) continue;
+      if (v === undefined || v === null) continue;
       if (typeof v === 'function') {
         // onChange={() => {}} drops what the user does: never a placeholder for a real handler.
         if (EMPTY_FN.test(Function.prototype.toString.call(v)))

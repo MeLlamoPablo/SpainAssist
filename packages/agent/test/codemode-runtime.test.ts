@@ -488,6 +488,31 @@ describe('codemode runtime', () => {
     ).toMatch(/the Button "Continuar" has no onClick/);
   });
 
+  it('reads a null prop as a prop left out: value={null} is "nothing chosen yet"', async () => {
+    const started = startRun(`
+      import { Actions, Button, Choice, Form } from '@spainassist/ui';
+      export async function main(api) {
+        return api.ui.present('pago', () => (
+          <Form title="Pago">
+            <Choice label="Forma" options={[{ value: 'tarjeta', label: 'Tarjeta' }]} value={null} help={null} onChange={(v) => api.ui.close(v)} />
+            <Actions><Button onClick={() => api.ui.close(null)}>Cancelar</Button></Actions>
+          </Form>
+        ));
+      }`);
+    await until(() => started.store.trees.has('pago'));
+    const tree = started.store.trees.get('pago');
+    expect(Object.keys(findNode(tree?.tree, 'Choice')?.props ?? {})).toEqual([
+      'label',
+      'options',
+      'onChange',
+    ]);
+    started.run.dispatch('pago', {
+      handler: handlerOf(findNode(tree?.tree, 'Button', 'Cancelar'), 'onClick'),
+      rev: tree?.rev ?? 0,
+    });
+    await started.done;
+  });
+
   it('refuses a handler that does nothing, which would drop what the user does', async () => {
     const ok = '<Actions><Button onClick={() => api.ui.close(1)}>OK</Button></Actions>';
     for (const empty of [
