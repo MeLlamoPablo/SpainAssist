@@ -732,6 +732,21 @@ describe('codemode runtime', () => {
     expect(peak).toBe(10);
   });
 
+  it('never guesses a locator from a label given where a ref goes', async () => {
+    const started = startRun(
+      `export async function main(api) {
+        const page = await api.browser.currentPage();
+        await page.loginClave({ username: 'DNI o NIE', password: 'e7' });
+      }`,
+      { procedures: ['p_1'] },
+    );
+    const outcome = await started.done;
+    expect(outcome.status === 'failed' && outcome.error).toContain(
+      '"DNI o NIE" is not a ref: pass a locator, e.g. page.getByLabel("DNI o NIE"), or a ref from page.snapshot().',
+    );
+    expect(started.calls).toEqual([]);
+  });
+
   it('builds Playwright-shaped locators and sends them as data', async () => {
     const started = startRun(
       `export async function main(api) {

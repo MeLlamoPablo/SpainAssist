@@ -1,3 +1,4 @@
+import { describeChain, isLocatorTarget, LOCATOR_PREFIX } from '@sa/browser';
 import {
   ASSISTANT_AGENT_ID,
   type BrowserObservation,
@@ -64,6 +65,22 @@ export interface BridgeHandlerDeps {
 /** A personal data field's label in the app's language (the vault keeps the one it was saved with). */
 export function personalLabel(key: string, lang: Language, fallback?: string): string {
   return personalFieldDef(key)?.label[lang] ?? fallback ?? key.replace(/^custom\./, '');
+}
+
+/** A ref or locator that found no single element, as the agent wrote it. */
+function notFoundTarget(what: string, target: string): BridgeError {
+  let shown = `the ref ${JSON.stringify(target.slice(0, 80))}`;
+  if (isLocatorTarget(target)) {
+    try {
+      shown = describeChain(JSON.parse(target.slice(LOCATOR_PREFIX.length)));
+    } catch {
+      shown = 'the locator';
+    }
+  }
+  return new BridgeError(
+    'not_found',
+    `${what} not found: ${shown} matches no element, or more than one. Take a new snapshot and pass a ref or a locator of that one field.`,
+  );
 }
 
 function refuseHiddenKey(key: string | undefined): void {
@@ -288,11 +305,7 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
   /** A field of an official Cl@ve login page; the password only into a password input. */
   async function checkClaveField(pid: string, ref: string, field: 'username' | 'password') {
     const info = await browserCall((b) => b.describeRef(pid, ref));
-    if (!info)
-      throw new BridgeError(
-        'not_found',
-        'Element not found: take a new snapshot and use a fresh ref.',
-      );
+    if (!info) throw notFoundTarget(`The ${field} field was`, ref);
     if (!credentialAllowedOn('clave_permanente', info.frameUrl))
       throw new BridgeError(
         'policy_denied',
@@ -729,11 +742,7 @@ export function createBridgeHandlers(deps: BridgeHandlerDeps): CapabilityHandler
     'browser.fillFromUser': async (params, ctx) => {
       const pid = ctx.procedureId;
       const info = await browserCall((b) => b.describeRef(pid, params.ref));
-      if (!info)
-        throw new BridgeError(
-          'not_found',
-          'Element not found: take a new snapshot and use a fresh ref.',
-        );
+      if (!info) throw notFoundTarget('The field was', params.ref);
       // The Cl@ve Permanente password is never asked on its own: the app's form takes the DNI/NIE
       // and the password together, into the vault.
       if (info.inputType === 'password' && credentialAllowedOn('clave_permanente', info.frameUrl))

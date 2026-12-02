@@ -756,7 +756,9 @@ export const KERNEL = String.raw`
 
   function targetOf(target) {
     if (target instanceof Locator) return target._chain;
-    if (typeof target === 'string') return [['ref', target]];
+    if (typeof target === 'string' && /^(?:f\d+)?e\d+$/.test(target.trim())) return [['ref', target]];
+    // A label or a selector as a string is never guessed into a locator: the app types secrets there.
+    if (typeof target === 'string') throw new TypeError(JSON.stringify(target.slice(0, 80)) + ' is not a ref: pass a locator, e.g. page.getByLabel(' + JSON.stringify(target.slice(0, 80)) + '), or a ref from page.snapshot().');
     throw new TypeError('Expected a locator (page.getByLabel(...)) or a ref from page.snapshot().');
   }
 

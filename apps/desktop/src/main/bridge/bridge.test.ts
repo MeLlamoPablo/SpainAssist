@@ -568,7 +568,15 @@ describe('bridge: browser and credentials', () => {
         body: { ok: false, error: { code: 'policy_denied' } },
       });
     }
-    expect((await login({}, ['e2', 'e99'])).body.error?.code).toBe('not_found');
+    expect((await login({}, ['e2', 'e99'])).body.error).toEqual({
+      code: 'not_found',
+      message:
+        'The password field was not found: the ref "e99" matches no element, or more than one. Take a new snapshot and pass a ref or a locator of that one field.',
+    });
+    const byLabel = `loc:${JSON.stringify([['getByLabel', 'Clave', null]])}`;
+    expect((await login({}, [byLabel, 'e1'])).body.error?.message).toMatch(
+      /^The username field was not found: getByLabel\("Clave"\) matches no element, or more than one\./,
+    );
     expect(app.pendingPrompt(procedureId)).toBeUndefined();
     expect(typed()).toEqual([]);
   });
