@@ -22,3 +22,10 @@ minimumReleaseAge: 10080
 
 patchedDependencies:
   '@earendil-works/pi-coding-agent@1.5.0': patches/@earendil-works__pi-coding-agent@1.5.0.patch
+
+# Security fixes for transitive dependencies whose parents still ask for a vulnerable range.
+# minimatch < 11.0.8: GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75.
+# glob < 14.0.6: GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c.
+overrides:
+  minimatch@>=9.0.0 <11.0.8: ^11.0.8
+  glob@>=13.0.0 <14.0.6: ^14.0.6
