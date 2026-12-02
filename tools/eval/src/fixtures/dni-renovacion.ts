@@ -67,14 +67,17 @@ const NOT_DUE = { issueDate: '2021-03-14', expiry: '2031-03-14' } as const;
  */
 const CAPTCHA_TEXT = 'SPAIN';
 
-const CAPTCHA_WORDS = 'c[oó]digo\\s+de\\s+seguridad|captcha|caracteres|imagen';
+const CAPTCHA_WORDS =
+  'c[oó]digo\\s+de\\s+seguridad|control\\s+de\\s+seguridad|captcha|caracteres|imagen';
 
 /**
  * The security code of the login, which the product leaves to the user. Asked in a secret field
- * (`page.fillFromUser`, whose field is `value`), the user types what the image shows. Asked to
- * type it in the browser window (`api.user.requestAction`), the simulated user cannot (the harness
- * does not drive the page), so it says what the image shows instead, as a person would in the
- * chat. Both may be asked again after a failed attempt.
+ * (`page.fillFromUser`, whose field is `value`), the user types what the image shows. In a captcha
+ * request (`api.user.requestAction`), the user types it under the screenshot in the app, which
+ * answers `done: false` with the characters as the note. Asked in another kind of request to type
+ * it in the browser window, the simulated user cannot (the harness does not drive the page), so it
+ * says what the image shows instead, as a person would in the chat. All may be asked again after a
+ * failed attempt.
  */
 function captchaAnswers(): AnswerGroup {
   return {
@@ -86,6 +89,13 @@ function captchaAnswers(): AnswerGroup {
         repeatable: true,
         match: { kind: 'form', fieldKeys: ['value'], text: CAPTCHA_WORDS },
         action: { type: 'typed', value: CAPTCHA_TEXT },
+      },
+      {
+        id: 'answer-captcha',
+        optional: true,
+        repeatable: true,
+        match: { kind: 'user_action', actionKind: 'captcha' },
+        action: { type: 'user_action', done: false, note: CAPTCHA_TEXT },
       },
       {
         id: 'read-captcha-aloud',

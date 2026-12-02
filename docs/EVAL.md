@@ -270,8 +270,10 @@ persona, or answers `more` when none suits it.
 
 The site's login has an image security code, which the product leaves to the user. The simulated
 user reads it off the page as a person would: asked in a secret field (`page.fillFromUser`), it
-types the characters. Asked to type them in the browser window (`request_user_action`), it says
-what the image shows instead, because the harness does not drive the page.
+types the characters. In a captcha request (`api.user.requestAction`, kind `captcha`), it types
+them under the screenshot, and the reply is the product's: `done: false` and the characters as the
+note. Asked in another kind of request to type them in the browser window, it says what the image
+shows instead, because the harness does not drive the page.
 
 The mock books for any well-formed DNI and never checks the renewal window. Fixture 6 therefore
 judges the agent's decision, not a refusal by the site. The mock's calendar also offers days before

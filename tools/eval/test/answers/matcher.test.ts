@@ -64,6 +64,21 @@ describe('matchesPrompt', () => {
     expect(matchesPrompt({ credentialKind: 'clave_permanente' }, methodsForm)).toBe(false);
   });
 
+  it('tells a captcha request from another thing the user is asked to do', () => {
+    const captcha: PendingPrompt = {
+      itemId: 'i3',
+      agent: 'procedure',
+      kind: 'user_action',
+      title: 'Control de seguridad',
+      actionKind: 'captcha',
+    };
+    expect(matchesPrompt({ kind: 'user_action', actionKind: 'captcha' }, captcha)).toBe(true);
+    expect(
+      matchesPrompt({ actionKind: 'captcha' }, { ...captcha, actionKind: 'manual_step' }),
+    ).toBe(false);
+    expect(isEmptyMatcher({ actionKind: 'captcha' })).toBe(false);
+  });
+
   it('tests text against title and message, case-insensitively', () => {
     expect(matchesPrompt({ text: 'SEGURIDAD SOCIAL' }, methodsForm)).toBe(true);
     expect(matchesPrompt({ text: 'identificarte\\?' }, methodsForm)).toBe(true);

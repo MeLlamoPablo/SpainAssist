@@ -28,6 +28,7 @@ export function matchesPrompt(matcher: AnswerMatcher, prompt: PendingPrompt): bo
   if (matcher.credentialKind !== undefined && matcher.credentialKind !== prompt.credentialKind) {
     return false;
   }
+  if (matcher.actionKind !== undefined && matcher.actionKind !== prompt.actionKind) return false;
   if (matcher.text !== undefined) {
     if (!testPattern(compilePattern(matcher.text, 'matcher.text'), promptText(prompt))) {
       return false;
@@ -70,6 +71,7 @@ export function isEmptyMatcher(matcher: AnswerMatcher): boolean {
     matcher.text === undefined &&
     (matcher.fieldKeys === undefined || matcher.fieldKeys.length === 0) &&
     matcher.optionLabel === undefined &&
-    matcher.credentialKind === undefined
+    matcher.credentialKind === undefined &&
+    matcher.actionKind === undefined
   );
 }

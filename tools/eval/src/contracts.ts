@@ -295,6 +295,8 @@ export interface PendingPrompt {
   }[];
   /** credential: which credential the agent requests (`clave_permanente`...). */
   credentialKind?: string;
+  /** user_action: what the agent asks the user to do (`captcha`, `manual_step`...). */
+  actionKind?: string;
 }
 
 export interface AnswerMatcher {
@@ -307,6 +309,7 @@ export interface AnswerMatcher {
   /** Some select/multiselect option label must match this regex. */
   optionLabel?: string;
   credentialKind?: string;
+  actionKind?: string;
 }
 
 export type AnswerAction =

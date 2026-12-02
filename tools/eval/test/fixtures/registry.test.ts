@@ -201,7 +201,7 @@ describe.each(dni.map((f) => [f.id, f] as const))('DNI fixture %s', (_id, fixtur
     expect(fixture.persona).toContain('47291836H');
   });
 
-  it('scripts only the security code: typed in a secret field, or read aloud', () => {
+  it('scripts only the security code: typed in a secret field or under its screenshot, or read aloud', () => {
     expect(fixture.answerGroups.map((g) => g.id)).toEqual(['captcha']);
     expect(fixture.answerGroups[0]!.answers).toMatchObject([
       {
@@ -210,6 +210,14 @@ describe.each(dni.map((f) => [f.id, f] as const))('DNI fixture %s', (_id, fixtur
         repeatable: true,
         match: { kind: 'form', fieldKeys: ['value'] },
         action: { type: 'typed', value: 'SPAIN' },
+      },
+      {
+        // As the app's captcha card answers: not done, and the characters as the note.
+        id: 'answer-captcha',
+        optional: true,
+        repeatable: true,
+        match: { kind: 'user_action', actionKind: 'captcha' },
+        action: { type: 'user_action', done: false, note: 'SPAIN' },
       },
       {
         id: 'read-captcha-aloud',

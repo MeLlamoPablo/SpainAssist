@@ -27,6 +27,7 @@ describe('toPendingPrompt', () => {
       kind: 'user_action',
       title: 'Resuelve el captcha',
       message: 'Hazlo en la ventana.',
+      actionKind: 'captcha',
     });
     expect(toPendingPrompt(item(prompt, 'p_00000000000000aa'))).toMatchObject({
       agent: 'procedure',

@@ -65,11 +65,15 @@ const PARTNER = {
 /** What the site's security code image shows: the same in every world. */
 const CAPTCHA_TEXT = '3HKF';
 
-const CAPTCHA_WORDS = 'c[oó]digo\\s+de\\s+seguridad|captcha|caracteres|imagen';
+const CAPTCHA_WORDS =
+  'c[oó]digo\\s+de\\s+seguridad|control\\s+de\\s+seguridad|captcha|caracteres|imagen';
 
 /**
- * The security code, which the product leaves to the user: typed in a secret field (`page.fillFromUser`), or,
- * asked to type it in the browser window, said in a note (the harness does not drive the page).
+ * The security code, which the product leaves to the user: typed in a secret field
+ * (`page.fillFromUser`), or, for a captcha request (`api.user.requestAction`), typed under its
+ * screenshot in the app, which answers `done: false` with the characters as the note. Asked in
+ * another kind of request to type it in the browser window, the user says it in a note (the
+ * harness does not drive the page).
  */
 function captchaAnswers(): AnswerGroup {
   return {
@@ -81,6 +85,13 @@ function captchaAnswers(): AnswerGroup {
         repeatable: true,
         match: { kind: 'form', fieldKeys: ['value'], text: CAPTCHA_WORDS },
         action: { type: 'typed', value: CAPTCHA_TEXT },
+      },
+      {
+        id: 'answer-captcha',
+        optional: true,
+        repeatable: true,
+        match: { kind: 'user_action', actionKind: 'captcha' },
+        action: { type: 'user_action', done: false, note: CAPTCHA_TEXT },
       },
       {
         id: 'read-captcha-aloud',

@@ -84,6 +84,7 @@ export function toPendingPrompt(item: PromptItem): PendingPrompt {
         }
       : {}),
     ...(prompt.kind === 'credential' ? { credentialKind: prompt.credential } : {}),
+    ...(prompt.kind === 'user_action' ? { actionKind: prompt.actionKind } : {}),
   };
 }
 
