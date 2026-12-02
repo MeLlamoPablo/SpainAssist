@@ -9,8 +9,9 @@ Upgrade every dependency that passes **all three gates**. For each one that fail
 the newest version that passes them all, or keep the current version. Record every decision.
 
 1. **Age.** The version was published at least 7 days ago. pnpm enforces this for npm
-   (`minimumReleaseAge: 10080` in `pnpm-workspace.yaml`); apply the same rule by hand to Gradle,
-   Docker images and GitHub Actions.
+   (`minimumReleaseAge: 10080` in `pnpm-workspace.yaml`); apply the same rule by hand to every
+   other ecosystem. For a Docker digest or an Action SHA, the date of the release it points to
+   counts.
 2. **No known vulnerability** in the target version (see "Vulnerabilities").
 3. **Low regression risk.** You read the changelog of every version between the current and the
    target version, and nothing in it can break how *this repo* uses the package (see
@@ -25,12 +26,20 @@ Write long command output to files in your scratchpad, not `| tail`.
 
 ## What is in scope
 
-| Ecosystem | Where | List outdated |
+Everything that pins a version. Before you start, search for pins this list does not name yet
+(`git ls-files` for manifests and lockfiles, `rg -n '@sha256:|version|image' .github infra`),
+and add them to this skill when you find one.
+
+| Ecosystem | Where | Find newer versions |
 | --- | --- | --- |
-| npm (pnpm workspace) | every `package.json` in `apps/`, `packages/`, `services/`, `tools/`, `e2e`, the root | `corepack pnpm outdated -r --format json` |
-| Gradle (mobile app) | `apps/mobile/gradle/libs.versions.toml`, `apps/mobile/gradle/wrapper` | Maven Central / Google Maven metadata |
-| Docker base images | `services/*/Dockerfile`, `infra/postgres/Dockerfile` (tag **and** `@sha256` digest) | Docker Hub tags |
-| GitHub Actions | `.github/workflows/*.yml`, `.github/actions/` (pinned by SHA, with a `# vX.Y.Z` comment) | `gh api repos/<owner>/<repo>/releases` |
+| npm (pnpm workspace) | every `package.json` in `apps/`, `packages/`, `services/`, `tools/`, `e2e`, the root; `packageManager` (pnpm) | `corepack pnpm outdated -r --format json`, `npm view <pkg> time --json` |
+| Gradle (mobile app) | `apps/mobile/gradle/libs.versions.toml` (AGP, Kotlin, Compose, libraries), `apps/mobile/gradle/wrapper/gradle-wrapper.properties` | Maven Central / Google Maven metadata, gradle.org releases |
+| Go (sa-sidecar) | `packages/sidecar/go/go.mod` (`go` directive, `require`, `toolchain` if any) | `go list -m -u all` in `packages/sidecar/go` |
+| Toolchains | `.nvmrc`, `engines`, `node-version` / `go-version` / `java-version` in `.github/actions/` and `.github/workflows/` | nodejs.org/dist/index.json, go.dev/dl/?mode=json |
+| GitHub Actions | every `uses:` in `.github/workflows/` and `.github/actions/` (SHA **and** its `# vX.Y.Z` comment) | `gh api repos/<owner>/<repo>/releases` and `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha` |
+| Docker images | `FROM` and `ARG …_IMAGE` in `services/*/Dockerfile`, `infra/postgres/Dockerfile` (tag **and** `@sha256` digest), `infra/docker-compose.yml` | Docker Hub / registry tags; `docker buildx imagetools inspect <image>:<tag>` for the digest |
+| Terraform | `infra/terraform/versions.tf` (Terraform, providers) and `.terraform.lock.hcl` | registry.terraform.io; `terraform init -upgrade` |
+| Production services | `infra/terraform/variables.tf` defaults (`coolify_version`, server `image`) and the `*_image` variables in `terraform.tfvars` (LiteLLM, GlitchTip, Unleash), the Postgres digest in `coolify.tf` | the image's registry and release notes |
 
 Special cases. Don't upgrade these here; list them in the response instead:
 
@@ -40,8 +49,13 @@ Special cases. Don't upgrade these here; list them in the response instead:
 - **Packages with a file in `patches/`** (`patchedDependencies` in `pnpm-workspace.yaml`). An
   upgrade needs the patch remade and reviewed; do it only when the patch still applies cleanly
   and the changelog does not touch the patched code. Otherwise skip it.
-- **Node itself** (`.nvmrc`, `engines`, the `node:` Docker images): keep the major version.
-  Minor and patch upgrades are fine; keep `.nvmrc` and the Docker images on the same version.
+- **Node itself** (`.nvmrc`, `engines`, `node-version` in CI, the `node:` Docker images): keep
+  the major version. Minor and patch upgrades are fine; keep all of them on the same version.
+  The same applies to Go (`go-version` in CI and `go.mod`) and Postgres (keep the major: a new
+  major needs a data migration).
+- **The Postgres image of production.** `postgres-image.yml` builds it from
+  `infra/postgres/Dockerfile` on master, so you upgrade only the Dockerfile. The digest in
+  `coolify.tf` comes from that workflow's run; a person pins it (`infra/README.md`).
 - **`models_warningUpdatingThisWillChangeItInAllClientsOnPushToMaster.json`**: not a
   dependency. Never touch it.
 
@@ -109,7 +123,16 @@ and the evidence for each package. Verify each "risky" verdict yourself before y
 - Gradle: edit `libs.versions.toml`; for the wrapper, run `./gradlew wrapper --gradle-version <v>`
   in `apps/mobile`.
 - Docker and Actions: update the tag or version comment **and** the pinned digest or SHA
-  together.
+  together. Take the digest of the multi-arch index, not of one platform.
+- Go: `go get <module>@<version> && go mod tidy` in `packages/sidecar/go`. Raise the `go`
+  directive only when a dependency needs it.
+- Terraform: edit the constraints in `versions.tf`, then `terraform init -upgrade` in
+  `infra/terraform` to refresh `.terraform.lock.hcl` (it needs the main checkout: git-crypt).
+- Production services: the `*_image` variables live in `terraform.tfvars`, which only the main
+  checkout may change (`AGENTS.md`). Change them there after the merge, in their own commit.
+  Read the upgrade notes of the service (database migrations, changed environment variables).
+- **Never `./tf.sh apply`.** An upgrade in `infra/` reaches production only when someone applies
+  it. Run `./tf.sh plan`, save its output, and list in the response what the apply would change.
 - Commit in small groups (for example one commit per ecosystem, and a separate commit for each
   major upgrade), so one upgrade can be reverted alone.
 
@@ -130,8 +153,15 @@ Run all of these in the worktree, and save the output of each to a file:
    `corepack pnpm e2e --project parity`).
 10. When Gradle changed: `./gradlew --console=plain :shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:lintDebug`
     in `apps/mobile` (needs the Android SDK; say so if it is missing).
-11. When a Dockerfile changed: `docker build` that service.
-12. For renderer UI dependencies (React, Tailwind, Radix…): a web-preview screenshot
+11. When a Dockerfile changed: `docker build` that service; for Postgres, also
+    `infra/postgres/smoke-test.sh` as `postgres-image.yml` runs it.
+12. When Go changed: `corepack pnpm --filter @sa/sidecar test` and
+    `corepack pnpm --filter @sa/relay-server interop`.
+13. When Terraform or a production image changed: `terraform validate` and `./tf.sh plan` (read
+    only). Never apply.
+14. When an Action changed: read its changelog for changed inputs and defaults that the
+    workflows use; CI on master proves the rest, so say that in the response.
+15. For renderer UI dependencies (React, Tailwind, Radix…): a web-preview screenshot
     (`corepack pnpm --filter @sa/desktop preview:web`).
 
 If a check fails, find the upgrade that causes it (revert one group at a time), then either
@@ -146,5 +176,6 @@ worktree, delete the branch). Never push.
 
 Keep it tweet-sized: how many dependencies you upgraded, the checks you ran and whether they
 passed, and the dependencies you skipped or held back, each with a few words on why
-(too new, advisory, breaking change in X, patched, handled by `browser-update.yml`). The user
-asks follow-up questions for details.
+(too new, advisory, breaking change in X, patched, handled by `browser-update.yml`), and what
+waits for a person (`./tf.sh apply`, pinning the new Postgres digest). The user asks follow-up
+questions for details.
