@@ -55,7 +55,13 @@ import {
   staleRefError,
   toActionError,
 } from './errors';
-import { buildLocator, describeChain, isLocatorTarget, parseTarget } from './locator';
+import {
+  buildLocator,
+  describeChain,
+  isLocatorTarget,
+  type LocatorChain,
+  parseTarget,
+} from './locator';
 import { NetworkTracker } from './network';
 import {
   afirmaPageNote,
@@ -1648,7 +1654,7 @@ export class PlaywrightBrowserService implements BrowserService {
       if (now === 0)
         throw new BrowserError(
           'stale_ref',
-          `${describeChain(chain)} matches no element. Read page.snapshot() to see the page.`,
+          `${describeChain(chain)} matches no element.${await this.namedField(page, chain)} Read page.snapshot() to see the page.`,
         );
       count = now;
     }
@@ -1656,6 +1662,19 @@ export class PlaywrightBrowserService implements BrowserService {
       'bad_input',
       `${describeChain(chain)} matches ${count} elements: make it specific (exact: true, filter, nth, first).${await this.describeMatches(loc, count)}`,
     );
+  }
+
+  /** For a getByLabel that found nothing: the one text field that has that name with no label. */
+  private async namedField(page: Page, chain: LocatorChain): Promise<string> {
+    const [step] = chain;
+    if (chain.length !== 1 || step?.[0] !== 'getByLabel' || typeof step[1] !== 'string') return '';
+    const byRole: LocatorChain = [['getByRole', 'textbox', { name: step[1] }]];
+    const count = await buildLocator(page, byRole)
+      .count()
+      .catch(() => 0);
+    return count === 1
+      ? ` ${describeChain(byRole)} matches one: the field has that name, but no label.`
+      : '';
   }
 
   /** What tells the matches of a locator apart: how many show, and Playwright's locator for each. */

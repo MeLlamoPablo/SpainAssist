@@ -32,7 +32,11 @@ let t: ReturnType<typeof createTestService>;
 const id = 'locators';
 
 beforeAll(async () => {
-  server = await startServer({ '/citas': OFFICES, '/hecho': page('<p>Hecho</p>', 'Hecho') });
+  server = await startServer({
+    '/citas': OFFICES,
+    '/hecho': page('<p>Hecho</p>', 'Hecho'),
+    '/sin-etiqueta': page('<input placeholder="Correo electrónico">'),
+  });
   t = createTestService();
   await t.service.open(id, `${server.origin}/citas`);
 });
@@ -215,6 +219,16 @@ describe('locator chains', () => {
     await expect(
       t.service.click(id, target([['getByText', 'No existe', { exact: true }]])),
     ).rejects.toThrow(/matches no element/);
+  });
+
+  it('name the text field that a getByLabel missed because it has no label', async () => {
+    const other = 'locators-unlabelled';
+    await t.service.open(other, `${server.origin}/sin-etiqueta`);
+    await expect(
+      t.service.type(other, target([['getByLabel', 'Correo electrónico', null]]), 'a@b.es'),
+    ).rejects.toThrow(
+      'getByLabel("Correo electrónico") matches no element. getByRole("textbox", {"name":"Correo electrónico"}) matches one: the field has that name, but no label. Read page.snapshot() to see the page.',
+    );
   });
 });
 
