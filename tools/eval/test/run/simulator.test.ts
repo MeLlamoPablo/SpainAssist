@@ -1267,6 +1267,19 @@ describe('document fields', () => {
     ]);
   });
 
+  it('sends an interface of documents the persona does not have with none: it cannot be dismissed', async () => {
+    const t = setup({ answerGroups: [], unexpectedPrompt: 'answerer' });
+    t.show(papers('wf_run:papeles:1'));
+    await t.sim.settled();
+    expect(t.app.responses[0]!.response).toEqual({
+      kind: 'form',
+      values: {},
+      dismissed: false,
+      savedToVault: [],
+    });
+    expect(t.app.sent).toEqual([]);
+  });
+
   it('dismisses a form of documents the persona does not have', async () => {
     const t = setup({ answerGroups: [], unexpectedPrompt: 'answerer' });
     t.show(papers());

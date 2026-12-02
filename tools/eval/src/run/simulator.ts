@@ -379,6 +379,9 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
       if (stopped) return;
       const how = { by: 'structured', ...(answerId ? { answerId } : {}) } as const;
       if (Object.keys(picked).length > 0) await send(prompt, formResponse(prompt, picked), how);
+      // An interface may go on without the files: the user presses its button with none. One
+      // that insists keeps its button disabled, and the user says that in the chat.
+      else if (isInterfacePrompt(prompt.itemId)) await send(prompt, formResponse(prompt, {}), how);
       else await leave(prompt, how);
       return;
     }
@@ -523,7 +526,7 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
   /**
    * The document fields of a form, filled as a person picks files: each with the persona's
    * document that matches what it asks for, at most once per form. Fields hidden by a select stay
-   * out; a required field no document matches is left empty, with a note.
+   * out; a field no document matches is left empty, with a note.
    */
   async function documentValues(
     prompt: PendingPrompt,
@@ -542,9 +545,7 @@ export function createUserSimulator(options: UserSimulatorOptions): UserSimulato
       if (gate && !gate.values.includes(String(current[gate.field] ?? ''))) continue;
       const document = documentForField(field, documents, taken);
       if (!document) {
-        if (field.required !== false) {
-          note(`no document of the persona answers "${field.label}" in ${describePrompt(prompt)}`);
-        }
+        note(`no document of the persona answers "${field.label}" in ${describePrompt(prompt)}`);
         continue;
       }
       taken.add(document.key);

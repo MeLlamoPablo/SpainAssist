@@ -236,8 +236,11 @@ function fieldOf(control: Control, key: string): Field {
       if (props.checked === true) field.defaultValue = 'true';
       break;
     case 'Province':
-    case 'DocumentPicker':
       field.required = true;
+      if (typeof props.value === 'string' && props.value) field.defaultValue = props.value;
+      break;
+    case 'DocumentPicker':
+      // Never required by itself: a form may go on without the file ("si no lo tienes, sigo sin él").
       if (typeof props.value === 'string' && props.value) field.defaultValue = props.value;
       break;
     case 'Appointment':

@@ -112,6 +112,23 @@ describe('readTree and interfaceForm', () => {
     expect([...one.buttons.keys()]).toEqual(['Reservar']);
   });
 
+  it('does not take a file picker for required: a form may go on without the file', () => {
+    const tree = el(
+      'Root',
+      {},
+      el('DocumentPicker', { label: 'Copia del DNI del vendedor', onChange: h('a') }),
+      el('Button', { onClick: h('b') }, 'Continuar'),
+    );
+    expect(interfaceForm(readTree(tree), 'Papeles').fields).toEqual([
+      {
+        key: 'copia_del_dni_del_vendedor',
+        type: 'document',
+        label: 'Copia del DNI del vendedor',
+        required: false,
+      },
+    ]);
+  });
+
   it('is nothing to act on while a button loads, or with no handlers', () => {
     const sending = readTree(
       el('Root', {}, el('Button', { loading: true, onClick: h('x') }, 'Enviando')),
