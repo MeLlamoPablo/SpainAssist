@@ -69,6 +69,15 @@ describe('codemode coordinator tools', () => {
         }),
       ),
     ).toBe('Queued: the agent reads it after its current step.');
+    // A message that ends the agent's waiting run does not claim that the agent goes on first.
+    bridge.setHandler('agents.message', () => ({
+      delivered: 'queued',
+      cancelledPrompts: 1,
+      steered: true,
+    }));
+    expect(textOf(await run('agent_message', { agentId: 'a_1', message: 'En Sevilla.' }))).toBe(
+      'Delivered: the agent reads it now. The app stopped the run it had open and withdrew what that run asked the user.',
+    );
     expect(bridge.callsTo('agents.message')[0]?.params).toEqual({
       agentId: 'a_1',
       message: 'En Sevilla.',

@@ -269,7 +269,7 @@ describe('background agents', () => {
       { agentId, message: 'Relee Mis datos y continúa con Cl@ve.', urgent: true },
       coordinatorToken(),
     );
-    expect(result.body.result).toEqual({ delivered: 'queued', cancelledPrompts: 1 });
+    expect(result.body.result).toEqual({ delivered: 'queued', cancelledPrompts: 1, steered: true });
     expect((await call).body.error?.code).toBe('user_rejected');
     expect(await steersWhenReleased).toBe(1);
     expect(app.pendingPrompt(procedureId)).toBeUndefined();
@@ -316,7 +316,11 @@ describe('background agents', () => {
     void app.rpc('prompt.confirm', confirm, agent.token);
     await app.waitFor(() => app.services.prompts.pendingCount(procedureId) === 2);
     deliver();
-    expect((await correction).body.result).toEqual({ delivered: 'queued', cancelledPrompts: 1 });
+    expect((await correction).body.result).toEqual({
+      delivered: 'queued',
+      cancelledPrompts: 1,
+      steered: true,
+    });
     expect((await before).body.error?.code).toBe('user_rejected');
     expect(app.services.procedures.findItem(procedureId, obsolete.id)).toMatchObject({
       status: 'cancelled',

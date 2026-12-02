@@ -175,7 +175,7 @@ export class CodemodeCoordinator {
     message: string,
     urgent = false,
     status?: string,
-  ): Promise<Delivery> {
+  ): Promise<Delivery & { steered?: true }> {
     this.requireAgent(agentId);
     this.deps.directory.setStopped(agentId, false);
     if (status) this.deps.directory.setStatus(agentId, status);
@@ -193,7 +193,7 @@ export class CodemodeCoordinator {
       now ? { cancelPrompts: true } : { followUp: true },
     );
     if (now) for (const run of runs) await this.deps.runs.cancel(run.id);
-    return delivery;
+    return now && delivery.delivered === 'queued' ? { ...delivery, steered: true } : delivery;
   }
 
   async stopAgent(agentId: string): Promise<boolean> {

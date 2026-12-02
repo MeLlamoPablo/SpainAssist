@@ -110,7 +110,9 @@ export function coordinatorTools(bridge: BridgeTransport) {
           textResult(
             result.delivered === 'started'
               ? 'Delivered: the agent started working on it.'
-              : 'Queued: the agent reads it after its current step.',
+              : result.steered
+                ? 'Delivered: the agent reads it now. The app stopped the run it had open and withdrew what that run asked the user.'
+                : 'Queued: the agent reads it after its current step.',
             result,
           ),
         );

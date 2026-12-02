@@ -623,7 +623,8 @@ export interface BridgeResults {
   'procs.context': WorkingContext;
   'procs.setContext': Record<string, never>;
   'agents.start': { agentId: string };
-  'agents.message': { delivered: 'started' | 'queued'; cancelledPrompts: number };
+  /** `steered`: the agent reads it now; its runs ended, with what they asked the user. */
+  'agents.message': { delivered: 'started' | 'queued'; cancelledPrompts: number; steered?: true };
   'agents.stop': { stopped: boolean };
   'agents.list': {
     agents: {
