@@ -10,7 +10,13 @@ const FIELDS = page(
    <label>Marcada <input id=marcada aria-readonly="true"></label>
    <label>Clave <input id=clave type=password></label>
    <label>Clave buena <input type=password></label>
+   <label>Nacimiento <input id=nacimiento></label>
    <script>
+     // A DD/MM/YYYY mask: it keeps the digits and puts its own separators.
+     nacimiento.addEventListener('input', () => {
+       const d = nacimiento.value.replace(/\\D/g, '').slice(0, 8);
+       nacimiento.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/');
+     });
      // A custom date picker that only accepts dates chosen in its calendar.
      fecha.addEventListener('blur', () => { fecha.value = ''; });
      codigo.addEventListener('input', () => { codigo.value = ''; });
@@ -77,6 +83,14 @@ describe('typing reports values the page did not keep', () => {
     const { ref, notes } = await typeInto('Clave', secret);
     expect(notes).toContain(`${ref} is empty: the page rejected or reformatted the value.`);
     expect(notes).not.toContain(secret);
+  });
+
+  it('reports a mask that kept the digits and regrouped them', async () => {
+    const { ref, notes } = await typeInto('Nacimiento', '1991-05-23');
+    expect(notes).toBe(
+      `${ref} now contains "19/91/0523" (typed "1991-05-23"): the field's mask regrouped it; type the field's own format.`,
+    );
+    expect((await typeInto('Nacimiento', '23-05-1991')).notes).toBe('');
   });
 
   it('adds no note when a password field keeps the value', async () => {

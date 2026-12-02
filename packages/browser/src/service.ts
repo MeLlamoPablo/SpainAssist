@@ -2885,6 +2885,21 @@ function keptValueNote(
 ): string | undefined {
   if (value === undefined) return;
   const loose = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  // "19/91/0523" for "1991-05-23": a mask kept every digit and moved the separators.
+  const groups = (s: string) =>
+    s
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean)
+      .map((g) => g.length);
+  const [kept, given] = [groups(value), groups(typed)];
+  if (
+    !opts.secret &&
+    loose(value) === loose(typed) &&
+    kept.length > 1 &&
+    kept.length === given.length &&
+    kept.join() !== given.join()
+  )
+    return `${ref} now contains "${value}" (typed "${typed}"): the field's mask regrouped it; type the field's own format.`;
   if (opts.secret ? value !== '' : loose(value) === loose(typed)) return;
   const marked = opts.marked ? ` It is marked ${opts.marked}.` : '';
   const now = opts.secret ? 'is empty' : `now contains "${value}" (typed "${typed}")`;
