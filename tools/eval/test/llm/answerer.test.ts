@@ -171,6 +171,46 @@ describe('answerer: forms', () => {
     expect(userPromptSent()).not.toContain('files_you_do_not_have');
   });
 
+  it('shows which fields are optional and which button is the main one, and says what they mean', async () => {
+    env = await startEnv({ mock: mockWith(reply({ piso: '', button: 'Continuar' })) });
+    const { answerer } = await answererFor();
+    const result = await answerer.answer({
+      persona: PERSONA,
+      prompt: {
+        kind: 'form',
+        title: 'Domicilio',
+        fields: [
+          { key: 'piso', type: 'text', label: 'Piso y puerta', required: false },
+          {
+            key: 'button',
+            type: 'select',
+            label: 'Botón que pulsas',
+            required: true,
+            defaultValue: 'Continuar',
+            options: [
+              { value: 'Saltar', label: 'Saltar' },
+              { value: 'Continuar', label: 'Continuar' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(result.values).toEqual({ piso: '', button: 'Continuar' });
+    const sent = userPromptSent();
+    const shown = JSON.parse(sent.slice(sent.indexOf('{'), sent.lastIndexOf('}') + 1)) as {
+      fields: Record<string, unknown>[];
+    };
+    expect(shown.fields[0]).toMatchObject({ key: 'piso', optional: true });
+    expect(shown.fields[1]).toMatchObject({ key: 'button', preselected: 'Continuar' });
+    expect(shown.fields[1]).not.toHaveProperty('optional');
+    const body = env.llm.requests()[0]!.body as { messages: { content: unknown }[] };
+    const system = textOfContent(body.messages[0]!.content);
+    expect(system).toContain(
+      'sends the form without your answers: press it only when you leave the other fields empty',
+    );
+    expect(system).toContain('A field marked "optional" that you have nothing for');
+  });
+
   it('does not call the model when only the harness can answer (secrets, documents)', async () => {
     env = await startEnv();
     const { answerer } = await answererFor();

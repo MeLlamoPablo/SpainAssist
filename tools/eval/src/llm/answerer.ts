@@ -226,6 +226,8 @@ function systemPrompt(request: AnswererRequest): string {
     '- A preference the facts state answers a choice: when they say any option will do or how to pick one ("any office in Madrid", "the earliest date"), pick an option that fits it instead of leaving the field out.',
     '- Asked whether you have something (a paper, a copy, a receipt): the facts list what you have, so what they do not mention you do not have. Answer no; do not leave it out.',
     '- The field "Botón que pulsas" is the button you click. A button such as "Todavía no lo sé", "Ya la pagué" or "Ahora no" is an answer like any option.',
+    '- A button such as "Saltar", "Omitir" or "No lo sé" sends the form without your answers: press it only when you leave the other fields empty. To send what you filled in, press the main button ("preselected").',
+    '- A field marked "optional" that you have nothing for (no second surname, no flat number): answer "" for it, not null.',
     '- When the facts do not answer a question but an option or a button says so ("No lo sé", "No lo tengo", "Ya lo hice", "Otra"), pick it instead of leaving the field out.',
     `- Only as a last resort, when no option or button lets you say what the procedure needs to go on (for example, the form asks how to pay something you already paid), leave the fields null and write what you would tell the assistant in the chat in "${MESSAGE_KEY}". Never use it when an option or a button fits.`,
     '- Never make up passwords, PINs, codes, ID numbers, document numbers or any credential that the facts do not give.',
@@ -249,6 +251,11 @@ function userPrompt(request: AnswererRequest, fields: Field[]): string {
       ? { options: field.options.map((o) => ({ value: o.value, label: o.label })) }
       : {}),
     ...(field.slots?.length ? { slots: field.slots } : {}),
+    ...(field.required === false ? { optional: true } : {}),
+    // What the form sends if the field is left alone: for the buttons, its main one.
+    ...(field.options?.length && field.defaultValue !== undefined
+      ? { preselected: field.defaultValue }
+      : {}),
   }));
   const missing = [...(request.missingDocuments ?? [])];
   return [
