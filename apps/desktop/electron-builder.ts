@@ -261,6 +261,9 @@ const config: Configuration = {
     category: 'Office',
     executableName: 'spain-assist',
     synopsis: 'Tu ayuda con los trámites en España',
+    // The .deb's control file needs a description; package.json has none, so the Windows
+    // shortcut shows no tooltip text.
+    description: 'Tu ayuda con los trámites en España',
     // Published in every .deb's control file (Maintainer, Vendor).
     maintainer: 'Pablo Rodríguez Caballero <pablo@rodriguezcaballero.me>',
     vendor: 'Spain Assist',
