@@ -15,6 +15,7 @@ import { common } from '../../i18n/common';
 import { api } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { useAppStore } from '../../store/app';
+import { useCodemodeStore } from '../../store/codemode';
 import { cardState, isOver } from '../../store/procedures';
 import { useVaultStore } from '../../store/vault';
 import { AppointmentLinks, CardMenu, TitleEditor } from '../procedures/CardParts';
@@ -149,6 +150,16 @@ function missingOf(p: ProcedureListItem) {
 
 function Overview({ procedure: p }: { procedure: ProcedureListItem }) {
   const t = useT(procedureDict);
+  const working = useCodemodeStore(
+    (s) =>
+      !p.facts.length &&
+      !p.summary &&
+      !isOver(p) &&
+      (p.runtime.activity === 'working' ||
+        Object.values(s.agents).some(
+          (a) => a.activity === 'working' && a.procedures.includes(p.id),
+        )),
+  );
   if (p.facts.length) {
     return (
       <ul className="flex flex-col gap-2 text-[14px] leading-snug" data-testid="card-facts">
@@ -166,7 +177,7 @@ function Overview({ procedure: p }: { procedure: ProcedureListItem }) {
   if (p.summary) {
     return <p className="text-[14px] leading-relaxed text-fg">{p.summary}</p>;
   }
-  if (isOver(p)) return <div />;
+  if (!working) return <div />;
   return (
     <div className="flex flex-col gap-2" aria-busy="true">
       <p className="text-[13px] text-fg-subtle">{t.researchingFacts}</p>
