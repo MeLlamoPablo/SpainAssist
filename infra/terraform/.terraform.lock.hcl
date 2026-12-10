@@ -139,6 +139,28 @@ provider "registry.terraform.io/integrations/github" {
   ]
 }
 
+provider "registry.terraform.io/openrouterteam/openrouter" {
+  version     = "0.3.348"
+  constraints = "0.3.348"
+  hashes = [
+    "h1:raPfx6JEMrtKlfYKQ31gwlFabb0WGpzuQFrR/iv9OZo=",
+    "zh:01b19ce5e59068df947897eb8e0e91388b4c9fd79b06f12e1dd25b0b5a45beb3",
+    "zh:027a6234cb31180918e1e45b8f9a5435d827c3a9f38428e5760e5e8689eaf052",
+    "zh:14942d9ee77956dc5e789218bfb95a3fe1df03c6496f8b7eceaa6ed4a8ff56d0",
+    "zh:17dd37ea7040d509f5f979317efcf13c28b3d9df847a7980caf5e557b0f6add1",
+    "zh:1c4a498074ffd0e8149f105b3a0230070db3e8b29b8bca6062881ac528387ecb",
+    "zh:3cabfa8f9591ab2ce0fc74a71abcb8ccde0854a66a9c3f324ef18ba64ddb076c",
+    "zh:483b2cf4ce34a5554a7980465f995d08c056165d0e6af2df0200070db0b0f2d7",
+    "zh:5db031550dd367ce3468b154d747cbce12983dd6a24dea2715537ad8a2b9b1f0",
+    "zh:890df766e9b839623b1f0437355032a3c006226a6c200cd911e15ee1a9014e9f",
+    "zh:9d7bcc6e5a382c1e2d71d4e649dc7405f3e0092b6d7d28f2f22fa727193d2b23",
+    "zh:b7c6dab58a7253456b34fffca611049b0a0ef9e8fc2d8c6c4a1faed7edb3e61e",
+    "zh:e05cb92402d70c35ac9d0c258d10830d1c4a90832760b2f2aeac5b3058e48ede",
+    "zh:e1194dd3669768c18deaf70d6f2cb10a708083e96b629b6651897eae67b06b1f",
+    "zh:ec617a2af1eb34c099585a2e3c51be8a91cae67d6a99fd42b9376d9a3a8c1a6d",
+  ]
+}
+
 provider "registry.terraform.io/unleash/unleash" {
   version     = "3.4.7"
   constraints = "~> 3.4"

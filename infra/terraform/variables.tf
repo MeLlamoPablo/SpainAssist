@@ -385,6 +385,12 @@ variable "openrouter_api_key" {
   default     = ""
 }
 
+variable "openrouter_management_key" {
+  description = "OpenRouter management key the openrouter provider manages the workspace and its guardrail with (openrouter.tf)."
+  type        = string
+  sensitive   = true
+}
+
 variable "parallel_api_key" {
   description = "Parallel API key: LiteLLM's 'parallel' search tool and the key server's deep research (pro). Empty = neither."
   type        = string

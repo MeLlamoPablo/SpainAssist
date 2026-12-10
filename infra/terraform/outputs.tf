@@ -59,3 +59,9 @@ output "ssh_private_key" {
   sensitive   = true
   depends_on  = [hcloud_server.main]
 }
+
+output "openrouter_evals_api_key" {
+  description = "OpenRouter key of the evals workspace (openrouter.tf), $30/month, $10/day across the workspace: ./tf.sh output -raw openrouter_evals_api_key"
+  value       = openrouter_api_key.evals.key
+  sensitive   = true
+}

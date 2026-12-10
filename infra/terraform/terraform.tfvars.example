@@ -55,6 +55,8 @@ glitchtip_secret_key     = "..." # >= 50 characters
 glitchtip_admin_password = "..." # admin@<domain> at https://errors.<domain>
 
 openrouter_api_key = "" # https://openrouter.ai/settings/keys
+# Management key for openrouter.tf: https://openrouter.ai/settings/management-keys
+openrouter_management_key = "..."
 parallel_api_key   = "" # https://platform.parallel.ai
 
 # Optional: the release workflow submits the Store MSIX with an Entra app (github_release.tf).

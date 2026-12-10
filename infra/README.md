@@ -318,6 +318,13 @@ only changes its DSN.
   webhook ingester sends (its README).
 - **Upstream keys**: set `openrouter_api_key` and `parallel_api_key` and apply. An empty
   Parallel key leaves its search tool out of LiteLLM's config.
+- **OpenRouter workspace and guardrail**: `openrouter.tf` manages the `spain-assistant`
+  workspace and its default guardrail (zero data retention, no training, prompt-injection
+  redaction) with `openrouter_management_key`. Change them there, not in OpenRouter's dashboard,
+  or the next apply puts them back.
+  It also has the `spainassist-evals` workspace for eval runs: no model, provider or data
+  restrictions, $10/day (its default guardrail) and $30/month (its key), and that one key, which
+  doesn't expire (`./tf.sh output -raw openrouter_evals_api_key`).
 - **Vouchers**: `corepack pnpm vouchers` (repo root, git-crypt unlocked) opens
   `https://keys.<domain>/admin` signed in (token from `key_server_admin_token`, passed in the
   URL fragment). The admin API also works with curl:

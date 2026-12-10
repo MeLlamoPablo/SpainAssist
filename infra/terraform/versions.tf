@@ -27,6 +27,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    openrouter = {
+      source  = "OpenRouterTeam/openrouter"
+      version = "0.3.348" # releases daily: an exact pin keeps upgrades to the week-old rule
+    }
   }
 }
 
@@ -66,4 +70,10 @@ provider "aws" {
   region     = "us-east-1"
   access_key = var.aws_access_key_id
   secret_key = var.aws_secret_access_key
+}
+
+# OpenRouter's Management API (openrouter.tf), with a management key. Management keys can't call
+# models, and the key LiteLLM calls them with (var.openrouter_api_key) can't manage anything.
+provider "openrouter" {
+  api_key = var.openrouter_management_key
 }
