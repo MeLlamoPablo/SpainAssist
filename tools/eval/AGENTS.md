@@ -2,6 +2,21 @@
 
 Read `README.md` here and `docs/EVAL.md` before you run or change the eval.
 
+## The OpenRouter evals key
+
+The "SpainAssist Evals" OpenRouter workspace has an API key for model runs: $30 a month on the
+key, $10 a day from the workspace's guardrail, no expiry (`infra/terraform/openrouter.tf`).
+Terraform keeps it in its state, which only the main checkout can decrypt. Copy it to a file of
+your own and never print it:
+
+```sh
+(umask 077; infra/terraform/tf.sh output -raw openrouter_evals_api_key > "$SCRATCH/or-evals-key.txt")
+```
+
+`output` needs no SSH tunnel. The harness has no OpenRouter provider: run `--provider local
+--base-url <proxy>/v1` behind a loopback proxy that adds the key (and any `provider` routing, such
+as `{"order": ["meta"], "allow_fallbacks": false}`) to each request.
+
 ## Run a local model
 
 Run Inkling 2 Mini (and other local models on MTPLX) with `--retry-tool-calls`. Without it, a
