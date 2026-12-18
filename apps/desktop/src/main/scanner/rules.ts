@@ -112,7 +112,8 @@ export function misreadFields(fields: DocumentFields, permanent = false): string
 }
 
 /** The correction request for the scan agent. It names fields only, never values. */
-export function misreadCorrection(keys: string[]): string {
+export function misreadCorrection(keys: string[], language?: string): string {
   const names = keys.join(', ');
-  return `${names} failed a validity check (${keys.length > 1 ? 'these values contradict each other' : 'check letter, digits, format or date'}), so the read is wrong. Do not guess or fix it yourself. Call capture_images with success false and a short reason asking the user to bring the document closer so you can read ${names} again, then record ${keys.length > 1 ? 'them' : 'it'} from the new frame.`;
+  const inLanguage = language ? ` in ${language === 'en' ? 'English' : 'Spanish (tú)'}` : '';
+  return `${names} failed a validity check (${keys.length > 1 ? 'these values contradict each other' : 'check letter, digits, format or date'}), so the read is wrong. Do not guess or fix it yourself. Call capture_images with success false and a short reason${inLanguage} asking the user to bring the document closer so you can read ${names} again, then record ${keys.length > 1 ? 'them' : 'it'} from the new frame.`;
 }

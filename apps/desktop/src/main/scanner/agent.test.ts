@@ -275,7 +275,7 @@ describe('tiny scan agent', () => {
   );
   it('advertises document type choices in both extraction tool schemas', () => {
     for (const name of ['record_fields', 'finish_scan']) {
-      expect(scannerTools.find((tool) => tool.name === name)?.parameters).toMatchObject({
+      expect(scannerTools('es').find((tool) => tool.name === name)?.parameters).toMatchObject({
         properties: {
           fields: {
             properties: { documentType: { enum: ['DNI', 'TIE', 'PASSPORT', 'DRIVING_LICENCE'] } },
@@ -731,7 +731,7 @@ describe('document field profiles', () => {
         `${type}: personal fields ${SCAN_PERSONAL_KEYS_BY_TYPE[type].join(', ')}`,
       );
     }
-    for (const tool of scannerTools.filter((tool) =>
+    for (const tool of scannerTools('es').filter((tool) =>
       ['record_fields', 'finish_scan'].includes(tool.name),
     )) {
       const schema = tool.parameters as {
@@ -742,5 +742,67 @@ describe('document field profiles', () => {
       expect(passport.properties).not.toHaveProperty('documentSupportNumber');
       expect(passport.properties).not.toHaveProperty('drivingCategories');
     }
+  });
+});
+
+describe('scanner guidance language (i18n)', () => {
+  it('uses English examples and tool descriptions when app language is English, with no Spanish guidance examples', () => {
+    const enPrompt = scannerPrompt('en');
+    expect(enPrompt).toContain('Turn the document over.');
+    expect(enPrompt).toContain('never in Spanish');
+    expect(enPrompt).not.toContain('Dale la vuelta al documento.');
+    expect(enPrompt).not.toContain('Evita reflejos');
+
+    const enCapture = scannerTools('en').find((tool) => tool.name === 'capture_images')!;
+    expect(enCapture.description).toContain('strictly in English');
+    expect(enCapture.description).not.toContain('Dale la vuelta');
+    const enReason = (enCapture.parameters as { properties: { reason: { description?: string } } })
+      .properties.reason.description;
+    expect(enReason).toContain('English only');
+    expect(enReason).toContain('Turn the document over.');
+    expect(enReason).not.toContain('Dale la vuelta');
+
+    const esPrompt = scannerPrompt('es');
+    expect(esPrompt).toContain('Spanish using tú');
+    expect(esPrompt).toContain('Dale la vuelta al documento.');
+
+    const esCapture = scannerTools('es').find((tool) => tool.name === 'capture_images')!;
+    expect(esCapture.description).toContain('Spanish using tú');
+    const esReason = (esCapture.parameters as { properties: { reason: { description?: string } } })
+      .properties.reason.description;
+    expect(esReason).toContain('Dale la vuelta al documento.');
+  });
+
+  it('propagates English guidance instructions across a two-sided TIE scan and misread recovery', async () => {
+    const tie = {
+      ...frontFields,
+      documentType: 'TIE',
+      documentNumber: 'X1234567L',
+      documentSupportNumber: 'E12345678',
+    };
+    const p = ports([
+      finish({ ...tie, documentNumber: 'X1234567A' }, ['front']),
+      finish(tie, ['front']),
+      finish(tie, ['front', 'back']),
+    ]);
+    const outcome = await runScanAgent('en', p);
+    expect(outcome.fields).toMatchObject({ documentType: 'TIE', documentNumber: 'X1234567L' });
+
+    // Initial capture reason is in English.
+    expect(p.capture).toHaveBeenNthCalledWith(
+      1,
+      'Show the whole document in good light, without glare.',
+    );
+    // System message carries English prompt and English-scoped tools.
+    const system = p.contexts[0]!.messages[0]!;
+    expect(system.role).toBe('system');
+    expect(system.content).not.toContain('Dale la vuelta');
+    expect(JSON.stringify(system)).not.toContain('Dale la vuelta');
+    // First user message reminds the model to write capture_images reasons in English.
+    expect(JSON.stringify(p.contexts[0]!.messages[1])).toContain('strictly in English');
+    // Misread error reminds the model to ask in English.
+    expect(toolResultAfter(p, 0)).toContain('short reason in English');
+    // Both-sides error for TIE reminds the model to write reason in English.
+    expect(toolResultAfter(p, 1)).toContain('write reason in English');
   });
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScannerEvent } from '../../../scanner';
+import { scanDict } from '../features/vault/scanI18n';
 import { createDocumentFrameSampler, scanDocumentSession } from './document-scanner';
 
 afterEach(() => {
@@ -146,5 +147,22 @@ describe('scanner guidance events', () => {
     expect(options.error).not.toHaveBeenCalled();
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(scanner.cancel).toHaveBeenCalledWith(sessionId);
+  });
+});
+
+describe('scanner i18n dictionary', () => {
+  it('provides English copy for every scanner UI key without Spanish text', () => {
+    const esKeys = Object.keys(scanDict.es).sort();
+    const enKeys = Object.keys(scanDict.en).sort();
+    expect(enKeys).toEqual(esKeys);
+    for (const key of enKeys) {
+      const value = scanDict.en[key as keyof typeof scanDict.en];
+      const text =
+        typeof value === 'function'
+          ? String((value as (arg: number | string) => string)(2))
+          : value;
+      expect(text.trim().length).toBeGreaterThan(0);
+      expect(text).not.toMatch(/[áéíóúñ¿¡]/i);
+    }
   });
 });
