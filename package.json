@@ -22,7 +22,7 @@
     "services": "node scripts/dev-services.mjs",
     "vouchers": "corepack pnpm --filter @sa/key-server vouchers:admin",
     "feedback": "corepack pnpm --filter @sa/feedback-server admin",
-    "yubikey-unlock": "git show yubikey-recovery:.git-crypt/keys/default/0/93C1AE6AA35C5B388955984612BF2F12483FD814.gpg | gpg -d > /tmp/gc.key && git-crypt unlock /tmp/gc.key; rm -P /tmp/gc.key",
+    "unlock": "export BW_SESSION=$(bw unlock --raw) && bw get password 5bd5fbed-010f-4c06-b2db-1f7d06a5f6d2 | base64 -d | git-crypt unlock /dev/stdin; s=$?; bw lock > /dev/null; exit $s",
     "reset:dev": "corepack pnpm --filter @sa/desktop reset:dev",
     "reset:dev:onboarding": "corepack pnpm --filter @sa/desktop reset:dev:onboarding",
     "design:colors": "node tools/design-colors.mjs",

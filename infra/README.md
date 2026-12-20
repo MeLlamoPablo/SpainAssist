@@ -380,13 +380,15 @@ and the App Store Connect API key for notarization (`AuthKey_<key id>.p8`). All 
 committed encrypted with git-crypt (`.gitattributes` at the repository root); a locked clone
 sees ciphertext.
 
-- **Unlock**: `git-crypt unlock` decrypts with Pablo's on-device GPG key (`652182…24E6AA2E`),
-  the only key file in `.git-crypt/keys/default/0/`.
-- **Recovery** without that key: the root commit `89c22c9` (tag `yubikey-recovery`) holds
-  a key file for the YubiKey GPG key (`93C1AE…483FD814`). The next commit deletes it, so
-  everyday unlocks don't ask for the card. To recover, restore it from that commit and unlock
-  with the YubiKey:
-  `git checkout yubikey-recovery -- .git-crypt/keys/default/0/93C1AE6AA35C5B388955984612BF2F12483FD814.gpg`.
-  Never drop that commit when rewriting history.
+- **Unlock**: `corepack pnpm unlock` (Touch ID through the Bitwarden app). The key is not in
+  the repository: Pablo's Bitwarden keeps it, base64 encoded, as the password of the login
+  "SpainAssist git-crypt key".
+- **Old key**: until 2026-12-20, GPG wrapped the key (cv25519, and RSA-4096 for the YubiKey
+  in the root commit `89c22c9`, tag `yubikey-recovery`). A quantum computer can unwrap those
+  from this public history, so the commit "Rotate the git-crypt key, keep it in Bitwarden, and
+  add pnpm unlock" made a new key and rotated the secrets it could (`rotation_checklist.md` has
+  the rest). Earlier commits need the old key: the Bitwarden login "SpainAssist old git-crypt
+  key (before 2026-12-20)". A checkout still on the old key runs `git-crypt lock`, then pulls,
+  then runs `corepack pnpm unlock`.
 - Check `git-crypt status` before committing a new secret file, and add it to `.gitattributes`
   first: without the filter git stores it in plain text.
