@@ -3,6 +3,12 @@
 name: Set up the workspace
 description: Installs Node, Go and Corepack, restores the pnpm store and installs dependencies.
 
+inputs:
+  go:
+    description: Install Go and restore the Go build cache (needed for sa-sidecar).
+    required: false
+    default: 'true'
+
 runs:
   using: composite
   steps:
@@ -12,11 +18,23 @@ runs:
         # setup-node caches only npm projects by itself; keep it off: the pnpm store is cached below.
         package-manager-cache: false
     # sa-sidecar (certificate logins) is Go: its tests, the e2e build and the interop check build it.
-    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+    - if: inputs.go == 'true'
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: '1.27.4'
-        # Standard library only: nothing to cache.
+        # Standard library only: module cache is empty; we cache GOCACHE below for faster rebuilds.
         cache: false
+    - if: inputs.go == 'true'
+      id: go-cache-path
+      name: Find the Go build cache
+      shell: bash
+      run: echo "path=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+    - if: inputs.go == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.go-cache-path.outputs.path }}
+        key: go-build-${{ runner.os }}-${{ runner.arch }}-1.27.4-${{ hashFiles('packages/sidecar/go/**') }}
+        restore-keys: go-build-${{ runner.os }}-${{ runner.arch }}-1.27.4-
     # pnpm 12 needs Corepack 0.36 or later; the package scripts call `corepack pnpm` too.
     # --force: Windows runners have a global Yarn whose shims Corepack's replace. There npm's
     # global prefix (no bin/ folder) comes after Node's bundled, older Corepack on PATH, so it goes

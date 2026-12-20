@@ -55,6 +55,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup
+        with:
+          go: 'false'
       # `biome ci` is `biome check` without writes, with GitHub annotations.
       - name: Biome
         run: corepack pnpm exec biome ci .
@@ -73,9 +75,24 @@ jobs:
         run: corepack pnpm --filter @sa/desktop notices --out "$RUNNER_TEMP/THIRD_PARTY_NOTICES.txt"
 
   test:
-    name: Unit tests
+    name: Unit tests (${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: eval
+            filters: --filter @sa/eval --filter @sa/mock-llm --filter @sa/trace-viewer
+            release-scripts: true
+          - shard: apps
+            filters: --filter @sa/desktop --filter @sa/agent --filter @sa/mock-sede
+            release-scripts: false
+          # Catch-all shard: runs every remaining workspace package so newly added packages are
+          # automatically tested without editing this matrix.
+          - shard: packages
+            filters: -r --filter '!@sa/eval' --filter '!@sa/mock-llm' --filter '!@sa/trace-viewer' --filter '!@sa/desktop' --filter '!@sa/agent' --filter '!@sa/mock-sede'
+            release-scripts: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,15 +100,14 @@ jobs:
       - uses: ./.github/actions/setup
       # Browser, signer and mock-sede tests launch playwright-core's Chromium (`chromium` also
       # installs the headless shell); the system libraries come with --with-deps.
-      - name: Install Chromium
-        run: corepack pnpm --filter @sa/browser exec playwright-core install --with-deps chromium
+      - uses: ./.github/actions/install-browsers
       # A display, so the browser's CRLSet test and the desktop's self-test also run Chromium
       # headed, which on Linux (as on Windows) quits with its last window
       # (packages/browser/README.md, "Revoked certificates").
       - name: Test
-        run: xvfb-run --auto-servernum corepack pnpm test
+        run: xvfb-run --auto-servernum corepack pnpm --workspace-concurrency=1 --if-present ${{ matrix.filters }} test
       - name: Release scripts (mock APIs)
-        if: ${{ !cancelled() }}
+        if: ${{ matrix.release-scripts && !cancelled() }}
         run: node --test scripts/store-submissions.test.mjs scripts/ci-gate.test.mjs
 
   browser-headed:
@@ -103,8 +119,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup
-      - name: Install Chromium
-        run: corepack pnpm --filter @sa/browser exec playwright-core install --with-deps chromium
+      - uses: ./.github/actions/install-browsers
       # Every test browser headed, as the app runs it. xvfb has no window manager, so the windows
       # the app minimizes stay normal here (packages/browser/README.md, "Headed"). Headed browsers
       # flake on slow runners: a failing run goes once more (scripts/retry.sh), here and in the
@@ -115,10 +130,20 @@ jobs:
         run: bash scripts/retry.sh xvfb-run --auto-servernum corepack pnpm --filter @sa/browser test
 
   windows:
-    name: Unit tests (Windows)
+    name: Unit tests (Windows, ${{ matrix.shard }})
     if: github.event_name != 'pull_request'
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: browser
+            filters: --filter @sa/browser --filter @sa/shared --filter @sa/pii --filter @sa/companion
+          - shard: desktop
+            filters: --filter @sa/desktop --filter @sa/signer --filter @sa/vault
+          - shard: agent-sidecar
+            filters: --filter @sa/agent --filter @sa/sidecar
     defaults:
       run:
         shell: bash
@@ -130,19 +155,14 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup
-      - name: Install Chromium
-        run: corepack pnpm --filter @sa/browser exec playwright-core install chromium
+      - uses: ./.github/actions/install-browsers
       # The packages the Windows app ships. Their browsers run headed with minimized windows, as
       # the app's do, and the browser's window test runs too (packages/browser/test/visibility.test.ts).
       - name: Test
         env:
           SA_TEST_HEADED: '1'
           SA_TEST_BROWSER_WINDOWS: '1'
-        run: >-
-          bash scripts/retry.sh corepack pnpm --workspace-concurrency=1
-          --filter @sa/shared --filter @sa/pii --filter @sa/vault --filter @sa/signer
-          --filter @sa/sidecar --filter @sa/browser --filter @sa/companion --filter @sa/agent
-          --filter @sa/desktop test
+        run: bash scripts/retry.sh corepack pnpm --workspace-concurrency=1 ${{ matrix.filters }} test
 
   e2e:
     name: Electron e2e
@@ -156,10 +176,9 @@ jobs:
       # Ubuntu 24.04's AppArmor blocks the unprivileged user namespaces Electron's sandbox needs.
       - name: Allow Electron's sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Install Electron and Chromium
-        run: |
-          corepack pnpm --filter @sa/desktop exec install-electron
-          corepack pnpm --filter @sa/browser exec playwright-core install --with-deps chromium
+      - uses: ./.github/actions/install-browsers
+        with:
+          electron: 'true'
       # Builds sa-sidecar, the agent host and the app the suite launches.
       - name: Build the app
         run: corepack pnpm --filter @sa/desktop build
@@ -189,10 +208,9 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup
-      - name: Install Electron and Chromium
-        run: |
-          corepack pnpm --filter @sa/desktop exec install-electron
-          corepack pnpm --filter @sa/browser exec playwright-core install chromium
+      - uses: ./.github/actions/install-browsers
+        with:
+          electron: 'true'
       - name: Build the app
         run: corepack pnpm --filter @sa/desktop build
       # The agent's browser headed with a CRLSet, and the app's --self-test (e2e/tests/parity.spec.ts).

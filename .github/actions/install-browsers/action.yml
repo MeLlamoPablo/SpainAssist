@@ -1,0 +1,70 @@
+# Restores cached Playwright Chromium and (optionally) Electron binaries, and installs them if
+# missing. On Linux, system libraries for Chromium are always installed via apt.
+name: Install browsers
+description: Restores Playwright Chromium (and optionally Electron) caches and installs missing binaries.
+
+inputs:
+  chromium:
+    description: Install Playwright Chromium.
+    required: false
+    default: 'true'
+  electron:
+    description: Install the Electron binary for @sa/desktop.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: versions
+      name: Resolve browser versions and cache paths
+      shell: bash
+      run: |
+        pw_ver=$(node -p "require('./apps/desktop/package.json').dependencies['playwright-core']")
+        el_ver=$(node -p "require('./apps/desktop/package.json').devDependencies.electron")
+        echo "playwright=$pw_ver" >> "$GITHUB_OUTPUT"
+        echo "electron=$el_ver" >> "$GITHUB_OUTPUT"
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          echo "pw_path=~/AppData/Local/ms-playwright" >> "$GITHUB_OUTPUT"
+          echo "el_path=~/AppData/Local/electron/Cache" >> "$GITHUB_OUTPUT"
+        elif [[ "$RUNNER_OS" == macOS ]]; then
+          echo "pw_path=~/Library/Caches/ms-playwright" >> "$GITHUB_OUTPUT"
+          echo "el_path=~/Library/Caches/electron" >> "$GITHUB_OUTPUT"
+        else
+          echo "pw_path=~/.cache/ms-playwright" >> "$GITHUB_OUTPUT"
+          echo "el_path=~/.cache/electron" >> "$GITHUB_OUTPUT"
+        fi
+
+    - if: inputs.electron == 'true'
+      id: electron-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.versions.outputs.el_path }}
+        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.electron }}
+
+    - if: inputs.electron == 'true'
+      name: Install Electron
+      shell: bash
+      run: corepack pnpm --filter @sa/desktop exec install-electron
+
+    - if: inputs.chromium == 'true'
+      id: playwright-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.versions.outputs.pw_path }}
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.playwright }}
+
+    - if: inputs.chromium == 'true' && runner.os == 'Linux' && steps.playwright-cache.outputs.cache-hit != 'true'
+      name: Install Chromium and system deps
+      shell: bash
+      run: corepack pnpm --filter @sa/browser exec playwright-core install --with-deps chromium
+
+    - if: inputs.chromium == 'true' && runner.os == 'Linux' && steps.playwright-cache.outputs.cache-hit == 'true'
+      name: Install Chromium system deps (binary cached)
+      shell: bash
+      run: corepack pnpm --filter @sa/browser exec playwright-core install-deps chromium
+
+    - if: inputs.chromium == 'true' && runner.os != 'Linux' && steps.playwright-cache.outputs.cache-hit != 'true'
+      name: Install Chromium
+      shell: bash
+      run: corepack pnpm --filter @sa/browser exec playwright-core install chromium
