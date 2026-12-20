@@ -131,6 +131,9 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+      - uses: ./.github/actions/install-browsers
+        with:
+          electron: 'true'
       - name: Set the app version from the tag
         working-directory: apps/desktop
         run: npm pkg set version=${{ needs.check.outputs.version }}
@@ -206,6 +209,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+      - uses: ./.github/actions/install-browsers
+        with:
+          electron: 'true'
       - name: Set the app version from the tag
         working-directory: apps/desktop
         run: npm pkg set version=${{ needs.check.outputs.version }}
@@ -313,6 +319,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+        with:
+          go: 'false'
       - name: Set the app version from the tag
         working-directory: apps/desktop
         run: npm pkg set version=${{ needs.check.outputs.version }}

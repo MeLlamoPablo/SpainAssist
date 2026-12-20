@@ -11,11 +11,12 @@
 # Everything runs offline against the mocks (apps/mock-sede, tools/mock-llm): no real government
 # site, paid API or secret is used.
 #
-# When: every push to master and every manual run (Actions > CI > Run workflow) run every job.
-# Pull requests skip the two Windows jobs, the slowest. browser-update.yml calls this workflow on
-# its pull request's commit (pull requests it opens can't trigger workflows), and release.yml
-# refuses to build a tag whose commit has no successful push or manual run of it (it starts one
-# when there is none: scripts/ci-gate.mjs).
+# When: every push to master, every manual run (Actions > CI > Run workflow) and browser-update.yml
+# run every job. Pull requests skip the two Windows jobs (the slowest), and only run `mobile`,
+# `e2e` and `browser-headed` when files they depend on changed (the `changes` job).
+# browser-update.yml calls this workflow on its pull request's commit (pull requests it opens can't
+# trigger workflows), and release.yml refuses to build a tag whose commit has no successful push or
+# manual run of it (it starts one when there is none: scripts/ci-gate.mjs).
 #
 # CI has no git-crypt key, so encrypted paths (.gitattributes) are binary here: nothing below
 # may read them.
@@ -46,6 +47,46 @@ env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
 jobs:
+  # On pull requests, detect which path-scoped jobs (`mobile`, `e2e`, `browser-headed`) are
+  # affected. Skipped on master pushes, manual runs and browser-update.yml so those start with
+  # zero delay and full coverage.
+  changes:
+    name: Detect changed paths
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+      e2e: ${{ steps.filter.outputs.e2e }}
+      browser-headed: ${{ steps.filter.outputs.browser-headed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Classify changed files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ -z "$BASE_SHA" || -z "$HEAD_SHA" ]] || ! files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA"); then
+            echo "Could not diff PR range; running all jobs."
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+            echo "browser-headed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"
+          echo "$files"
+          match() { grep -Eq "$1" <<< "$files" && echo true || echo false; }
+          mobile=$(match '^(apps/mobile/|services/relay-server/|packages/(companion|signer|shared|sidecar)/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup/)')
+          browser_headed=$(match '^(packages/(browser|shared|sidecar|signer)/|scripts/retry\.sh$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/(setup|install-browsers)/)')
+          e2e=$(match '^(apps/(desktop|mock-sede)/|e2e/|packages/|services/(key-server|feedback-server)/|tools/mock-llm/|scripts/retry\.sh$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/(setup|install-browsers)/)')
+          echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
+          echo "browser-headed=$browser_headed" >> "$GITHUB_OUTPUT"
+          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+          echo "Filter result: mobile=$mobile browser-headed=$browser_headed e2e=$e2e"
+
   checks:
     name: Lint, format, types and dead code
     runs-on: ubuntu-24.04
@@ -112,6 +153,8 @@ jobs:
 
   browser-headed:
     name: Browser, headed (Linux)
+    needs: [changes]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.changes.result == 'success' && needs.changes.outputs.browser-headed == 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -166,6 +209,8 @@ jobs:
 
   e2e:
     name: Electron e2e
+    needs: [changes]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.changes.result == 'success' && needs.changes.outputs.e2e == 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -225,6 +270,8 @@ jobs:
 
   mobile:
     name: Phone app
+    needs: [changes]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (needs.changes.result == 'success' && needs.changes.outputs.mobile == 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:

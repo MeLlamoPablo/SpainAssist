@@ -44,6 +44,8 @@ jobs:
         with:
           ref: master
       - uses: ./.github/actions/setup
+        with:
+          go: 'false'
 
       # Not npm's `latest`: pnpm refuses versions younger than minimumReleaseAge (minutes,
       # pnpm-workspace.yaml), so take the newest release at least that old.

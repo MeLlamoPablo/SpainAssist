@@ -1,5 +1,7 @@
 # Restores cached Playwright Chromium and (optionally) Electron binaries, and installs them if
-# missing. On Linux, system libraries for Chromium are always installed via apt.
+# missing. On Linux, `playwright-core install-deps chromium` only runs when `xvfb-run` or a
+# required shared library is actually missing (Ubuntu 24.04 runners already ship every .so
+# Chromium needs, so skipping apt saves ~15-19s per job).
 name: Install browsers
 description: Restores Playwright Chromium (and optionally Electron) caches and installs missing binaries.
 
@@ -54,17 +56,43 @@ runs:
         path: ${{ steps.versions.outputs.pw_path }}
         key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.playwright }}
 
-    - if: inputs.chromium == 'true' && runner.os == 'Linux' && steps.playwright-cache.outputs.cache-hit != 'true'
-      name: Install Chromium and system deps
-      shell: bash
-      run: corepack pnpm --filter @sa/browser exec playwright-core install --with-deps chromium
-
-    - if: inputs.chromium == 'true' && runner.os == 'Linux' && steps.playwright-cache.outputs.cache-hit == 'true'
-      name: Install Chromium system deps (binary cached)
-      shell: bash
-      run: corepack pnpm --filter @sa/browser exec playwright-core install-deps chromium
-
-    - if: inputs.chromium == 'true' && runner.os != 'Linux' && steps.playwright-cache.outputs.cache-hit != 'true'
+    - if: inputs.chromium == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
       name: Install Chromium
       shell: bash
       run: corepack pnpm --filter @sa/browser exec playwright-core install chromium
+
+    - if: inputs.chromium == 'true' && runner.os == 'Linux'
+      name: Ensure Chromium system deps (Linux)
+      shell: bash
+      run: |
+        need_deps=false
+        if ! command -v xvfb-run >/dev/null 2>&1; then
+          echo "xvfb-run is missing; will install Playwright system deps."
+          need_deps=true
+        fi
+        bins=()
+        chrome=$(corepack pnpm --filter @sa/browser exec node -p "require('playwright-core').chromium.executablePath()")
+        [[ -x "$chrome" ]] && bins+=("$chrome")
+        while IFS= read -r hs; do
+          bins+=("$hs")
+        done < <(find ~/.cache/ms-playwright -maxdepth 4 -type f -name 'chrome-headless-shell' -perm -111 2>/dev/null)
+        if [[ "${{ inputs.electron }}" == "true" ]]; then
+          electron_bin=$(corepack pnpm --filter @sa/desktop exec node -p "require('electron')")
+          [[ -x "$electron_bin" ]] && bins+=("$electron_bin")
+        fi
+        if [[ "${#bins[@]}" -eq 0 ]]; then
+          echo "No Chromium binary found; will install Playwright system deps."
+          need_deps=true
+        fi
+        for bin in "${bins[@]}"; do
+          if ldd "$bin" 2>/dev/null | grep -q 'not found'; then
+            echo "Missing shared libraries for $bin:"
+            ldd "$bin" | grep 'not found' || true
+            need_deps=true
+          fi
+        done
+        if [[ "$need_deps" == "true" ]]; then
+          corepack pnpm --filter @sa/browser exec playwright-core install-deps chromium
+        else
+          echo "All Chromium system libraries and xvfb-run are already present; skipping install-deps."
+        fi
