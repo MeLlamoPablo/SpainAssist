@@ -2,6 +2,7 @@
   "version": 1,
   "chatgpt": {
     "procedures": [
+      "gpt-6.3-astra:low",
       "gpt-6.2-sol:high",
       "gpt-6.1-terra:high",
       "gpt-6.1-sol:high",
