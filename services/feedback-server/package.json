@@ -23,7 +23,7 @@
     "@sa/gateway-keys": "workspace:*",
     "@sa/pii": "workspace:*",
     "@sa/shared": "workspace:*",
-    "hono": "^4.13.22",
+    "hono": "^4.13.26",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"

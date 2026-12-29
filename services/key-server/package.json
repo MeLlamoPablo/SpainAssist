@@ -19,7 +19,7 @@
     "@electric-sql/pglite": "^0.5.16",
     "@hono/node-server": "^2.1.11",
     "@sa/shared": "workspace:*",
-    "hono": "^4.13.22",
+    "hono": "^4.13.26",
     "jose": "^6.2.18",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
