@@ -18,7 +18,6 @@ output "urls" {
     maps_server     = "https://${local.hosts.maps}"
     relay_server    = "https://${local.hosts.relay}"
     litellm         = "https://${local.hosts.llm}"
-    litellm_ui      = "https://${local.hosts.llm}/ui"
     unleash         = "https://${local.hosts.flags}"
     glitchtip       = "https://${local.hosts.errors}"
   }

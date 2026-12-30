@@ -159,8 +159,8 @@ resource "coolify_resource_action" "litellm" {
   depends_on = [coolify_envs_bulk.litellm, terraform_data.databases]
 }
 
-# Keys reach the OpenRouter pass-through only at the decider's exact path: a router in Coolify's
-# proxy answers 403 to every other /openrouter path on LiteLLM's hosts (see the template). It
+# The internet reaches only the routes the app calls: a router in Coolify's proxy answers 403 to
+# every other path on LiteLLM's hosts, the admin API and UI included (see the template). It
 # lives in the proxy's file provider, not in LiteLLM's compose labels: Coolify adds every
 # middleware of a service's labels to its own routers too, so a deny middleware there refused
 # every request (2026-12-02).

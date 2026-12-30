@@ -181,12 +181,13 @@ the IP. The relay and the webhook host are on `<domain>` only.
   compose joins the external `coolify` network itself. Coolify copies the image's
   `HEALTHCHECK` timings into the app settings, so `coolify.tf` repeats them to keep plans clean.
 - **The decider route relies on the proxy.** Keys may call `/openrouter/alpha/decisions` (scan
-  screening). LiteLLM (still so in v1.108.17) matches allowed routes as prefixes of the raw path,
+  screening). LiteLLM (seen up to v1.108.17) matches allowed routes as prefixes of the raw path,
   then decodes `%2f` and resolves `..` in its pass-through, so
   `…/decisions%2f..%2f..%2fv1%2fchat%2fcompletions` reached OpenRouter on our key with no spend
   recorded (Traefik cleans plain `..` and `%2e%2e`, but passes `%2f` on). A router in Coolify's
   proxy (`templates/litellm-passthrough-deny.yaml.tftpl`, written to
-  `/data/coolify/proxy/dynamic/` by `litellm.tf`) answers 403 to every `/openrouter` path except
+  `/data/coolify/proxy/dynamic/` by `litellm.tf`) answers 403 to every path except
+  the ones the app calls, so also to the admin API and the UI, and to every `/openrouter` path but
   the exact decider path; checked on 2026-12-02 with `curl --path-as-is` and a decider-only key.
   Keep it out of LiteLLM's compose labels: Coolify adds a service's label middlewares to its own
   routers, so a deny middleware there refused every request. Re-check after Traefik, Coolify or
@@ -238,7 +239,8 @@ cp terraform.tfvars.example terraform.tfvars   # fill in; see the comments
 Then put the server on the tailnet ([Coolify's dashboard](#coolifys-dashboard-tailnet)).
 
 Log in to Coolify with `./tf.sh output coolify_root_email` and `coolify_root_password` from
-`terraform.tfvars`; to LiteLLM's UI (`/ui`) as `admin` with `litellm_ui_password`; to Unleash as
+`terraform.tfvars`; to LiteLLM's UI as `admin` with `litellm_ui_password` (not public: see
+"LiteLLM's admin API and UI" below); to Unleash as
 `admin` with `unleash_admin_password` (only applied on Unleash's first start: change it later in
 Unleash's UI). Terraform manages Unleash's API tokens with `unleash_admin_token`, which Unleash
 seeds on its first start. The app has two frontend tokens built in
@@ -346,7 +348,8 @@ only changes its DSN.
   2. *A LiteLLM key for embeddings*, which may call nothing else:
 
      ```bash
-     curl -s https://llm.<domain>/key/generate -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+     # Through the tunnel of "LiteLLM's admin API and UI" below.
+     curl -s http://127.0.0.1:4000/key/generate -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
        -H 'Content-Type: application/json' -d '{
          "key_alias": "feedback-server-embeddings",
          "models": ["google/gemini-embedding-001"],
@@ -358,6 +361,14 @@ only changes its DSN.
      Set it as `feedback_embeddings_key` and apply; the feedback server redeploys. Its admin
      page's overview says whether searches are hybrid and how many learnings have an embedding.
      Another model: `feedback_server_env = { EMBEDDINGS_MODEL = "…" }`, and a key that allows it.
+- **LiteLLM's admin API and UI** are not public (the proxy answers 403). Open a tunnel to the
+  container, then use http://127.0.0.1:4000 (UI at `/ui`):
+
+  ```bash
+  host=root@$(./tf.sh output -raw ipv4_address)
+  ip=$(ssh "$host" "docker inspect -f '{{.NetworkSettings.Networks.coolify.IPAddress}}' \$(docker ps -qf name=litellm-)")
+  ssh -N -L "4000:$ip:4000" "$host"
+  ```
 - **LiteLLM keys by hand** (UI or API): always set `allowed_routes` the way the key server does
   (`KEY_ROUTES` in `services/key-server/src/providers/key-provisioner.ts`). LiteLLM's default
   route group includes `/openrouter/*`, a pass-through that uses our OpenRouter key and charges

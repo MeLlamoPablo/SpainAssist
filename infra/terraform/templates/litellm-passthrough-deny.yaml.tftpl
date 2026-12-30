@@ -1,13 +1,17 @@
 # Written by Terraform (litellm.tf) into Coolify's proxy, which reads every file in this
-# directory. Keys may call LiteLLM's OpenRouter pass-through only at the decider's exact path:
+# directory. The internet reaches only the LiteLLM routes the app calls (KEY_ROUTES in
+# services/key-server/src/providers/key-provisioner.ts). Everything else, the admin API and UI
+# included, gets 403: a proxy admin can run commands in the container (GHSA-w3rf-r5cc-8jcg), so
+# the internet must not reach what only admins use. Our services use the internal URL.
+# The OpenRouter pass-through is open only at the decider's exact path:
 # LiteLLM checks allowed_routes as prefixes of the raw path, then decodes `%2f` and resolves
 # `..`, so `/openrouter/alpha/decisions%2f..%2f..%2fv1%2fchat%2fcompletions` reached OpenRouter
 # with our key and no spend. Traefik matches the decoded path, and this router outranks
-# Coolify's (`Host && PathPrefix(/)`), so every other /openrouter path gets 403.
+# Coolify's (`Host && PathPrefix(/)`), so every other path gets 403.
 http:
   routers:
     sa-llm-passthrough-deny:
-      rule: "(${hosts}) && PathPrefix(`/openrouter`) && !Path(`${decider_path}`)"
+      rule: "(${hosts}) && !Path(`/v1/chat/completions`) && !Path(`/v1/models`) && !Path(`/key/info`) && !Path(`${decider_path}`) && !PathRegexp(`^/v1/search/[A-Za-z0-9_-]+$`)"
       priority: 1000
       entryPoints: [https]
       tls:

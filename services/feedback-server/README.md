@@ -191,10 +191,11 @@ las elecciones" finds the note about "designación como miembro de mesa electora
 The model, `google/gemini-embedding-001` at 1536 dimensions, was the best of those our gateway
 can serve on Spanish administrative questions: `docs/research/feedback-embeddings.md`. To
 measure a change (another model, floor or ranking) on labelled questions, by text only and
-hybrid, over a copy of a server's approved entries:
+hybrid, over a copy of a server's approved entries (`/v1/embeddings` is not public: open the
+tunnel of `infra/README.md`, "LiteLLM's admin API and UI", first):
 
 ```bash
-ADMIN_TOKEN=… EMBEDDINGS_URL=https://llm.<domain>/v1 EMBEDDINGS_API_KEY=sk-… \
+ADMIN_TOKEN=… EMBEDDINGS_URL=http://127.0.0.1:4000/v1 EMBEDDINGS_API_KEY=sk-… \
   corepack pnpm --filter @sa/feedback-server eval:search --url https://feedback.<domain> --misses
 ```
 
