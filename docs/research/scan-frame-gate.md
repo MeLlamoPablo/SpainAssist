@@ -50,6 +50,7 @@ values are copied here, and automated tests stay offline.
 | 2026-10-04 | `cloudflare/clef-flash` (via OpenRouter) | Trial; no live comparison was recorded. |
 | 2026-10-05 | `perplexity/pplx-decider-v1-27b` | OpenRouter's zero-data-retention setting went on for all providers, and Clef-flash has no ZDR endpoint, so screening was blocked. |
 | 2026-10-17 | `~perplexity/pplx-decider-flash-latest` | `pplx-decider-v1.1-27b` started answering 404 "No endpoints found", so screening fell through to the bypass. |
+| 2026-12-30 | `perplexity/pplx-decider-flash-v1.3:free` | The alias moved to Flash v1.3, which has only a `:free` endpoint, so it answered 404. Pinned, so that a new release cannot break screening again. |
 
 **Decider Flash bench (2026-10-17, through our gateway, same request and thresholds as the app).**
 144 images, each three times: the 23 saved scan-eval frames (should pass), 69 made unreadable from
